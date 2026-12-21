@@ -1,0 +1,701 @@
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  Check,
+  ChevronRight,
+  Heart,
+  ImageIcon,
+  Minus,
+  Package,
+  Plus,
+  ShieldCheck,
+  ShoppingCart,
+  Star,
+  Truck,
+  Zap,
+} from 'lucide-react';
+import type { Product, Review, SiteSettings } from '@/types';
+import type { ProductContent } from '@/lib/storefront-content';
+import { useCart } from '@/context/CartContext';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
+import { useWishlist } from '@/hooks/useWishlist';
+import { Button } from '@/components/ui/Button';
+import { ProductCard } from '@/components/storefront/ProductCard';
+import { WhatsAppButton } from '@/components/storefront/WhatsAppButton';
+import {
+  formatCurrency,
+  formatDate,
+  getAvailabilityInfo,
+  getDiscountPercentage,
+  getEffectivePrice,
+  isSaleActive,
+} from '@/lib/utils';
+
+interface PdpClientProps {
+  product: Product;
+  initialReviews: Review[];
+  relatedProducts: Product[];
+  settings: SiteSettings;
+  content: ProductContent;
+}
+
+const AVAILABILITY_BADGE: Record<string, string> = {
+  in_stock: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  supplier_available: 'bg-amber-50 text-amber-700 border-amber-200',
+  out_of_stock: 'bg-neutral-100 text-neutral-600 border-neutral-200',
+};
+
+function Stars({ value, className = 'w-4 h-4' }: { value: number; className?: string }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 text-champagne_gold" aria-label={`${value} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star
+          key={n}
+          className={`${className} ${n <= Math.round(value) ? 'fill-current' : 'text-neutral-300'}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+export function PdpClient({
+  product,
+  initialReviews,
+  relatedProducts,
+  settings,
+  content,
+}: PdpClientProps) {
+  const router = useRouter();
+  const { addItem } = useCart();
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const { isWishlisted, toggleWishlist } = useWishlist();
+
+  const images = product.images ?? [];
+  const [activeImage, setActiveImage] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const [origin, setOrigin] = useState({ x: 50, y: 50 });
+  const imgWrapRef = useRef<HTMLDivElement>(null);
+
+  const [quantity, setQuantity] = useState(1);
+  const [reviews, setReviews] = useState<Review[]>(initialReviews);
+
+  const [rating, setRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewBody, setReviewBody] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
+
+  const availability = getAvailabilityInfo(product);
+  const effectivePrice = getEffectivePrice(product);
+  const onSale = isSaleActive(product);
+  const discount = onSale ? getDiscountPercentage(product.price, product.sale_price) : 0;
+  const canBuy = availability.purchasable;
+  const maxQty =
+    product.availability_status === 'supplier_available'
+      ? 50
+      : product.track_inventory
+      ? Math.max(1, product.stock_quantity || 1)
+      : 99;
+
+  const avgRating = useMemo(() => {
+    if (reviews.length === 0) return product.avg_rating ?? 0;
+    return Number(
+      (reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length).toFixed(2)
+    );
+  }, [reviews, product.avg_rating]);
+
+  const currencySymbol = settings.currency_symbol || '₦';
+  const currencyCode = settings.currency_code || 'NGN';
+
+  const buildCartItem = () => ({
+    productId: product.id,
+    variantId: null,
+    slug: product.slug,
+    title: product.title,
+    image: images[0]?.image_url || '',
+    price: effectivePrice,
+    originalPrice: onSale ? product.price : null,
+    quantity,
+    maxStock: maxQty,
+  });
+
+  const handleAddToCart = () => {
+    if (!canBuy) return;
+    addItem(buildCartItem());
+    showToast(`${product.title} added to cart`, 'success');
+  };
+
+  const handleBuyNow = () => {
+    if (!canBuy) return;
+    addItem(buildCartItem());
+    router.push('/checkout');
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = imgWrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setOrigin({ x: Math.min(100, Math.max(0, x)), y: Math.min(100, Math.max(0, y)) });
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReviewError(null);
+    setReviewSuccess(null);
+    setSubmittingReview(true);
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: product.id,
+          rating,
+          title: reviewTitle,
+          body: reviewBody,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setReviewError(data.error || 'Could not submit your review.');
+      } else {
+        setReviews((prev) => [data.review as Review, ...prev]);
+        setReviewTitle('');
+        setReviewBody('');
+        setRating(5);
+        setReviewSuccess('Thank you! Your review has been submitted for verification.');
+      }
+    } catch {
+      setReviewError('Could not submit your review. Please try again.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const activeImageUrl = images[activeImage]?.image_url || images[0]?.image_url || null;
+  const wishlisted = isWishlisted(product.id);
+  const descriptionIsHtml = Boolean(product.description && /<[a-z][\s\S]*>/i.test(product.description));
+
+  return (
+    <div className="max-w-container mx-auto px-5 sm:px-6 lg:px-10 py-6 lg:py-10">
+      {/* Breadcrumbs */}
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-secondary mb-6">
+        <Link href="/" className="hover:text-royal_purple">Home</Link>
+        <ChevronRight className="w-3 h-3" />
+        <Link href="/products" className="hover:text-royal_purple">{content.breadcrumbShopLabel}</Link>
+        {product.category && (
+          <>
+            <ChevronRight className="w-3 h-3" />
+            <Link href={`/products?category=${product.category.slug}`} className="hover:text-royal_purple">
+              {product.category.name}
+            </Link>
+          </>
+        )}
+        <ChevronRight className="w-3 h-3" />
+        <span className="text-text-primary font-medium line-clamp-1">{product.title}</span>
+      </nav>
+
+      <div className="grid lg:grid-cols-2 gap-8 lg:gap-12">
+        {/* GALLERY */}
+        <div>
+          <div
+            ref={imgWrapRef}
+            onMouseEnter={() => setZoom(true)}
+            onMouseLeave={() => setZoom(false)}
+            onMouseMove={handleMouseMove}
+            className="relative aspect-square rounded-2xl overflow-hidden bg-soft_lavender_grey border border-border-subtle"
+          >
+            {activeImageUrl ? (
+              <Image
+                src={activeImageUrl}
+                alt={images[activeImage]?.alt_text || product.title}
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                priority
+                className="object-cover transition-transform duration-200 cursor-zoom-in"
+                style={
+                  zoom
+                    ? { transform: 'scale(1.8)', transformOrigin: `${origin.x}% ${origin.y}%` }
+                    : undefined
+                }
+              />
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-text-secondary gap-2">
+                <ImageIcon className="w-12 h-12 stroke-[1.3]" />
+                <span className="text-[13px] font-medium">{content.imageFallbackText}</span>
+              </div>
+            )}
+            {discount > 0 && (
+              <span className="absolute left-4 top-4 px-2.5 py-1 rounded-full bg-royal_purple text-white text-[12px] font-bold">
+                -{discount}%
+              </span>
+            )}
+          </div>
+
+          {images.length > 1 && (
+            <div className="mt-3 grid grid-cols-5 gap-2.5">
+              {images.map((img, idx) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => setActiveImage(idx)}
+                  className={`relative aspect-square rounded-xl overflow-hidden bg-soft_lavender_grey border-2 transition-colors cursor-pointer ${
+                    idx === activeImage ? 'border-royal_purple' : 'border-transparent hover:border-royal_purple/30'
+                  }`}
+                  aria-label={`View image ${idx + 1}`}
+                >
+                  <Image src={img.image_url} alt={img.alt_text || `${product.title} image ${idx + 1}`} fill sizes="100px" className="object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* DETAILS */}
+        <div>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              {(product.brand || product.category) && (
+                <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-1.5">
+                  {product.brand || product.category?.name}
+                </p>
+              )}
+              <h1 className="font-display font-extrabold text-[26px] sm:text-[32px] leading-tight tracking-tight text-text-primary">
+                {product.title}
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={() => void toggleWishlist(product.id, product.title)}
+              aria-label={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+              className="shrink-0 w-11 h-11 rounded-full border border-border-subtle bg-white flex items-center justify-center text-text-secondary hover:text-royal_purple transition-colors cursor-pointer"
+            >
+              <Heart className={`w-5 h-5 ${wishlisted ? 'fill-royal_purple text-royal_purple' : ''}`} />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 mt-3 text-[13px] text-text-secondary">
+            {reviews.length > 0 ? (
+              <>
+                <Stars value={avgRating} />
+                <span className="font-semibold text-text-primary">{avgRating.toFixed(1)}</span>
+                <span>({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
+              </>
+            ) : (
+              <span>{content.noReviewsYet}</span>
+            )}
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-end gap-3">
+            <span className="font-display font-extrabold text-[30px] leading-none text-text-primary">
+              {formatCurrency(effectivePrice, currencySymbol, currencyCode)}
+            </span>
+            {onSale && (
+              <>
+                <span className="text-[16px] text-text-secondary line-through">
+                  {formatCurrency(product.price, currencySymbol, currencyCode)}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-royal_purple-soft text-royal_purple text-[12px] font-bold">
+                  Save {discount}%
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="mt-4">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border ${AVAILABILITY_BADGE[availability.status]}`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              {availability.label}
+            </span>
+            <p className="text-[13px] text-text-secondary mt-2 leading-relaxed">{availability.description}</p>
+          </div>
+
+          {product.short_description && (
+            <p className="mt-4 text-[15px] text-text-secondary leading-relaxed whitespace-pre-line">
+              {product.short_description}
+            </p>
+          )}
+
+          {/* Quantity & CTA */}
+          <div className="mt-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] font-medium text-text-secondary">{content.quantityLabel}</span>
+              <div className="inline-flex items-center border border-border-subtle rounded-xl bg-white">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="w-10 h-11 flex items-center justify-center text-text-secondary hover:text-text-primary cursor-pointer"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+                <span className="w-10 text-center text-[14px] font-semibold">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                  aria-label="Increase quantity"
+                  className="w-10 h-11 flex items-center justify-center text-text-secondary hover:text-text-primary cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Button variant="primary" size="lg" onClick={handleAddToCart} disabled={!canBuy} className="w-full">
+                <ShoppingCart className="w-4 h-4" />
+                {canBuy ? content.addToCartLabel : content.outOfStockLabel}
+              </Button>
+              <Button variant="outline" size="lg" onClick={handleBuyNow} disabled={!canBuy} className="w-full">
+                <Zap className="w-4 h-4" />
+                {content.buyNowLabel}
+              </Button>
+            </div>
+            <WhatsAppButton
+              settings={settings}
+              productTitle={product.title}
+              label={content.whatsappEnquiryLabel}
+            />
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[13px] text-text-secondary">
+            <div className="flex items-center gap-2 rounded-xl bg-background-lavender px-3.5 py-2.5">
+              <ShieldCheck className="w-4 h-4 text-royal_purple shrink-0" />
+              {content.secureNote}
+            </div>
+            <div className="flex items-center gap-2 rounded-xl bg-background-lavender px-3.5 py-2.5">
+              <Truck className="w-4 h-4 text-royal_purple shrink-0" />
+              {content.deliveryNote}
+            </div>
+          </div>
+
+          {(product.sku || product.category) && (
+            <dl className="mt-5 pt-4 border-t border-border-subtle grid grid-cols-2 gap-2 text-[12px]">
+              {product.sku && (
+                <div>
+                  <dt className="text-text-secondary">SKU</dt>
+                  <dd className="font-medium text-text-primary">{product.sku}</dd>
+                </div>
+              )}
+              {product.category && (
+                <div>
+                  <dt className="text-text-secondary">Category</dt>
+                  <dd className="font-medium text-text-primary">
+                    <Link href={`/products?category=${product.category.slug}`} className="hover:text-royal_purple">
+                      {product.category.name}
+                    </Link>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+      </div>
+
+      {/* PRODUCT INFORMATION SECTIONS */}
+      <div className="mt-12 lg:mt-16 grid lg:grid-cols-12 gap-8">
+        <div className="lg:col-span-8 space-y-6">
+          <section className="rounded-2xl border border-border-subtle bg-white p-6">
+            <h2 className="font-display font-bold text-[20px] mb-3">{content.overviewTitle}</h2>
+            {product.description ? (
+              descriptionIsHtml ? (
+                <div
+                  className="prose-store text-[15px] text-text-secondary leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: product.description }}
+                />
+              ) : (
+                <p className="text-[15px] text-text-secondary leading-relaxed whitespace-pre-line">
+                  {product.description}
+                </p>
+              )
+            ) : (
+              <p className="text-[14px] text-text-secondary">
+                {content.overviewEmpty}
+              </p>
+            )}
+          </section>
+
+          {product.use_cases.length > 0 && (
+            <section className="rounded-2xl border border-border-subtle bg-white p-6">
+              <h2 className="font-display font-bold text-[20px] mb-3">{content.useCasesTitle}</h2>
+              <ul className="space-y-2.5">
+                {product.use_cases.map((useCase, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 text-[14px] text-text-secondary leading-relaxed">
+                    <Check className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />
+                    <span>{useCase}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {product.key_features.length > 0 && (
+            <section className="rounded-2xl border border-border-subtle bg-white p-6">
+              <h2 className="font-display font-bold text-[20px] mb-3">{content.featuresTitle}</h2>
+              <ul className="grid sm:grid-cols-2 gap-2.5">
+                {product.key_features.map((feature, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 text-[14px] text-text-secondary leading-relaxed">
+                    <Check className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {product.specifications.length > 0 && (
+            <section className="rounded-2xl border border-border-subtle bg-white p-6">
+              <h2 className="font-display font-bold text-[20px] mb-3">{content.specsTitle}</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-[14px]">
+                  <tbody className="divide-y divide-border-subtle">
+                    {product.specifications.map((spec, idx) => (
+                      <tr key={idx}>
+                        <th scope="row" className="text-left py-2.5 pr-4 font-medium text-text-primary align-top w-[40%]">
+                          {spec.label}
+                        </th>
+                        <td className="py-2.5 text-text-secondary">{spec.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {(product.compatibility.length > 0 || product.package_contents.length > 0) && (
+            <div className="grid sm:grid-cols-2 gap-6">
+              {product.compatibility.length > 0 && (
+                <section className="rounded-2xl border border-border-subtle bg-white p-6">
+                  <h2 className="font-display font-bold text-[18px] mb-3">{content.compatibilityTitle}</h2>
+                  <ul className="space-y-2">
+                    {product.compatibility.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-[14px] text-text-secondary leading-relaxed">
+                        <Check className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {product.package_contents.length > 0 && (
+                <section className="rounded-2xl border border-border-subtle bg-white p-6">
+                  <h2 className="font-display font-bold text-[18px] mb-3">{content.boxTitle}</h2>
+                  <ul className="space-y-2">
+                    {product.package_contents.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-[14px] text-text-secondary leading-relaxed">
+                        <Package className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
+
+          {/* REVIEWS */}
+          <section id="reviews" className="rounded-2xl border border-border-subtle bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <h2 className="font-display font-bold text-[20px]">{content.reviewsTitle}</h2>
+              {reviews.length > 0 && (
+                <div className="flex items-center gap-2 text-[13px] text-text-secondary">
+                  <Stars value={avgRating} />
+                  <span className="font-semibold text-text-primary">{avgRating.toFixed(1)}</span>
+                  <span>from {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span>
+                </div>
+              )}
+            </div>
+
+            {reviews.length === 0 ? (
+              <p className="text-[14px] text-text-secondary mb-6">
+                {content.reviewsEmpty}
+              </p>
+            ) : (
+              <div className="space-y-4 mb-8">
+                {reviews.map((review) => (
+                  <div key={review.id} className="rounded-xl bg-background-lavender p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-2">
+                        <Stars value={review.rating} className="w-3.5 h-3.5" />
+                        {review.is_verified ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
+                            Verified Purchase
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 text-[11px] font-medium">
+                            Customer Review
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[12px] text-text-secondary">{formatDate(review.created_at)}</span>
+                    </div>
+                    {review.title && (
+                      <p className="font-semibold text-[14px] text-text-primary">{review.title}</p>
+                    )}
+                    <p className="text-[14px] text-text-secondary leading-relaxed mt-1 whitespace-pre-line">{review.body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="border-t border-border-subtle pt-6">
+              <h3 className="font-display font-bold text-[16px] mb-3">{content.writeReviewTitle}</h3>
+              {!user ? (
+                <p className="text-[14px] text-text-secondary">
+                  {content.signInPrompt.includes('sign in') ? (
+                    <>
+                      {content.signInPrompt.split('sign in')[0]}
+                      <Link href="/account/login" className="text-royal_purple font-semibold hover:underline">
+                        sign in
+                      </Link>
+                      {content.signInPrompt.split('sign in')[1]}
+                    </>
+                  ) : (
+                    <>
+                      <Link href="/account/login" className="text-royal_purple font-semibold hover:underline">
+                        {content.signInPrompt}
+                      </Link>
+                    </>
+                  )}
+                </p>
+              ) : (
+                <form onSubmit={handleSubmitReview} className="space-y-4">
+                  <div>
+                    <p className="text-[13px] font-medium text-text-primary mb-1.5">Your rating</p>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setRating(n)}
+                          aria-label={`Rate ${n} star${n > 1 ? 's' : ''}`}
+                          className="p-1 cursor-pointer"
+                        >
+                          <Star
+                            className={`w-6 h-6 ${n <= rating ? 'fill-champagne_gold text-champagne_gold' : 'text-neutral-300'}`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="review-title" className="block text-[13px] font-medium text-text-primary mb-1.5">
+                      Review title (optional)
+                    </label>
+                    <input
+                      id="review-title"
+                      type="text"
+                      value={reviewTitle}
+                      onChange={(e) => setReviewTitle(e.target.value)}
+                      maxLength={120}
+                      placeholder="Summarise your experience"
+                      className="w-full h-11 px-3.5 rounded-xl border border-border-subtle text-[14px] focus:outline-none focus:border-royal_purple"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="review-body" className="block text-[13px] font-medium text-text-primary mb-1.5">
+                      Your review
+                    </label>
+                    <textarea
+                      id="review-body"
+                      required
+                      minLength={10}
+                      maxLength={1500}
+                      rows={4}
+                      value={reviewBody}
+                      onChange={(e) => setReviewBody(e.target.value)}
+                      placeholder="What did you like or dislike? How do you use this product?"
+                      className="w-full px-3.5 py-3 rounded-xl border border-border-subtle text-[14px] focus:outline-none focus:border-royal_purple resize-y"
+                    />
+                  </div>
+                  {reviewError && <p className="text-[13px] text-destructive font-medium">{reviewError}</p>}
+                  {reviewSuccess && <p className="text-[13px] text-success font-medium">{reviewSuccess}</p>}
+                  <Button type="submit" variant="primary" isLoading={submittingReview}>
+                    {content.submitReviewLabel}
+                  </Button>
+                </form>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* SIDEBAR: Warranty & Delivery */}
+        <aside className="lg:col-span-4 space-y-5">
+          <section className="rounded-2xl border border-border-subtle bg-white p-5">
+            <h2 className="font-display font-bold text-[17px] mb-2 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-royal_purple" />
+              {content.warrantyTitle}
+            </h2>
+            <p className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
+              {product.warranty_info || content.warrantyDefault}
+            </p>
+            <Link href="/policies/warranty" className="inline-block mt-2 text-[13px] font-semibold text-royal_purple hover:underline">
+              {content.warrantyLinkLabel} →
+            </Link>
+          </section>
+
+          <section className="rounded-2xl border border-border-subtle bg-white p-5">
+            <h2 className="font-display font-bold text-[17px] mb-2 flex items-center gap-2">
+              <Truck className="w-5 h-5 text-royal_purple" />
+              {content.deliveryTitle}
+            </h2>
+            <p className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
+              {product.delivery_info || content.deliveryDefault}
+            </p>
+            <Link href="/policies/shipping" className="inline-block mt-2 text-[13px] font-semibold text-royal_purple hover:underline">
+              {content.deliveryLinkLabel} →
+            </Link>
+          </section>
+
+          <section className="rounded-2xl border border-border-subtle bg-white p-5">
+            <h2 className="font-display font-bold text-[17px] mb-2">{content.paymentTitle}</h2>
+            <ul className="space-y-2 text-[13px] text-text-secondary">
+              {content.paymentPoints.map((point, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />{' '}
+                  {point.replace('{phone}', settings.contact_phone || 'phone')}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+      </div>
+
+      {/* RELATED PRODUCTS */}
+      {relatedProducts.length > 0 && (
+        <section className="mt-14 lg:mt-20">
+          <div className="flex items-end justify-between gap-3 mb-5">
+            <div>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-1">{content.relatedEyebrow}</p>
+              <h2 className="font-display font-extrabold text-[24px] sm:text-[30px] tracking-tight">{content.relatedTitle}</h2>
+            </div>
+            <Link href="/products" className="text-[14px] font-semibold text-royal_purple hover:underline shrink-0">
+              {content.relatedLinkLabel} →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-5">
+            {relatedProducts.map((p, idx) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                index={idx}
+                currencySymbol={currencySymbol}
+                currencyCode={currencyCode}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

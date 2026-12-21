@@ -1,0 +1,68 @@
+import type { PlpFilters } from '@/components/storefront/PlpClient';
+
+export const PLP_PAGE_SIZE = 12;
+
+type RawSearchParams = Record<string, string | string[] | undefined>;
+
+function first(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
+function positiveNumber(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? num : undefined;
+}
+
+export function parsePlpParams(searchParams: RawSearchParams): PlpFilters {
+  const category = first(searchParams.category);
+  const q = first(searchParams.q);
+  const brand = first(searchParams.brand);
+  const availabilityRaw = first(searchParams.availability);
+  const availability = ['in_stock', 'supplier_available', 'out_of_stock'].includes(availabilityRaw || '')
+    ? availabilityRaw
+    : undefined;
+  const minPrice = positiveNumber(first(searchParams.minPrice));
+  const maxPrice = positiveNumber(first(searchParams.maxPrice));
+  const minRating = positiveNumber(first(searchParams.minRating));
+  const sortRaw = first(searchParams.sort);
+  const sort = ['newest', 'price-asc', 'price-desc', 'popular', 'rating', 'name'].includes(sortRaw || '')
+    ? sortRaw
+    : undefined;
+  const deals = first(searchParams.deals) === 'true' || undefined;
+  const pageRaw = positiveNumber(first(searchParams.page));
+  const page = pageRaw && pageRaw >= 1 ? Math.floor(pageRaw) : undefined;
+
+  return {
+    category: category || undefined,
+    q: q?.trim() || undefined,
+    brand: brand || undefined,
+    availability,
+    minPrice,
+    maxPrice: maxPrice !== undefined ? maxPrice : undefined,
+    minRating: minRating || undefined,
+    sort,
+    deals,
+    page,
+  };
+}
+
+export function plpFiltersToQuery(filters: PlpFilters): Record<string, unknown> {
+  const limit = PLP_PAGE_SIZE;
+  const page = Math.max(1, filters.page || 1);
+  return {
+    categorySlug: filters.category,
+    q: filters.q,
+    search: filters.q,
+    brand: filters.brand,
+    availability: filters.availability as 'in_stock' | 'supplier_available' | 'out_of_stock' | undefined,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    minRating: filters.minRating,
+    sort: filters.sort || 'newest',
+    dealsOnly: filters.deals,
+    limit,
+    offset: (page - 1) * limit,
+  };
+}

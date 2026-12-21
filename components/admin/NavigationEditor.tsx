@@ -1,0 +1,222 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Plus, Save, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { useToast } from '@/context/ToastContext';
+import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import {
+  DEFAULT_NAVIGATION_CONTENT,
+  mergePageContent,
+  type NavigationContent,
+} from '@/lib/storefront-content';
+
+export function NavigationEditor() {
+  const { showToast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [links, setLinks] = useState<NavigationContent['links']>(
+    DEFAULT_NAVIGATION_CONTENT.links
+  );
+  const [ui, setUi] = useState<NavigationContent['ui']>(DEFAULT_NAVIGATION_CONTENT.ui);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      if (!isSupabaseConfigured()) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from('page_content')
+          .select('content')
+          .eq('slug', 'navigation')
+          .maybeSingle();
+        if (error) throw error;
+        if (active && data?.content) {
+          const merged = mergePageContent<NavigationContent>(
+            DEFAULT_NAVIGATION_CONTENT,
+            data.content
+          );
+          setLinks(merged.links);
+          setUi(merged.ui);
+        }
+      } catch (err) {
+        if (active) {
+          showToast(
+            err instanceof Error ? err.message : 'Could not load navigation',
+            'error'
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
+
+  const updateLink = (index: number, patch: Partial<{ label: string; href: string }>) => {
+    setLinks((prev) =>
+      prev.map((link, idx) => (idx === index ? { ...link, ...patch } : link))
+    );
+  };
+
+  const saveNavigation = async () => {
+    const cleaned = links
+      .map((link) => ({ label: link.label.trim(), href: link.href.trim() }))
+      .filter((link) => link.label && link.href);
+
+    if (!isSupabaseConfigured()) {
+      showToast('Connect Supabase to save navigation', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      const supabase = createClient();
+      const cleanedUi = Object.fromEntries(
+        Object.entries(ui).map(([key, value]) => [key, String(value ?? '').trim()])
+      ) as unknown as NavigationContent['ui'];
+      const { error } = await supabase.from('page_content').upsert(
+        {
+          slug: 'navigation',
+          title: 'Navigation',
+          content: { links: cleaned, ui: cleanedUi },
+          is_published: true,
+        },
+        { onConflict: 'slug' }
+      );
+      if (error) throw error;
+      setLinks(cleaned);
+      setUi(cleanedUi);
+      showToast('Header navigation saved', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Failed to save navigation',
+        'error'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-xl border border-border-subtle shadow-card p-10 text-center text-[14px] text-text-secondary">
+        Loading navigation…
+      </div>
+    );
+  }
+
+  return (
+    <section className="bg-white rounded-xl border border-border-subtle shadow-card p-6 space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-[22px] font-bold text-text-primary">Header Navigation</h2>
+          <p className="text-[13px] text-text-secondary">
+            Edit the links shown in the storefront header on desktop and mobile. Link URLs can be
+            paths like <code>/products</code> or query links like{' '}
+            <code>/products?category=power-and-solar-solutions</code>.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="primary"
+          isLoading={saving}
+          onClick={() => void saveNavigation()}
+        >
+          <Save className="w-4 h-4" />
+          Save Navigation
+        </Button>
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="font-display text-[18px] font-bold text-text-primary">Navigation Links</h3>
+        {links.length === 0 && (
+          <p className="text-[13px] text-text-secondary">
+            No navigation links. Add one below.
+          </p>
+        )}
+        {links.map((link, idx) => (
+          <div key={idx} className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+            <div className="sm:w-56">
+              <Input
+                label="Link Label"
+                value={link.label}
+                onChange={(e) => updateLink(idx, { label: e.target.value })}
+              />
+            </div>
+            <div className="flex-1">
+              <Input
+                label="Link URL"
+                value={link.href}
+                onChange={(e) => updateLink(idx, { href: e.target.value })}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setLinks((prev) => prev.filter((_, i) => i !== idx))}
+              className="h-11 px-3 rounded-lg border border-border-subtle text-text-secondary hover:text-destructive hover:border-destructive/40 cursor-pointer inline-flex items-center justify-center"
+              title="Remove link"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => setLinks((prev) => [...prev, { label: 'New Link', href: '/products' }])}
+          className="text-[13px] font-medium text-royal_purple hover:underline cursor-pointer inline-flex items-center gap-1"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add navigation link
+        </button>
+      </div>
+
+      <div className="space-y-4 pt-5 border-t border-border-subtle">
+        <div>
+          <h3 className="font-display text-[18px] font-bold text-text-primary">Header UI Labels</h3>
+          <p className="text-[12px] text-text-secondary">
+            Button and menu labels used in the header and mobile menu.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input
+            label="View All Categories Label"
+            value={ui.viewAllCategories}
+            onChange={(e) => setUi((prev) => ({ ...prev, viewAllCategories: e.target.value }))}
+          />
+          <Input
+            label="Shop by Category Label"
+            value={ui.shopByCategory}
+            onChange={(e) => setUi((prev) => ({ ...prev, shopByCategory: e.target.value }))}
+          />
+          <Input
+            label="Sign In / Register Label"
+            value={ui.signIn}
+            onChange={(e) => setUi((prev) => ({ ...prev, signIn: e.target.value }))}
+          />
+          <Input
+            label="My Account Label"
+            value={ui.myAccount}
+            onChange={(e) => setUi((prev) => ({ ...prev, myAccount: e.target.value }))}
+          />
+          <Input
+            label="Wishlist Label"
+            value={ui.wishlist}
+            onChange={(e) => setUi((prev) => ({ ...prev, wishlist: e.target.value }))}
+          />
+          <Input
+            label="Admin Link Label"
+            value={ui.admin}
+            onChange={(e) => setUi((prev) => ({ ...prev, admin: e.target.value }))}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
