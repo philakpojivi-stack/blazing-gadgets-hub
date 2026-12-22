@@ -54,7 +54,7 @@ export function NewsletterForm({
 
   if (success) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl bg-white/80 border border-royal_purple/15 p-5 text-left max-w-xl mx-auto">
+      <div className="flex items-start gap-3 rounded-2xl bg-white/80 border border-royal_purple/15 p-5 text-left max-w-xl mx-auto lg:mx-0">
         <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
         <p className="text-[14px] text-text-primary font-medium">{success}</p>
       </div>
@@ -62,7 +62,7 @@ export function NewsletterForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-xl mx-auto space-y-4 text-left">
+    <form onSubmit={handleSubmit} className="max-w-xl mx-auto lg:mx-0 space-y-4 text-left">
       <div className="flex flex-col sm:flex-row gap-3">
         <label className="sr-only" htmlFor="newsletter-email">
           Email address

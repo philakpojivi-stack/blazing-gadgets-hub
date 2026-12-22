@@ -1,7 +1,15 @@
 import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Instagram, Facebook, Music2, Youtube, Mail, Phone } from 'lucide-react';
+import {
+  Facebook,
+  Instagram,
+  Mail,
+  MapPin,
+  Music2,
+  Phone,
+  Youtube,
+} from 'lucide-react';
 import type { Category, SiteSettings } from '@/types';
 import {
   DEFAULT_FOOTER_CONTENT,
@@ -27,58 +35,116 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
       }
     : DEFAULT_FOOTER_CONTENT;
 
+  const socialLinks = [
+    { href: settings.social_instagram, label: 'Instagram', Icon: Instagram },
+    { href: settings.social_facebook, label: 'Facebook', Icon: Facebook },
+    { href: settings.social_tiktok, label: 'TikTok', Icon: Music2 },
+    { href: settings.social_youtube, label: 'YouTube', Icon: Youtube },
+  ].filter((item) => Boolean(item.href));
+
   return (
-    <footer className="bg-soft_lavender_grey border-t border-border-subtle mt-auto text-text-primary">
-      <div className="max-w-container mx-auto px-5 sm:px-6 lg:px-10 py-14 lg:py-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
-          <div className="lg:col-span-4 space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2">
-              {settings.logo_url ? (
-                <Image
-                  src={settings.logo_url}
-                  alt={settings.site_name}
-                  width={150}
-                  height={40}
-                  className="h-9 w-auto object-contain"
-                />
-              ) : (
-                <span className="flex items-center gap-2">
-                  <span className="w-9 h-9 rounded-lg bg-royal_purple text-white flex items-center justify-center font-display font-extrabold">
+    <footer className="relative mt-auto overflow-hidden bg-[#1B1524] text-white">
+      {/* Brand accent line */}
+      <div
+        aria-hidden="true"
+        className="h-1 w-full bg-gradient-to-r from-royal_purple via-champagne_gold to-royal_purple"
+      />
+
+      {/* Ambient depth */}
+      <div aria-hidden="true" className="hero-grid-light pointer-events-none absolute inset-0 opacity-70" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-royal_purple/35 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-champagne_gold/10 blur-3xl"
+      />
+
+      <div className="relative mx-auto max-w-container px-5 py-12 sm:px-6 lg:px-10 lg:py-16">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+          {/* Brand */}
+          <div className="space-y-4 lg:col-span-4">
+            <Link href="/" className="inline-flex items-center gap-3" aria-label={`${settings.site_name} home`}>
+              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 shadow-[0_12px_26px_-12px_rgba(0,0,0,0.7)] ring-1 ring-white/20">
+                {settings.logo_url ? (
+                  <Image
+                    src={settings.logo_url}
+                    alt={settings.site_name}
+                    width={48}
+                    height={48}
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center rounded-xl bg-royal_purple font-display text-[17px] font-extrabold text-white">
                     B
                   </span>
-                  <span className="font-display font-extrabold text-[19px] tracking-tight">
-                    Blazing <span className="text-royal_purple">Gadgets</span> Hub
-                  </span>
+                )}
+              </span>
+              <span className="flex flex-col leading-none">
+                <span className="font-display text-[18px] font-extrabold tracking-tight text-white">
+                  {settings.site_name}
                 </span>
-              )}
+                {settings.tagline && (
+                  <span className="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-champagne_gold">
+                    {settings.tagline}
+                  </span>
+                )}
+              </span>
             </Link>
-            {settings.tagline && (
-              <p className="text-[15px] font-semibold text-royal_purple">{settings.tagline}</p>
-            )}
-            <p className="text-[14px] text-text-secondary leading-relaxed max-w-sm">
+
+            <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
               {copy.description}
             </p>
-            <div className="text-[13px] text-text-secondary space-y-2 pt-1">
+
+            <div className="space-y-2.5 pt-1 text-[13px] text-white/65">
               {settings.contact_phone && (
-                <a href={`tel:${settings.contact_phone}`} className="flex items-center gap-2 hover:text-royal_purple">
-                  <Phone className="w-4 h-4" /> {settings.contact_phone}
+                <a
+                  href={`tel:${settings.contact_phone}`}
+                  className="flex items-center gap-2.5 transition-colors hover:text-champagne_gold"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-champagne_gold">
+                    <Phone className="h-3.5 w-3.5" />
+                  </span>
+                  {settings.contact_phone}
                 </a>
               )}
               {settings.contact_email && (
-                <a href={`mailto:${settings.contact_email}`} className="flex items-center gap-2 hover:text-royal_purple break-all">
-                  <Mail className="w-4 h-4 shrink-0" /> {settings.contact_email}
+                <a
+                  href={`mailto:${settings.contact_email}`}
+                  className="flex items-center gap-2.5 break-all transition-colors hover:text-champagne_gold"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-champagne_gold">
+                    <Mail className="h-3.5 w-3.5" />
+                  </span>
+                  {settings.contact_email}
                 </a>
               )}
-              {settings.business_address && <p>{settings.business_address}</p>}
-              {settings.business_hours && <p>{settings.business_hours}</p>}
+              {settings.business_address && (
+                <p className="flex items-start gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-champagne_gold">
+                    <MapPin className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="pt-0.5">{settings.business_address}</span>
+                </p>
+              )}
+              {settings.business_hours && (
+                <p className="pl-[38px] text-[12px] text-white/45">{settings.business_hours}</p>
+              )}
             </div>
           </div>
 
-          <div className="lg:col-span-3 space-y-3">
-            <h3 className="font-display text-[14px] font-bold text-text-primary">{copy.shopTitle}</h3>
-            <ul className="space-y-2 text-[14px]">
+          {/* Shop */}
+          <div className="space-y-3.5 lg:col-span-3">
+            <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold">
+              {copy.shopTitle}
+            </h3>
+            <ul className="grid grid-cols-1 gap-2.5 text-[13.5px] sm:grid-cols-1">
               <li>
-                <Link href="/products" className="text-text-secondary hover:text-royal_purple transition-colors">
+                <Link
+                  href="/products"
+                  className="inline-flex text-white/65 transition-colors hover:translate-x-0.5 hover:text-white"
+                >
                   {copy.shopAllLabel}
                 </Link>
               </li>
@@ -86,7 +152,7 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
                 <li key={cat.id}>
                   <Link
                     href={`/products?category=${cat.slug}`}
-                    className="text-text-secondary hover:text-royal_purple transition-colors"
+                    className="inline-flex text-white/65 transition-colors hover:translate-x-0.5 hover:text-white"
                   >
                     {cat.name}
                   </Link>
@@ -95,12 +161,18 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
             </ul>
           </div>
 
-          <div className="lg:col-span-2 space-y-3">
-            <h3 className="font-display text-[14px] font-bold text-text-primary">{copy.companyTitle}</h3>
-            <ul className="space-y-2 text-[14px]">
+          {/* Company */}
+          <div className="space-y-3.5 lg:col-span-2">
+            <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold">
+              {copy.companyTitle}
+            </h3>
+            <ul className="space-y-2.5 text-[13.5px]">
               {copy.companyLinks.map((link, idx) => (
                 <li key={`${link.href}-${idx}`}>
-                  <Link href={link.href} className="text-text-secondary hover:text-royal_purple">
+                  <Link
+                    href={link.href}
+                    className="inline-flex text-white/65 transition-colors hover:translate-x-0.5 hover:text-white"
+                  >
                     {link.label}
                   </Link>
                 </li>
@@ -108,49 +180,53 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
             </ul>
           </div>
 
-          <div className="lg:col-span-3 space-y-3">
-            <h3 className="font-display text-[14px] font-bold text-text-primary">{copy.helpTitle}</h3>
-            <ul className="space-y-2 text-[14px]">
+          {/* Help & policies */}
+          <div className="space-y-3.5 lg:col-span-3">
+            <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold">
+              {copy.helpTitle}
+            </h3>
+            <ul className="space-y-2.5 text-[13.5px]">
               {copy.helpLinks.map((link, idx) => (
                 <li key={`${link.href}-${idx}`}>
-                  <Link href={link.href} className="text-text-secondary hover:text-royal_purple">
+                  <Link
+                    href={link.href}
+                    className="inline-flex text-white/65 transition-colors hover:translate-x-0.5 hover:text-white"
+                  >
                     {link.label}
                   </Link>
                 </li>
               ))}
             </ul>
-            <div className="flex items-center gap-2 pt-2">
-              {settings.social_instagram && (
-                <a href={settings.social_instagram} target="_blank" rel="noreferrer" aria-label="Instagram" className="w-9 h-9 rounded-lg bg-white border border-border-subtle flex items-center justify-center text-text-secondary hover:text-royal_purple">
-                  <Instagram className="w-4 h-4" />
-                </a>
-              )}
-              {settings.social_facebook && (
-                <a href={settings.social_facebook} target="_blank" rel="noreferrer" aria-label="Facebook" className="w-9 h-9 rounded-lg bg-white border border-border-subtle flex items-center justify-center text-text-secondary hover:text-royal_purple">
-                  <Facebook className="w-4 h-4" />
-                </a>
-              )}
-              {settings.social_tiktok && (
-                <a href={settings.social_tiktok} target="_blank" rel="noreferrer" aria-label="TikTok" className="w-9 h-9 rounded-lg bg-white border border-border-subtle flex items-center justify-center text-text-secondary hover:text-royal_purple">
-                  <Music2 className="w-4 h-4" />
-                </a>
-              )}
-              {settings.social_youtube && (
-                <a href={settings.social_youtube} target="_blank" rel="noreferrer" aria-label="YouTube" className="w-9 h-9 rounded-lg bg-white border border-border-subtle flex items-center justify-center text-text-secondary hover:text-royal_purple">
-                  <Youtube className="w-4 h-4" />
-                </a>
-              )}
-            </div>
+
+            {socialLinks.length > 0 && (
+              <div className="flex items-center gap-2 pt-2">
+                {socialLinks.map(({ href, label, Icon }) => (
+                  <a
+                    key={label}
+                    href={href || '#'}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={label}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-white/70 transition-all hover:-translate-y-0.5 hover:border-champagne_gold/50 hover:text-champagne_gold"
+                  >
+                    <Icon className="h-4 w-4" />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-border-subtle flex flex-col md:flex-row items-center justify-between gap-4 text-[13px] text-text-secondary">
-          <p>
+        <div className="mt-11 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-[12.5px] text-white/50 md:flex-row">
+          <p className="text-center md:text-left">
             &copy; {year} {settings.site_name}. {copy.rightsText}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             {copy.payments.map((label, idx) => (
-              <span key={`${label}-${idx}`} className="px-2.5 py-1 rounded-md bg-white border border-border-subtle">
+              <span
+                key={`${label}-${idx}`}
+                className="rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/65"
+              >
                 {label}
               </span>
             ))}

@@ -65,6 +65,101 @@
   animation: floatSlower 13s ease-in-out infinite;
 }
 
+@keyframes heroFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -11px, 0); }
+}
+
+@keyframes heroFloatReverse {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  50% { transform: translate3d(0, 9px, 0) rotate(3deg); }
+}
+
+@keyframes goldRingSpin {
+  0% { transform: rotateX(64deg) rotateZ(0deg); }
+  100% { transform: rotateX(64deg) rotateZ(360deg); }
+}
+
+@keyframes shimmerSweep {
+  0% { transform: translateX(-130%) skewX(-18deg); }
+  100% { transform: translateX(230%) skewX(-18deg); }
+}
+
+@keyframes marqueeX {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.hero-float {
+  animation: heroFloat 6s ease-in-out infinite;
+}
+
+.hero-float-delayed {
+  animation: heroFloat 7.5s ease-in-out 0.9s infinite;
+}
+
+.hero-float-reverse {
+  animation: heroFloatReverse 5.5s ease-in-out infinite;
+}
+
+.scene-floor {
+  background-image:
+    linear-gradient(rgba(212, 175, 55, 0.26) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 55, 0.2) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(ellipse at center, black 8%, transparent 68%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 8%, transparent 68%);
+}
+
+.hero-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(ellipse at 60% 40%, black 10%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at 60% 40%, black 10%, transparent 78%);
+}
+
+.dotted-field {
+  background-image: radial-gradient(rgba(91, 46, 145, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse at center, black 20%, transparent 74%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 20%, transparent 74%);
+}
+
+.product-card:hover .product-card-shine::after {
+  transform: translateX(230%) skewX(-18deg);
+}
+
+.product-card-shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: translateX(-130%) skewX(-18deg);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.animate-marquee {
+  animation: marqueeX 32s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
 .hero-grid-pattern {
   background-image:
     linear-gradient(to right, rgba(91, 46, 145, 0.06) 1px, transparent 1px),
@@ -80,9 +175,16 @@
   }
   .animate-float-slow,
   .animate-float-slower,
+  .hero-float,
+  .hero-float-delayed,
+  .hero-float-reverse,
+  .animate-marquee,
   .animate-pulse,
   .animate-spin {
     animation: none !important;
+  }
+  .product-card-shine::after {
+    display: none;
   }
 }
 
