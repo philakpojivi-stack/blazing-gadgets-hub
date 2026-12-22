@@ -148,18 +148,12 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
           <p>
             &copy; {year} {settings.site_name}. {copy.rightsText}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 text-[12px] font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] font-medium">
             {copy.payments.map((label, idx) => (
               <span key={`${label}-${idx}`} className="px-2.5 py-1 rounded-md bg-white border border-border-subtle">
                 {label}
               </span>
             ))}
-            <Link
-              href="/admin/login"
-              className="px-2.5 py-1 rounded-md text-text-secondary hover:text-royal_purple hover:bg-white border border-transparent hover:border-border-subtle transition-colors"
-            >
-              Admin Login
-            </Link>
           </div>
         </div>
       </div>
