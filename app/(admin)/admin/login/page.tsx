@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { TwoFactorGate } from '@/components/auth/TwoFactorGate';
 import { useToast } from '@/context/ToastContext';
 import { useAuth } from '@/context/AuthContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -23,12 +24,13 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [mfaPending, setMfaPending] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && isAdmin) {
+    if (!isLoading && isAdmin && !mfaPending) {
       router.replace('/admin');
     }
-  }, [isAdmin, isLoading, router]);
+  }, [isAdmin, isLoading, router, mfaPending]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,6 +76,13 @@ export default function AdminLoginPage() {
           throw new Error('This account does not have admin access.');
         }
 
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal?.currentLevel !== 'aal2') {
+          // Every new admin login must pass two-factor verification (or enroll).
+          setMfaPending(true);
+          return;
+        }
+
         showToast('Signed in as admin', 'success');
         // Hard navigation makes sure the auth provider reloads the session
         // and profile before the admin guard runs.
@@ -99,14 +108,20 @@ export default function AdminLoginPage() {
         throw new Error(result.error || 'Could not create admin account.');
       }
 
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
       });
 
-      if (signInError) {
+      if (signInError || !signInData?.session) {
         showToast('Admin account created. Please sign in.', 'success');
         setMode('signin');
+        return;
+      }
+
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal?.currentLevel !== 'aal2') {
+        setMfaPending(true);
         return;
       }
 
@@ -120,6 +135,30 @@ export default function AdminLoginPage() {
       setLoading(false);
     }
   };
+
+  const handleMfaSignOut = async () => {
+    await signOut();
+    setMfaPending(false);
+    setPassword('');
+    setErrorMessage(null);
+    showToast('Signed out', 'info');
+  };
+
+  if (mfaPending) {
+    return (
+      <div className="min-h-screen bg-admin-content flex items-center justify-center px-6 py-16">
+        <TwoFactorGate
+          accountEmail={email.trim().toLowerCase()}
+          wrapperClassName="w-full flex justify-center"
+          onVerified={() => {
+            showToast('Two-factor verification complete', 'success');
+            window.location.assign('/admin');
+          }}
+          onSignOut={handleMfaSignOut}
+        />
+      </div>
+    );
+  }
 
   if (!isLoading && isAdmin) {
     return (

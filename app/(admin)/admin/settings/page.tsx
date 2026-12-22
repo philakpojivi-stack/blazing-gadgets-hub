@@ -21,6 +21,8 @@ interface IntegrationStatus {
   flutterwaveConfigured: boolean;
   flutterwaveWebhookHashConfigured: boolean;
   siteUrlConfigured: boolean;
+  emailConfigured?: boolean;
+  emailProvider?: 'resend' | 'smtp' | null;
 }
 
 function Toggle({
@@ -413,6 +415,14 @@ export default function AdminSettingsPage() {
               label="Flutterwave webhook hash"
             />
             <StatusBadge ok={integration.siteUrlConfigured} label="Public site URL" />
+            <StatusBadge
+              ok={Boolean(integration.emailConfigured)}
+              label={
+                integration.emailConfigured
+                  ? `Email delivery (${integration.emailProvider})`
+                  : 'Email delivery (not configured)'
+              }
+            />
           </div>
         )}
 
@@ -439,7 +449,7 @@ export default function AdminSettingsPage() {
             checked={settings.pay_on_delivery_enabled !== false}
             onChange={(v) => setSettings({ ...settings, pay_on_delivery_enabled: v })}
             label="Enable Pay on Delivery"
-            description="Customers fill a delivery form, then continue on WhatsApp. Requires WhatsApp number above."
+            description="Customers fill a delivery form (with email), then continue on WhatsApp. Each order is emailed to the store inbox."
           />
         </div>
 

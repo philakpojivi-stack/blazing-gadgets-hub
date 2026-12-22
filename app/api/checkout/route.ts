@@ -10,6 +10,7 @@ import {
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getSiteSettings } from '@/lib/data';
+import { sendOrderNotificationEmail } from '@/lib/order-notifications';
 import {
   initializeFlutterwavePayment,
   initializePaystackTransaction,
@@ -243,6 +244,9 @@ export async function POST(request: Request) {
         note: `Pay on Delivery order placed. ${amountLabel} is due on delivery. Customer directed to WhatsApp to confirm delivery details.`,
       });
 
+      // Email the store inbox (and customer receipt) with the full order.
+      await sendOrderNotificationEmail(order.id, 'placed');
+
       const symbol = settings.currency_symbol || '₦';
       const message = buildPayOnDeliveryWhatsAppMessage({
         siteName: settings.site_name || 'Blazing Gadgets Hub',
@@ -291,6 +295,10 @@ export async function POST(request: Request) {
         status: 'awaiting_bank_transfer',
         note: `Awaiting bank transfer of ₦${quote.total.toLocaleString('en-NG')} with reference ${order.order_number}.`,
       });
+
+      // Email the store inbox (and customer receipt) with the full order.
+      await sendOrderNotificationEmail(order.id, 'placed');
+
       return NextResponse.json({
         success: true,
         orderNumber: order.order_number,

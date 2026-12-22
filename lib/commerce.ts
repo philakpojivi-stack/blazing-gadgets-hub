@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getSiteSettings } from '@/lib/data';
+import { sendOrderNotificationEmail } from '@/lib/order-notifications';
 import {
   getAvailabilityInfo,
   getEffectivePrice,
@@ -472,7 +473,18 @@ export async function finalizePaidOrder(params: {
     console.error('Procurement record creation failed:', err);
   }
 
-  return (data || { status: 'paid' }) as { status: string; order_number?: string; order_id?: string };
+  const result = (data || { status: 'paid' }) as {
+    status: string;
+    order_number?: string;
+    order_id?: string;
+  };
+
+  // Notify the store inbox (and customer) once, on the first transition to paid.
+  if (result.status === 'paid') {
+    await sendOrderNotificationEmail(params.orderId, 'paid');
+  }
+
+  return result;
 }
 
 async function createProcurementRecordsForOrder(admin: AdminClient, orderId: string) {

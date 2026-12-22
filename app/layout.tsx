@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Manrope } from 'next/font/google';
+import { Inter, Space_Grotesk } from 'next/font/google';
 import Script from 'next/script';
 import './globals.css';
 import { Providers } from '@/components/Providers';
@@ -11,9 +11,11 @@ const inter = Inter({
   display: 'swap',
 });
 
-const manrope = Manrope({
+// Space Grotesk is the display face for headings, prices and the wordmark —
+// the same pairing used by Correct Gadgets (Inter body + Space Grotesk display).
+const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  variable: '--font-manrope',
+  variable: '--font-space-grotesk',
   display: 'swap',
 });
 
@@ -94,8 +96,8 @@ export default async function RootLayout({
   const validPixel = /^\d{6,20}$/.test(pixelId);
 
   return (
-    <html lang="en-NG" className={`${inter.variable} ${manrope.variable}`}>
-      <body className="bg-background-primary text-text-primary antialiased selection:bg-royal_purple/15 selection:text-text-primary">
+    <html lang="en-NG" className={`${inter.variable} ${spaceGrotesk.variable}`}>
+      <body className="bg-background-primary text-text-primary antialiased">
         <Providers>{children}</Providers>
         {validGa && (
           <>

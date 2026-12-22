@@ -38,6 +38,11 @@ interface HeaderProps {
   categories?: Category[];
 }
 
+/** Legacy purple values stored in older settings rows map to the new ink bar. */
+function announcementColor(raw?: string | null) {
+  return (raw || '').trim() || '#5B2E91';
+}
+
 function BrandMark({
   settings,
   tone = 'dark',
@@ -50,44 +55,36 @@ function BrandMark({
   return (
     <span className="flex items-center gap-2.5">
       {settings.logo_url ? (
-        <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white shadow-[0_6px_16px_-8px_rgba(31,27,36,0.35)] ring-1 ring-black/[0.04] sm:h-11 sm:w-11 lg:h-12 lg:w-12">
+        <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-ink-100 sm:h-11 sm:w-11">
           <Image
             src={settings.logo_url}
             alt={settings.site_name}
             fill
-            sizes="48px"
+            sizes="44px"
             className="object-contain p-0.5"
             priority
           />
         </span>
       ) : (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-royal_purple to-[#7B48BF] font-display text-[17px] font-extrabold text-white shadow-[0_8px_18px_-8px_rgba(91,46,145,0.7)] sm:h-11 sm:w-11">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-600 font-display text-[20px] font-bold text-white shadow-sm">
           B
         </span>
       )}
-      <span
-        className={`${
-          alwaysShowName ? 'flex' : 'hidden sm:flex'
-        } min-w-0 flex-col leading-none`}
-      >
-          <span
-            className={`font-display text-[16px] font-extrabold tracking-tight lg:text-[18px] ${
-              tone === 'light' ? 'text-white' : 'text-text-primary'
-            }`}
-          >
-            Blazing{' '}
-            <span className={tone === 'light' ? 'text-champagne_gold' : 'text-royal_purple'}>
-              Gadgets
-            </span>{' '}
-            Hub
-          </span>
-          <span
-            className={`mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] lg:text-[10px] ${
-              tone === 'light' ? 'text-white/60' : 'text-[#8A6B17]'
-            }`}
-          >
-            {settings.tagline || 'Smart Tech. Better Life.'}
-          </span>
+      <span className={`${alwaysShowName ? 'flex' : 'hidden sm:flex'} min-w-0 flex-col leading-none`}>
+        <span
+          className={`font-display text-[17px] font-bold tracking-tight lg:text-[19px] ${
+            tone === 'light' ? 'text-white' : 'text-ink-900'
+          }`}
+        >
+          Blazing <span className={tone === 'light' ? 'text-brand-300' : 'text-brand-600'}>Gadgets</span> Hub
+        </span>
+        <span
+          className={`mt-1 text-[9px] font-semibold uppercase tracking-[0.16em] lg:text-[9.5px] ${
+            tone === 'light' ? 'text-white/60' : 'text-ink-400'
+          }`}
+        >
+          {settings.tagline || 'Smart Tech. Better Life.'}
+        </span>
       </span>
     </span>
   );
@@ -99,13 +96,13 @@ function SearchTrigger({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Search products, brands and categories"
-      className="group flex h-11 w-full items-center gap-2 rounded-full border border-royal_purple/15 bg-[#F7F4FB] pl-4 pr-1.5 text-left shadow-[inset_0_1px_2px_rgba(31,27,36,0.04)] transition-all duration-200 hover:border-royal_purple/35 hover:bg-white hover:shadow-[0_10px_24px_-16px_rgba(91,46,145,0.55)] sm:h-12 sm:pl-5 sm:pr-2"
+      className="group flex h-11 w-full items-center gap-2 rounded-lg border border-ink-200 bg-[#F7F4FB] pl-3.5 pr-1.5 text-left transition-all duration-200 hover:border-ink-300 hover:bg-white focus:bg-white sm:h-12 sm:pl-4"
     >
-      <Search className="h-[18px] w-[18px] shrink-0 text-royal_purple transition-transform duration-200 group-hover:scale-110" />
-      <span className="min-w-0 flex-1 truncate text-[12.5px] text-text-secondary sm:text-[14px]">
+      <Search className="h-[18px] w-[18px] shrink-0 text-ink-400 transition-colors group-hover:text-brand-600" />
+      <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-500 sm:text-[13.5px]">
         Search products, brands and categories
       </span>
-      <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-royal_purple to-[#743DB8] px-3.5 text-[12px] font-semibold text-white shadow-[0_8px_18px_-6px_rgba(91,46,145,0.6)] transition-all group-hover:shadow-[0_10px_22px_-6px_rgba(91,46,145,0.75)] sm:h-9 sm:px-5 sm:text-[13px]">
+      <span className="btn-glow ripple-effect inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-brand-600 px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-brand-700 sm:h-9 sm:px-5 sm:text-[13px]">
         Search
         <ChevronRight className="hidden h-3.5 w-3.5 sm:block" />
       </span>
@@ -113,12 +110,7 @@ function SearchTrigger({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function Header({
-  settings,
-  navLinks = [],
-  navUi,
-  categories = [],
-}: HeaderProps) {
+export function Header({ settings, navLinks = [], navUi, categories = [] }: HeaderProps) {
   const ui = {
     ...DEFAULT_NAVIGATION_CONTENT.ui,
     ...(navUi || {}),
@@ -138,9 +130,11 @@ export function Header({
   const whatsappHref = settings.whatsapp_number
     ? `https://wa.me/${settings.whatsapp_number.replace(/\D/g, '').replace(/^0/, '234')}`
     : null;
+  const announcementLink = settings.announcement_bar_link;
+  const announcementText = settings.announcement_bar_text;
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -168,47 +162,59 @@ export function Header({
 
   return (
     <>
-      {/* Announcement ticker */}
-      {settings.announcement_bar_active && settings.announcement_bar_text && (
+      {/* ============ Announcement marquee bar ============ */}
+      {settings.announcement_bar_active && announcementText && (
         <div
-          style={{ backgroundColor: settings.announcement_bar_color || '#5B2E91' }}
-          className="relative z-40 overflow-hidden text-white"
+          style={{ backgroundColor: announcementColor(settings.announcement_bar_color) }}
+          className="marquee-paused relative z-40 overflow-hidden text-white"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(42,18,74,0.75),transparent_34%,transparent_66%,rgba(42,18,74,0.75))]"
-          />
-          <div className="relative mx-auto flex min-h-[38px] max-w-container items-center justify-between gap-4 px-4 py-1.5 text-[11px] sm:px-6 sm:text-[12px] lg:px-10">
-            <p className="hidden shrink-0 items-center gap-1.5 font-semibold text-champagne_gold md:flex">
-              <Sparkles className="h-3.5 w-3.5" />
+          {/* Mobile: continuous marquee */}
+          <div className="flex min-h-[36px] items-center md:hidden">
+            <div className="marquee-track gap-10 whitespace-nowrap px-4 text-[11px] font-medium">
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} className="inline-flex items-center gap-2">
+                  <Sparkles className="h-3 w-3 text-brand-400" />
+                  {announcementText}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Desktop: tagline · message · quick links */}
+          <div className="relative mx-auto hidden min-h-[38px] max-w-container items-center justify-between gap-4 px-6 py-1.5 text-[11.5px] md:flex lg:px-10">
+            <p className="flex shrink-0 items-center gap-1.5 font-semibold text-white/90">
+              <Sparkles className="h-3.5 w-3.5 text-brand-400" />
               {settings.tagline || 'Smart Tech. Better Life.'}
             </p>
-            <div className="min-w-0 flex-1 text-left md:text-center">
-              {settings.announcement_bar_link ? (
+            <div className="min-w-0 flex-1 text-center">
+              {announcementLink ? (
                 <Link
-                  href={settings.announcement_bar_link}
-                  className="group inline-flex max-w-full items-center gap-1.5 font-medium text-white/95 transition-colors hover:text-champagne_gold"
+                  href={announcementLink}
+                  className="group inline-flex max-w-full items-center gap-1.5 font-medium text-white/85 transition-colors hover:text-white"
                 >
-                  <span className="truncate">{settings.announcement_bar_text}</span>
+                  <span className="truncate">{announcementText}</span>
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               ) : (
-                <span className="block truncate">{settings.announcement_bar_text}</span>
+                <span className="block truncate">{announcementText}</span>
               )}
             </div>
-            <div className="hidden shrink-0 items-center gap-4 text-[11px] font-medium text-white/80 lg:flex">
+            <div className="hidden shrink-0 items-center gap-4 text-[11px] font-medium text-white/70 lg:flex">
               {utilityLinks.map((link) => (
                 <Link
                   key={`${link.label}-${link.href}`}
                   href={link.href}
                   className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-white"
                 >
-                  {/deal/i.test(link.label) && <Tag className="h-3.5 w-3.5 text-champagne_gold" />}
+                  {/deal/i.test(link.label) && <Tag className="h-3.5 w-3.5 text-brand-400" />}
                   {link.label}
                 </Link>
               ))}
-              <span className="h-3.5 w-px bg-white/25" aria-hidden="true" />
-              <Link href="/order-lookup" className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-white">
+              <span className="h-3.5 w-px bg-white/20" aria-hidden="true" />
+              <Link
+                href="/order-lookup"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-white"
+              >
                 <Truck className="h-3.5 w-3.5" />
                 Track Order
               </Link>
@@ -217,29 +223,30 @@ export function Header({
         </div>
       )}
 
+      {/* ============ Header ============ */}
       <header
-        className={`sticky top-0 z-40 transition-shadow duration-300 ${
-          scrolled ? 'shadow-[0_12px_34px_-22px_rgba(31,27,36,0.45)]' : ''
+        className={`sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-md transition-shadow duration-300 supports-[backdrop-filter]:bg-white/90 ${
+          scrolled ? 'shadow-header' : ''
         }`}
       >
         {categoriesOpen && (
           <div
-            className="fixed inset-0 z-30 bg-[#1F1B24]/35 backdrop-blur-[2px]"
+            className="fixed inset-0 z-30 bg-ink-900/35 backdrop-blur-[2px]"
             onClick={() => setCategoriesOpen(false)}
             aria-hidden="true"
           />
         )}
 
-        <div className="relative z-40 bg-white/95 backdrop-blur-md supports-[backdrop-filter]:bg-white/90">
+        <div className="relative z-40">
           <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-10">
-            {/* Mobile top row */}
+            {/* ---- Mobile top row ---- */}
             <div className="flex h-16 items-center justify-between gap-2 lg:hidden">
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="Open menu"
-                  className="-ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-text-primary transition-colors hover:bg-royal_purple-soft"
+                  className="-ml-1.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-900 transition-colors hover:bg-ink-50"
                 >
                   <Menu className="h-5 w-5" />
                 </button>
@@ -251,7 +258,7 @@ export function Header({
                 <Link
                   href={user ? '/account' : '/account/login'}
                   aria-label="Account"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-text-primary transition-colors hover:bg-royal_purple-soft"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-900 transition-colors hover:bg-ink-50"
                 >
                   <User className="h-[19px] w-[19px]" />
                 </Link>
@@ -259,11 +266,11 @@ export function Header({
                   type="button"
                   onClick={openCart}
                   aria-label="Open shopping cart"
-                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl text-text-primary transition-colors hover:bg-royal_purple-soft"
+                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-900 transition-colors hover:bg-ink-50"
                 >
                   <ShoppingCart className="h-[19px] w-[19px]" />
                   {itemCount > 0 && (
-                    <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-champagne_gold px-1 text-[10px] font-bold text-[#241338]">
+                    <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">
                       {itemCount > 99 ? '99+' : itemCount}
                     </span>
                   )}
@@ -271,49 +278,49 @@ export function Header({
               </div>
             </div>
 
-            {/* Mobile search */}
+            {/* ---- Mobile search ---- */}
             <div className="pb-3 lg:hidden">
               <SearchTrigger onClick={() => setSearchOpen(true)} />
             </div>
 
-            {/* Desktop row */}
-            <div className="hidden lg:grid lg:h-[86px] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-6 xl:gap-9">
+            {/* ---- Desktop row ---- */}
+            <div className="hidden lg:grid lg:h-[80px] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-6 xl:gap-10">
               <Link href="/" className="flex shrink-0 items-center" aria-label={`${settings.site_name} home`}>
                 <BrandMark settings={settings} />
               </Link>
 
-              <div className="mx-auto w-full max-w-[700px]">
+              <div className="mx-auto w-full max-w-[680px]">
                 <SearchTrigger onClick={() => setSearchOpen(true)} />
               </div>
 
-              <div className="flex shrink-0 items-center justify-end gap-1 xl:gap-1.5">
+              <div className="flex shrink-0 items-center justify-end gap-0.5 xl:gap-1">
                 <Link
                   href="/account/wishlist"
                   aria-label="Wishlist"
-                  className="group hidden h-11 items-center gap-2 rounded-xl px-2.5 transition-colors hover:bg-royal_purple-soft xl:flex"
+                  className="group hidden h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50 xl:flex"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F7F3FB] text-royal_purple transition-colors group-hover:bg-royal_purple group-hover:text-white">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-50 text-ink-700 transition-colors group-hover:bg-brand-600 group-hover:text-white">
                     <Heart className="h-[18px] w-[18px]" />
                   </span>
                   <span className="text-left leading-tight">
-                    <span className="block text-[10px] font-medium text-text-secondary">Saved</span>
-                    <span className="block text-[12px] font-semibold text-text-primary">Wishlist</span>
+                    <span className="block text-[10px] font-medium text-ink-500">Saved</span>
+                    <span className="block text-[12px] font-semibold text-ink-900">Wishlist</span>
                   </span>
                 </Link>
 
                 <Link
                   href={user ? '/account' : '/account/login'}
                   aria-label="Account"
-                  className="group flex h-11 items-center gap-2 rounded-xl px-2.5 transition-colors hover:bg-royal_purple-soft"
+                  className="group flex h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F7F3FB] text-royal_purple transition-colors group-hover:bg-royal_purple group-hover:text-white">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-50 text-ink-700 transition-colors group-hover:bg-brand-600 group-hover:text-white">
                     <User className="h-[18px] w-[18px]" />
                   </span>
                   <span className="hidden text-left leading-tight xl:block">
-                    <span className="block text-[10px] font-medium text-text-secondary">
+                    <span className="block text-[10px] font-medium text-ink-500">
                       {user ? 'Welcome back' : 'Welcome'}
                     </span>
-                    <span className="block text-[12px] font-semibold text-text-primary">
+                    <span className="block text-[12px] font-semibold text-ink-900">
                       {user ? 'My Account' : 'Sign In'}
                     </span>
                   </span>
@@ -325,19 +332,19 @@ export function Header({
                   type="button"
                   onClick={openCart}
                   aria-label="Open shopping cart"
-                  className="group relative flex h-11 items-center gap-2 rounded-xl px-2.5 transition-colors hover:bg-royal_purple-soft"
+                  className="group relative flex h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50"
                 >
-                  <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-royal_purple text-white shadow-[0_8px_18px_-8px_rgba(91,46,145,0.8)] transition-colors group-hover:bg-royal_purple-hover">
+                  <span className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-ink-900 text-white transition-colors group-hover:bg-brand-600">
                     <ShoppingCart className="h-[18px] w-[18px]" />
                     {itemCount > 0 && (
-                      <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-champagne_gold px-1 text-[10px] font-bold text-[#241338] ring-2 ring-white">
+                      <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white ring-2 ring-white">
                         {itemCount > 99 ? '99+' : itemCount}
                       </span>
                     )}
                   </span>
                   <span className="hidden text-left leading-tight xl:block">
-                    <span className="block text-[10px] font-medium text-text-secondary">Your cart</span>
-                    <span className="block text-[12px] font-semibold text-text-primary">
+                    <span className="block text-[10px] font-medium text-ink-500">Your cart</span>
+                    <span className="block text-[12px] font-semibold text-ink-900">
                       {itemCount > 0 ? `${itemCount} item${itemCount === 1 ? '' : 's'}` : 'Cart'}
                     </span>
                   </span>
@@ -348,7 +355,7 @@ export function Header({
                         animate={{ opacity: 1, scale: 1, y: -14 }}
                         exit={{ opacity: 0, scale: 0.6, y: -22 }}
                         transition={{ duration: 0.3 }}
-                        className="pointer-events-none absolute right-1 top-0 text-[11px] font-bold text-royal_purple"
+                        className="pointer-events-none absolute right-1 top-0 text-[11px] font-bold text-brand-600"
                       >
                         +1
                       </motion.span>
@@ -358,18 +365,22 @@ export function Header({
               </div>
             </div>
 
-            {/* Category rail */}
-            <div className="relative border-t border-border-subtle">
-              <div className="no-scrollbar flex items-center gap-1 overflow-x-auto py-2">
+            {/* ---- Category navigation rail ---- */}
+            <nav aria-label="Categories" className="relative border-t border-ink-100">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white to-transparent"
+              />
+              <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto py-2 pr-8 xl:gap-1">
                 <button
                   type="button"
                   onClick={() => setCategoriesOpen((open) => !open)}
                   aria-expanded={categoriesOpen}
                   aria-haspopup="true"
-                  className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors sm:gap-2 sm:px-3.5 sm:text-[12.5px] ${
+                  className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold transition-colors sm:gap-2 sm:px-3.5 ${
                     categoriesOpen
-                      ? 'bg-royal_purple text-white shadow-[0_8px_18px_-8px_rgba(91,46,145,0.8)]'
-                      : 'bg-royal_purple-soft text-royal_purple hover:bg-royal_purple hover:text-white'
+                      ? 'bg-ink-900 text-white'
+                      : 'bg-ink-900 text-white hover:bg-brand-600'
                   }`}
                 >
                   <LayoutGrid className="h-4 w-4" />
@@ -386,11 +397,11 @@ export function Header({
                     key={cat.id}
                     href={`/products?category=${cat.slug}`}
                     onClick={() => setCategoriesOpen(false)}
-                    className="group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium text-text-secondary transition-colors hover:bg-royal_purple-soft hover:text-royal_purple"
+                    className="group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-ink-700 transition-colors hover:bg-brand-50 hover:text-brand-700 xl:px-3 xl:text-[12.5px]"
                   >
                     <CategoryIcon
                       slug={cat.slug}
-                      className="h-4 w-4 text-royal_purple/70 transition-colors group-hover:text-royal_purple"
+                      className="h-4 w-4 text-ink-400 transition-colors group-hover:text-brand-600"
                     />
                     {cat.name}
                   </Link>
@@ -401,33 +412,33 @@ export function Header({
               <AnimatePresence>
                 {categoriesOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
+                    exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute left-0 right-0 top-full z-50"
+                    className="absolute -left-4 -right-4 top-full z-50 sm:-left-6 sm:-right-6 lg:-left-10 lg:-right-10"
                   >
-                    <div className="max-h-[68vh] overflow-y-auto rounded-b-3xl border border-t-0 border-border-subtle bg-white p-4 shadow-[0_34px_70px_-24px_rgba(31,27,36,0.38)] sm:p-6">
+                    <div className="mx-4 max-h-[68vh] overflow-y-auto rounded-b-2xl border border-t-0 border-ink-100 bg-white p-5 shadow-[0_24px_50px_-24px_rgba(31,27,36,0.35)] sm:mx-6 sm:p-6 lg:mx-10">
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <p className="font-display text-[15px] font-bold text-text-primary">
+                          <p className="font-display text-[15px] font-bold text-ink-900">
                             Browse all categories
                           </p>
-                          <p className="text-[12px] text-text-secondary">
+                          <p className="text-[12px] text-ink-500">
                             Find the right tech by what you need it for.
                           </p>
                         </div>
                         <Link
                           href="/categories"
                           onClick={() => setCategoriesOpen(false)}
-                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-royal_purple hover:underline"
+                          className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-600 hover:underline"
                         >
                           View all categories
                           <ChevronRight className="h-3.5 w-3.5" />
                         </Link>
                       </div>
                       {topCategories.length === 0 ? (
-                        <p className="rounded-2xl bg-[#F8F5FC] px-4 py-6 text-center text-[13px] text-text-secondary">
+                        <p className="rounded-xl bg-ink-50 px-4 py-6 text-center text-[13px] text-ink-500">
                           Categories will appear here once they are added.
                         </p>
                       ) : (
@@ -437,28 +448,28 @@ export function Header({
                             return (
                               <div
                                 key={cat.id}
-                                className="rounded-2xl border border-border-subtle bg-[#FAF8FD] p-3.5 transition-colors hover:border-royal_purple/20"
+                                className="rounded-xl border border-ink-100 bg-ink-50/60 p-3.5 transition-colors hover:border-brand-200 hover:bg-brand-50/40"
                               >
                                 <Link
                                   href={`/products?category=${cat.slug}`}
                                   onClick={() => setCategoriesOpen(false)}
                                   className="group flex items-center gap-2.5"
                                 >
-                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-royal_purple shadow-sm ring-1 ring-royal_purple/10 transition-colors group-hover:bg-royal_purple group-hover:text-white">
+                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-sm ring-1 ring-ink-100 transition-colors group-hover:bg-brand-600 group-hover:text-white">
                                     <CategoryIcon slug={cat.slug} className="h-[18px] w-[18px]" />
                                   </span>
-                                  <span className="font-display text-[13.5px] font-bold leading-snug text-text-primary group-hover:text-royal_purple">
+                                  <span className="font-display text-[13.5px] font-bold leading-snug text-ink-900 group-hover:text-brand-700">
                                     {cat.name}
                                   </span>
                                 </Link>
                                 {children.length > 0 && (
                                   <ul className="mt-2.5 space-y-1.5 pl-[46px]">
-                                    {children.slice(0, 5).map((child) => (
+                                    {children.slice(0, 6).map((child) => (
                                       <li key={child.id}>
                                         <Link
                                           href={`/products?category=${child.slug}`}
                                           onClick={() => setCategoriesOpen(false)}
-                                          className="text-[12px] text-text-secondary transition-colors hover:text-royal_purple"
+                                          className="text-[12px] text-ink-500 transition-colors hover:text-brand-600"
                                         >
                                           {child.name}
                                         </Link>
@@ -475,12 +486,12 @@ export function Header({
                   </motion.div>
                 )}
               </AnimatePresence>
-            </div>
+            </nav>
           </div>
         </div>
       </header>
 
-      {/* Mobile menu drawer */}
+      {/* ============ Mobile menu drawer ============ */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
@@ -489,7 +500,7 @@ export function Header({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="absolute inset-0 bg-[#1F1B24]/50 backdrop-blur-sm"
+              className="absolute inset-0 bg-ink-900/50 backdrop-blur-sm"
               onClick={closeMobileMenu}
             />
             <motion.aside
@@ -499,14 +510,10 @@ export function Header({
               transition={{ type: 'spring', damping: 28, stiffness: 270 }}
               className="relative flex h-full w-[90%] max-w-[390px] flex-col bg-white shadow-2xl"
             >
-              <div className="relative overflow-hidden bg-gradient-to-br from-[#3E1D6B] via-royal_purple to-[#2A1547] px-5 pb-5 pt-5 text-white">
+              <div className="relative overflow-hidden bg-ink-900 px-5 pb-5 pt-5 text-white">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-champagne_gold/25 blur-3xl"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -bottom-16 left-8 h-32 w-32 rounded-full bg-white/10 blur-2xl"
+                  className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-brand-600/40 blur-3xl"
                 />
                 <div className="relative flex items-center justify-between gap-3">
                   <BrandMark settings={settings} tone="light" alwaysShowName />
@@ -514,27 +521,27 @@ export function Header({
                     type="button"
                     onClick={closeMobileMenu}
                     aria-label="Close menu"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20"
                   >
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <p className="relative mt-5 max-w-[250px] text-[12.5px] leading-relaxed text-white/75">
+                <p className="relative mt-5 max-w-[250px] text-[12.5px] leading-relaxed text-white/70">
                   Practical technology, clear Naira pricing and delivery across Nigeria.
                 </p>
               </div>
 
               <div className="flex-1 overflow-y-auto px-5 py-5">
-                <nav aria-label="Mobile navigation" className="space-y-1">
+                <nav aria-label="Mobile navigation" className="space-y-0.5">
                   {navLinks.map((link) => (
                     <Link
                       key={`${link.label}-${link.href}`}
                       href={link.href}
                       onClick={closeMobileMenu}
-                      className="flex items-center justify-between rounded-xl px-3 py-3 font-display text-[15px] font-bold text-text-primary transition-colors hover:bg-royal_purple-soft hover:text-royal_purple"
+                      className="flex items-center justify-between rounded-lg px-3 py-3 font-display text-[15px] font-bold text-ink-900 transition-colors hover:bg-brand-50 hover:text-brand-700"
                     >
                       {link.label}
-                      <ChevronRight className="h-4 w-4 text-text-secondary" />
+                      <ChevronRight className="h-4 w-4 text-ink-400" />
                     </Link>
                   ))}
                 </nav>
@@ -542,13 +549,13 @@ export function Header({
                 {topCategories.length > 0 && (
                   <div className="mt-6">
                     <div className="mb-3 flex items-center justify-between">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">
                         {ui.shopByCategory}
                       </p>
                       <Link
                         href="/categories"
                         onClick={closeMobileMenu}
-                        className="text-[12px] font-semibold text-royal_purple"
+                        className="text-[12px] font-semibold text-brand-600"
                       >
                         View all
                       </Link>
@@ -559,12 +566,12 @@ export function Header({
                           key={cat.id}
                           href={`/products?category=${cat.slug}`}
                           onClick={closeMobileMenu}
-                          className="group flex min-h-[62px] items-center gap-2.5 rounded-2xl border border-border-subtle bg-[#FAF8FD] p-2.5 transition-all hover:border-royal_purple/25 hover:bg-royal_purple-soft"
+                          className="group flex min-h-[62px] items-center gap-2.5 rounded-xl border border-ink-100 bg-white p-2.5 transition-all hover:border-brand-200 hover:bg-brand-50/50"
                         >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-royal_purple shadow-sm ring-1 ring-royal_purple/10 transition-colors group-hover:bg-royal_purple group-hover:text-white">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-50 text-brand-600 transition-colors group-hover:bg-brand-600 group-hover:text-white">
                             <CategoryIcon slug={cat.slug} className="h-[18px] w-[18px]" />
                           </span>
-                          <span className="text-[12px] font-semibold leading-snug text-text-primary">
+                          <span className="text-[12px] font-semibold leading-snug text-ink-900">
                             {cat.name}
                           </span>
                         </Link>
@@ -573,11 +580,11 @@ export function Header({
                   </div>
                 )}
 
-                <div className="mt-6 rounded-2xl border border-border-subtle bg-[#FAF8FD] p-4">
-                  <p className="font-display text-[13px] font-bold text-text-primary">
+                <div className="mt-6 rounded-xl border border-ink-100 bg-ink-50/70 p-4">
+                  <p className="font-display text-[13px] font-bold text-ink-900">
                     Need a hand choosing?
                   </p>
-                  <p className="mt-1 text-[12px] leading-relaxed text-text-secondary">
+                  <p className="mt-1 text-[12px] leading-relaxed text-ink-500">
                     Confirm availability, compatibility or delivery before you order.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -587,7 +594,7 @@ export function Header({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={closeMobileMenu}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#1FA855] px-3.5 text-[12px] font-semibold text-white"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1FA855] px-3.5 text-[12px] font-semibold text-white"
                       >
                         <MessageCircle className="h-4 w-4" />
                         WhatsApp
@@ -596,7 +603,7 @@ export function Header({
                     <Link
                       href="/contact"
                       onClick={closeMobileMenu}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-royal_purple/20 bg-white px-3.5 text-[12px] font-semibold text-royal_purple"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3.5 text-[12px] font-semibold text-ink-900"
                     >
                       Contact us
                     </Link>
@@ -604,20 +611,20 @@ export function Header({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 border-t border-border-subtle px-5 py-4">
+              <div className="flex items-center gap-2.5 border-t border-ink-100 px-5 py-4">
                 <Link
                   href={user ? '/account' : '/account/login'}
                   onClick={closeMobileMenu}
-                  className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-royal_purple text-[13px] font-semibold text-white"
+                  className="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-brand-600 text-[13px] font-semibold text-white"
                 >
                   {user ? ui.myAccount : ui.signIn}
                 </Link>
                 <Link
                   href="/account/wishlist"
                   onClick={closeMobileMenu}
-                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-border-subtle px-4 text-[13px] font-semibold text-text-primary"
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-ink-200 px-4 text-[13px] font-semibold text-ink-900"
                 >
-                  <Heart className="h-4 w-4 text-royal_purple" />
+                  <Heart className="h-4 w-4 text-brand-600" />
                   {ui.wishlist}
                 </Link>
               </div>

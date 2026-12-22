@@ -7,119 +7,184 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     background-color: #FFFFFF;
     color: #1F1B24;
-    font-family: var(--font-inter), system-ui, sans-serif;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
     font-size: 16px;
-    line-height: 1.6;
+    line-height: 1.65;
+    font-optical-sizing: auto;
+    font-feature-settings: 'kern', 'liga', 'calt';
   }
 
+  /* Space Grotesk is the display face for all headings + prices (Correct Gadgets). */
   h1, h2, h3, h4, h5, h6 {
-    line-height: 1.2;
+    font-family: var(--font-space-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    line-height: 1.16;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  button, input, optgroup, select, textarea {
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   *:focus-visible {
     outline: 2px solid #5B2E91;
     outline-offset: 2px;
   }
-}
 
-@keyframes shimmer {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
+  ::selection {
+    background: rgba(91, 46, 145, 0.15);
+    color: #1F1B24;
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Buttons — copied animation language from Correct Gadgets            */
+/* `.btn-glow` hover glow + `.ripple-effect` radial ripple on press    */
+/* ------------------------------------------------------------------ */
+.btn-glow {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-glow:hover {
+  box-shadow: 0 0 20px -5px rgba(91, 46, 145, 0.5);
+}
+
+.ripple-effect {
+  position: relative;
+  overflow: hidden;
+}
+.ripple-effect::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image: radial-gradient(circle, #fff 10%, transparent 10.01%);
+  background-position: 50%;
+  background-repeat: no-repeat;
+  transform: scale(10);
+  transition: transform 0.5s, opacity 1s;
+}
+.ripple-effect:active::after {
+  opacity: 0.3;
+  transform: scale(0);
+  transition: all 0s;
+}
+
+/* ------------------------------------------------------------------ */
+/* Scroll-snap product rails                                           */
+/* ------------------------------------------------------------------ */
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.rail {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+.rail > * {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+}
+
+.rail-fade-right {
+  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+}
+
+/* ------------------------------------------------------------------ */
+/* Announcement / trust marquee (from Correct Gadgets checkout-marquee) */
+/* ------------------------------------------------------------------ */
+.marquee-track {
+  display: inline-flex;
+  min-width: 200%;
+  animation: bg-marquee 35s linear infinite;
+  will-change: transform;
+}
+.marquee-paused:hover .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes bg-marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Card + product media animations                                     */
+/* ------------------------------------------------------------------ */
+.bg-card-lift {
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+.bg-card-lift:hover {
+  transform: translateY(-4px);
+}
+
+.bg-media-zoom {
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .bg-media-zoom {
+  transform: scale(1.06);
+}
+
+/* Skeleton shimmer */
 .skeleton-shimmer {
   background: linear-gradient(90deg, #F4F1F8 25%, #EAE4F2 50%, #F4F1F8 75%);
   background-size: 200% 100%;
-  animation: shimmer 1.6s infinite linear;
+  animation: bg-shimmer 1.6s infinite linear;
+}
+@keyframes bg-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }
 
-@keyframes marquee {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-@keyframes floatSlow {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(0, -18px, 0) scale(1.04); }
-}
-
-@keyframes floatSlower {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(10px, 14px, 0) rotate(4deg); }
-}
-
-.animate-float-slow {
-  animation: floatSlow 9s ease-in-out infinite;
-}
-
-.animate-float-slower {
-  animation: floatSlower 13s ease-in-out infinite;
-}
-
-@keyframes heroFloat {
+/* Hero product image gentle float (subtle, not distracting) */
+@keyframes bg-float {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -11px, 0); }
+  50% { transform: translate3d(0, -9px, 0); }
+}
+.hero-product-float {
+  animation: bg-float 6.5s ease-in-out infinite;
 }
 
-@keyframes heroFloatReverse {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
-  50% { transform: translate3d(0, 9px, 0) rotate(3deg); }
+/* Soft radial spotlight used behind hero product shots */
+.hero-spotlight {
+  background:
+    radial-gradient(closest-side at 50% 45%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 100%),
+    radial-gradient(closest-side at 50% 50%, rgba(91, 46, 145, 0.10), rgba(91, 46, 145, 0) 100%);
 }
 
-@keyframes goldRingSpin {
-  0% { transform: rotateX(64deg) rotateZ(0deg); }
-  100% { transform: rotateX(64deg) rotateZ(360deg); }
-}
-
-@keyframes shimmerSweep {
-  0% { transform: translateX(-130%) skewX(-18deg); }
-  100% { transform: translateX(230%) skewX(-18deg); }
-}
-
-@keyframes marqueeX {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-.hero-float {
-  animation: heroFloat 6s ease-in-out infinite;
-}
-
-.hero-float-delayed {
-  animation: heroFloat 7.5s ease-in-out 0.9s infinite;
-}
-
-.hero-float-reverse {
-  animation: heroFloatReverse 5.5s ease-in-out infinite;
-}
-
-.scene-floor {
-  background-image:
-    linear-gradient(rgba(212, 175, 55, 0.26) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(212, 175, 55, 0.2) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(ellipse at center, black 8%, transparent 68%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 8%, transparent 68%);
-}
-
-.hero-grid-light {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: radial-gradient(ellipse at 60% 40%, black 10%, transparent 78%);
-  -webkit-mask-image: radial-gradient(ellipse at 60% 40%, black 10%, transparent 78%);
-}
-
+/* Subtle dotted field for empty / promo surfaces */
 .dotted-field {
   background-image: radial-gradient(rgba(91, 46, 145, 0.14) 1px, transparent 1px);
   background-size: 18px 18px;
@@ -127,10 +192,49 @@
   -webkit-mask-image: radial-gradient(ellipse at center, black 20%, transparent 74%);
 }
 
+/* Legacy helpers kept for other screens (cart, checkout, order pages) */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes marqueeX {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marqueeX 32s linear infinite;
+}
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+@keyframes floatSlow {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -18px, 0) scale(1.04); }
+}
+@keyframes floatSlower {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(10px, 14px, 0) rotate(4deg); }
+}
+.animate-float-slow { animation: floatSlow 9s ease-in-out infinite; }
+.animate-float-slower { animation: floatSlower 13s ease-in-out infinite; }
+@keyframes heroFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -11px, 0); }
+}
+@keyframes heroFloatReverse {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  50% { transform: translate3d(0, 9px, 0) rotate(3deg); }
+}
+.hero-float { animation: heroFloat 6s ease-in-out infinite; }
+.hero-float-delayed { animation: heroFloat 7.5s ease-in-out 0.9s infinite; }
+.hero-float-reverse { animation: heroFloatReverse 5.5s ease-in-out infinite; }
 .product-card:hover .product-card-shine::after {
   transform: translateX(230%) skewX(-18deg);
 }
-
 .product-card-shine::after {
   content: '';
   position: absolute;
@@ -144,61 +248,29 @@
   pointer-events: none;
 }
 
-.animate-marquee {
-  animation: marqueeX 32s linear infinite;
-}
+.perspective-1200 { perspective: 1200px; }
+.preserve-3d { transform-style: preserve-3d; }
 
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
+.prose-store p { margin-bottom: 0.85rem; }
+.prose-store p:last-child { margin-bottom: 0; }
 
-.perspective-1200 {
-  perspective: 1200px;
-}
-
-.preserve-3d {
-  transform-style: preserve-3d;
-}
-
-.hero-grid-pattern {
-  background-image:
-    linear-gradient(to right, rgba(91, 46, 145, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(91, 46, 145, 0.06) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-}
-
+/* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+  html { scroll-behavior: auto; }
+  .marquee-track,
   .animate-float-slow,
   .animate-float-slower,
   .hero-float,
   .hero-float-delayed,
   .hero-float-reverse,
+  .hero-product-float,
   .animate-marquee,
   .animate-pulse,
-  .animate-spin {
+  .animate-spin,
+  .bg-card-lift:hover {
     animation: none !important;
+    transform: none;
   }
-  .product-card-shine::after {
-    display: none;
-  }
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.prose-store p {
-  margin-bottom: 0.85rem;
-}
-.prose-store p:last-child {
-  margin-bottom: 0;
+  .bg-media-zoom { transition: none; }
+  .ripple-effect::after { display: none; }
 }

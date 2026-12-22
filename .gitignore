@@ -36,3 +36,7 @@ next-env.d.ts
 # supabase local cli state
 supabase/.temp
 .supabase
+
+# local agent artefacts and raw generated assets (served copies live in /public/products)
+.freepi/
+/images/

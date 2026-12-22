@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
+import { getEmailProvider, isEmailConfigured } from '@/lib/email';
 import {
   isFlutterwaveConfigured,
   isPaystackConfigured,
@@ -19,5 +20,7 @@ export async function GET() {
       (process.env.FLUTTERWAVE_WEBHOOK_HASH || '').trim()
     ),
     siteUrlConfigured: Boolean((process.env.NEXT_PUBLIC_SITE_URL || '').trim()),
+    emailConfigured: isEmailConfigured(),
+    emailProvider: getEmailProvider(),
   });
 }

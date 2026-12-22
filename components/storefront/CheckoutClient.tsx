@@ -104,6 +104,7 @@ export function CheckoutClient({
 
   const [podForm, setPodForm] = useState({
     receiverName: '',
+    email: '',
     phone: '',
     alternatePhone: '',
     state: '',
@@ -250,6 +251,7 @@ export function CheckoutClient({
     setPodError(null);
     setPodForm({
       receiverName: form.fullName,
+      email: form.email,
       phone: form.phone,
       alternatePhone: '',
       state: form.state,
@@ -332,6 +334,9 @@ export function CheckoutClient({
     if (podForm.receiverName.trim().length < 2) {
       return "Please enter the receiver's full name.";
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(podForm.email.trim())) {
+      return 'Please enter a valid email address for your order confirmation.';
+    }
     const phoneDigits = podForm.phone.replace(/\D/g, '');
     if (phoneDigits.length < 10 || phoneDigits.length > 14) {
       return 'Please enter a valid phone number for the receiver.';
@@ -372,7 +377,7 @@ export function CheckoutClient({
           })),
           customer: {
             fullName: podForm.receiverName.trim(),
-            email: form.email.trim(),
+            email: podForm.email.trim().toLowerCase(),
             phone: podForm.phone.trim(),
             state: podForm.state,
             city: podForm.city.trim(),
@@ -970,6 +975,16 @@ export function CheckoutClient({
                     onChange={(e) => updatePodField('phone', e.target.value)}
                   />
                 </div>
+
+                <Input
+                  label="Email Address"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  hint="We'll send your order confirmation and receipt to this address."
+                  value={podForm.email}
+                  onChange={(e) => updatePodField('email', e.target.value)}
+                />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input

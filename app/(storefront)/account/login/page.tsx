@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { TwoFactorGate } from '@/components/auth/TwoFactorGate';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -23,6 +24,7 @@ export default function AccountLoginPage() {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [providersLoaded, setProvidersLoaded] = useState(false);
+  const [mfaPending, setMfaPending] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -97,6 +99,14 @@ export default function AccountLoginPage() {
           throw new Error(message);
         }
         if (!data.session) throw new Error('Sign in failed. Please try again.');
+
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal?.currentLevel !== 'aal2') {
+          // Every new login must pass two-factor verification (or enroll).
+          setMfaPending(true);
+          return;
+        }
+
         showToast('Signed in successfully', 'success');
         router.push('/account');
         return;
@@ -172,6 +182,33 @@ export default function AccountLoginPage() {
       );
     }
   };
+
+  const handleMfaSignOut = async () => {
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } finally {
+      setMfaPending(false);
+      setPassword('');
+      showToast('Signed out', 'info');
+    }
+  };
+
+  if (mfaPending) {
+    return (
+      <div className="max-w-md mx-auto px-5 sm:px-6 py-12 lg:py-20">
+        <TwoFactorGate
+          accountEmail={email.trim().toLowerCase()}
+          wrapperClassName="w-full"
+          onVerified={() => {
+            showToast('Two-factor verification complete', 'success');
+            router.push('/account');
+          }}
+          onSignOut={handleMfaSignOut}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-md mx-auto px-5 sm:px-6 py-12 lg:py-20">

@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getSiteSettings } from '@/lib/data';
+import { getBusinessEmail, sendEmail } from '@/lib/email';
+import { renderContactEnquiryEmail } from '@/lib/email-templates';
 import {
   checkRateLimit,
   getClientIp,
@@ -58,7 +61,37 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Could not send your message right now.' }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true });
+    // Email the store inbox. The message is already saved in contact_messages,
+    // so a temporary email outage does not lose the enquiry.
+    let emailDelivered = false;
+    try {
+      const settings = await getSiteSettings();
+      const businessEmail = getBusinessEmail(settings.contact_email);
+      const enquiryEmail = renderContactEnquiryEmail({
+        name,
+        email,
+        subject,
+        message,
+        submittedAt: new Date().toISOString(),
+        siteName: settings.site_name,
+        siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+      });
+      const result = await sendEmail({
+        to: businessEmail,
+        replyTo: email,
+        subject: enquiryEmail.subject,
+        html: enquiryEmail.html,
+        text: enquiryEmail.text,
+      });
+      emailDelivered = result.ok;
+      if (!result.ok) {
+        console.error(`Contact email not delivered to ${businessEmail}:`, result.error);
+      }
+    } catch (emailError) {
+      console.error('Contact email error:', emailError);
+    }
+
+    return NextResponse.json({ success: true, emailDelivered });
   } catch (err) {
     console.error('Contact error:', err);
     return NextResponse.json({ error: 'Could not send your message right now.' }, { status: 500 });
