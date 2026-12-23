@@ -40,7 +40,10 @@ export default function AccountLoginPage() {
       setInfoMessage('Your password has been updated. You can now sign in with your new password.');
     }
     const rawNext = params.get('next') || '';
-    if (rawNext.startsWith('/') && !rawNext.startsWith('//')) setNextPath(rawNext);
+    const isLoginLoop = rawNext === '/account/login' || rawNext.startsWith('/account/login?');
+    if (rawNext.startsWith('/') && !rawNext.startsWith('//') && !isLoginLoop) {
+      setNextPath(rawNext);
+    }
   }, []);
 
   // Already signed in? The Account entry point should show their details, not
@@ -162,7 +165,9 @@ export default function AccountLoginPage() {
         }
 
         showToast('Signed in successfully', 'success');
-        router.push(nextPath);
+        // Full navigation guarantees middleware sees the fresh session cookies
+        // instead of a cached redirect from before sign-in.
+        window.location.assign(nextPath);
         return;
       }
 
@@ -199,7 +204,7 @@ export default function AccountLoginPage() {
             .eq('id', data.session.user.id);
         }
         showToast('Account created', 'success');
-        router.push(nextPath);
+        window.location.assign(nextPath);
       } else {
         setInfoMessage(
           'Account created! Check your email inbox to confirm your address, then sign in.'

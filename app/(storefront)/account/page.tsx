@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, LogOut, MapPin, Package, Plus, Trash2, User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { TwoFactorSettings } from '@/components/auth/TwoFactorSettings';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -606,8 +605,6 @@ export default function AccountDashboardPage() {
                   Update Password
                 </Button>
               </form>
-
-              <TwoFactorSettings />
             </div>
           )}
         </div>

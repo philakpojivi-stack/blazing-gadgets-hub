@@ -171,12 +171,9 @@ Admin → Messages shows the same enquiry with an "Email delivery active" banner
 
 ---
 
-## Two-factor authentication (2FA) — optional
+## Two-factor authentication (2FA) — not used
 
-The authenticator-app (TOTP) layer is optional and self-service: existing
-accounts can enable or disable it from **Account -> Profile & Security**. It is
-not required at sign-up or sign-in. See [`MFA_SETUP.md`](./MFA_SETUP.md).
-
-No configuration is required for the authenticator app itself. Only if you later
-enable email/SMS 2FA codes do you need the `015_two_factor_auth.sql` migration,
-an email provider and an SMS provider.
+This store does **not** use two-factor authentication. Customer sign-in uses
+email confirmation plus password (or Google). Admin sign-in uses the admin
+allowlist plus password. No authenticator-app, email-code or SMS-code prompts
+are shown at login.

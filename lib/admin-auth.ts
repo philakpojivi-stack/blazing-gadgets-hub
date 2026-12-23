@@ -8,8 +8,7 @@ export interface AdminContext {
 }
 
 /**
- * Verifies the request comes from an authenticated admin (profile role = admin)
- * who has completed two-factor verification (AAL2).
+ * Verifies the request comes from an authenticated admin (profile role = admin).
  * Returns either the admin context or a ready-to-return error response.
  */
 export async function requireAdmin(): Promise<
@@ -41,8 +40,6 @@ export async function requireAdmin(): Promise<
         response: NextResponse.json({ error: 'Admin access required.' }, { status: 403 }),
       };
     }
-
-    // Two-factor authentication is optional and never blocks admin actions.
 
     return {
       ok: true,

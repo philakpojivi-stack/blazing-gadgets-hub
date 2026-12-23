@@ -5,9 +5,8 @@ import { isSupabaseEnvConfigured, normalizeSupabaseUrl } from '@/lib/supabase/co
 /**
  * Server-side gate for protected customer and admin areas.
  *
- * Only authentication is enforced here. Two-factor authentication is an
- * optional, self-service extra layer (see TwoFactorSettings in the account
- * page) and is deliberately NOT required at login.
+ * Only authentication is enforced here; there is no two-factor step for
+ * customers or admins.
  */
 const PUBLIC_PAGES = ['/admin/login', '/account/login', '/account/reset-password'];
 
