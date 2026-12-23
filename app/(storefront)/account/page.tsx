@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, LogOut, MapPin, Package, Plus, Trash2, User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { TwoFactorGate } from '@/components/auth/TwoFactorGate';
+import { TwoFactorSettings } from '@/components/auth/TwoFactorSettings';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -257,14 +257,7 @@ export default function AccountDashboardPage() {
   ];
 
   return (
-    <TwoFactorGate
-      accountEmail={user.email}
-      onSignOut={async () => {
-        await signOut();
-        router.push('/account/login');
-      }}
-    >
-      <div className="max-w-container mx-auto px-5 sm:px-6 lg:px-10 py-10 lg:py-16">
+    <div className="max-w-container mx-auto px-5 sm:px-6 lg:px-10 py-10 lg:py-16">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-7 border-b border-border-subtle mb-8">
         <div>
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-1.5">
@@ -613,11 +606,12 @@ export default function AccountDashboardPage() {
                   Update Password
                 </Button>
               </form>
+
+              <TwoFactorSettings />
             </div>
           )}
         </div>
       </div>
-      </div>
-    </TwoFactorGate>
+    </div>
   );
 }

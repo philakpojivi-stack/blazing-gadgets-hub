@@ -168,3 +168,15 @@ Admin → Messages shows the same enquiry with an "Email delivery active" banner
 - [ ] 375 / 768 / 1440 responsive spot check
 - [ ] `npx tsc --noEmit` and `npm run build` pass
 - [ ] QA/test data removed (orders, products, coupons, suppliers, test admin)
+
+---
+
+## Two-factor authentication (2FA) — optional
+
+The authenticator-app (TOTP) layer is optional and self-service: existing
+accounts can enable or disable it from **Account -> Profile & Security**. It is
+not required at sign-up or sign-in. See [`MFA_SETUP.md`](./MFA_SETUP.md).
+
+No configuration is required for the authenticator app itself. Only if you later
+enable email/SMS 2FA codes do you need the `015_two_factor_auth.sql` migration,
+an email provider and an SMS provider.

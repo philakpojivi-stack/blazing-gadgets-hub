@@ -8,27 +8,6 @@ export interface AdminContext {
 }
 
 /**
- * Reads the `aal` claim from a Supabase access token. The token comes from the
- * server-verified Supabase session cookie; we only use the claim as an extra
- * gate on top of getUser() validation.
- */
-function getTokenAal(accessToken?: string | null): string | null {
-  if (!accessToken) return null;
-  try {
-    const part = accessToken.split('.')[1];
-    if (!part) return null;
-    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as {
-      aal?: unknown;
-    };
-    return typeof payload.aal === 'string' ? payload.aal : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * Verifies the request comes from an authenticated admin (profile role = admin)
  * who has completed two-factor verification (AAL2).
  * Returns either the admin context or a ready-to-return error response.
@@ -63,23 +42,7 @@ export async function requireAdmin(): Promise<
       };
     }
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const aal = getTokenAal(session?.access_token);
-    if (aal !== 'aal2') {
-      return {
-        ok: false,
-        response: NextResponse.json(
-          {
-            error:
-              'Two-factor verification required. Verify with your authenticator app to continue.',
-            code: 'MFA_REQUIRED',
-          },
-          { status: 403 }
-        ),
-      };
-    }
+    // Two-factor authentication is optional and never blocks admin actions.
 
     return {
       ok: true,

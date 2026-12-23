@@ -2,12 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, Mail, Phone, User } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { TwoFactorGate } from '@/components/auth/TwoFactorGate';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { looksLikePhone, phoneDigits } from '@/lib/utils';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 
@@ -16,7 +16,9 @@ export default function AccountLoginPage() {
   const { showToast } = useToast();
   const [mode, setMode] = useState<Mode>('signin');
   const [fullName, setFullName] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -24,7 +26,7 @@ export default function AccountLoginPage() {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [providersLoaded, setProvidersLoaded] = useState(false);
-  const [mfaPending, setMfaPending] = useState(false);
+  const [nextPath, setNextPath] = useState('/account');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -36,6 +38,8 @@ export default function AccountLoginPage() {
     } else if (params.get('reset') === '1') {
       setInfoMessage('Your password has been updated. You can now sign in with your new password.');
     }
+    const rawNext = params.get('next') || '';
+    if (rawNext.startsWith('/') && !rawNext.startsWith('//')) setNextPath(rawNext);
   }, []);
 
   useEffect(() => {
@@ -61,6 +65,22 @@ export default function AccountLoginPage() {
     setInfoMessage(null);
   };
 
+  /** Turn the sign-in identifier (email or phone number) into the account email. */
+  const resolveAccountEmail = async (value: string): Promise<string> => {
+    const trimmed = value.trim();
+    if (!looksLikePhone(trimmed)) return trimmed.toLowerCase();
+    const res = await fetch('/api/auth/resolve-phone', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: trimmed }),
+    });
+    const data = (await res.json().catch(() => null)) as { email?: string; error?: string } | null;
+    if (!res.ok || !data?.email) {
+      throw new Error(data?.error || 'We could not find an account with that phone number.');
+    }
+    return data.email.toLowerCase();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
@@ -74,8 +94,10 @@ export default function AccountLoginPage() {
     const supabase = createClient();
     const cleanEmail = email.trim().toLowerCase();
     try {
+      const resolvedEmail = await resolveAccountEmail(identifier);
+
       if (mode === 'forgot') {
-        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        const { error } = await supabase.auth.resetPasswordForEmail(resolvedEmail, {
           redirectTo: `${window.location.origin}/auth/callback?next=/account/reset-password`,
         });
         if (error) throw new Error(error.message);
@@ -87,12 +109,12 @@ export default function AccountLoginPage() {
 
       if (mode === 'signin') {
         const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
+          email: resolvedEmail,
           password,
         });
         if (error) {
           const message = /invalid login credentials/i.test(error.message)
-            ? 'Incorrect email or password.'
+            ? 'Incorrect email or phone number, or password.'
             : /email not confirmed/i.test(error.message)
             ? 'Please confirm your email before signing in. Check your inbox for the confirmation link.'
             : error.message;
@@ -100,23 +122,25 @@ export default function AccountLoginPage() {
         }
         if (!data.session) throw new Error('Sign in failed. Please try again.');
 
-        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (aal?.currentLevel !== 'aal2') {
-          // Every new login must pass two-factor verification (or enroll).
-          setMfaPending(true);
-          return;
+        // Email authentication: an unconfirmed address can never reach the app.
+        if (!data.user?.email_confirmed_at) {
+          await supabase.auth.signOut();
+          throw new Error(
+            'Please confirm your email address before signing in. Check your inbox for the confirmation link.'
+          );
         }
 
         showToast('Signed in successfully', 'success');
-        router.push('/account');
+        router.push(nextPath);
         return;
       }
 
+      const cleanPhone = phoneDigits(phone);
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
         options: {
-          data: { full_name: fullName.trim() },
+          data: { full_name: fullName.trim(), phone: cleanPhone },
           emailRedirectTo: `${window.location.origin}/auth/callback?next=/account`,
         },
       });
@@ -127,8 +151,24 @@ export default function AccountLoginPage() {
         throw new Error(message);
       }
       if (data.session) {
+        // Email authentication: never start a session for an unconfirmed address.
+        if (!data.user?.email_confirmed_at) {
+          await supabase.auth.signOut();
+          setInfoMessage(
+            'Account created! Check your email inbox to confirm your address, then sign in.'
+          );
+          setMode('signin');
+          setPassword('');
+          return;
+        }
+        if (cleanPhone) {
+          await supabase
+            .from('profiles')
+            .update({ phone: cleanPhone, updated_at: new Date().toISOString() })
+            .eq('id', data.session.user.id);
+        }
         showToast('Account created', 'success');
-        router.push('/account');
+        router.push(nextPath);
       } else {
         setInfoMessage(
           'Account created! Check your email inbox to confirm your address, then sign in.'
@@ -183,33 +223,6 @@ export default function AccountLoginPage() {
     }
   };
 
-  const handleMfaSignOut = async () => {
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } finally {
-      setMfaPending(false);
-      setPassword('');
-      showToast('Signed out', 'info');
-    }
-  };
-
-  if (mfaPending) {
-    return (
-      <div className="max-w-md mx-auto px-5 sm:px-6 py-12 lg:py-20">
-        <TwoFactorGate
-          accountEmail={email.trim().toLowerCase()}
-          wrapperClassName="w-full"
-          onVerified={() => {
-            showToast('Two-factor verification complete', 'success');
-            router.push('/account');
-          }}
-          onSignOut={handleMfaSignOut}
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="max-w-md mx-auto px-5 sm:px-6 py-12 lg:py-20">
       <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-6 sm:p-8 space-y-6">
@@ -226,10 +239,10 @@ export default function AccountLoginPage() {
           </h1>
           <p className="text-[13px] text-text-secondary">
             {mode === 'signin'
-              ? 'Sign in to track orders, save addresses and manage your wishlist.'
+              ? 'Sign in with your email or phone number to track orders and manage your wishlist.'
               : mode === 'signup'
               ? 'Create an account for faster checkout and order tracking.'
-              : 'Enter your email address and we will send you a secure reset link.'}
+              : 'Enter your email or phone number and we will send you a secure reset link.'}
           </p>
         </div>
 
@@ -279,18 +292,49 @@ export default function AccountLoginPage() {
               />
             </div>
           )}
-          <div className="relative">
-            <Mail className="w-4 h-4 text-text-secondary absolute left-3.5 top-[38px]" />
-            <Input
-              label="Email Address"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="pl-10"
-            />
-          </div>
+          {mode === 'signup' ? (
+            <div className="relative">
+              <Mail className="w-4 h-4 text-text-secondary absolute left-3.5 top-[38px]" />
+              <Input
+                label="Email Address"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+          ) : (
+            <div className="relative">
+              <Mail className="w-4 h-4 text-text-secondary absolute left-3.5 top-[38px]" />
+              <Input
+                label="Email or phone number"
+                type="text"
+                required
+                autoComplete="username"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                hint="Sign in with either one — e.g. you@email.com or 0803 123 4567."
+                className="pl-10"
+              />
+            </div>
+          )}
+          {mode === 'signup' && (
+            <div className="relative">
+              <Phone className="w-4 h-4 text-text-secondary absolute left-3.5 top-[38px]" />
+              <Input
+                label="Phone Number (optional)"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                hint="Save it now and you can sign in with this number next time."
+                className="pl-10"
+              />
+            </div>
+          )}
           {mode !== 'forgot' && (
             <div className="relative">
               <Lock className="w-4 h-4 text-text-secondary absolute left-3.5 top-[38px]" />

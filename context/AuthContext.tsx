@@ -66,7 +66,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Defer the Supabase query out of the auth callback to avoid deadlocks.
       setTimeout(() => {
         if (!active || requestId !== requestRef.current) return;
-        void loadProfile(nextUser.id).then((nextProfile) => {
+        void loadProfile(nextUser.id).then(async (nextProfile) => {
+          if (!active || requestId !== requestRef.current) return;
+
+          // Carry a phone number captured at sign-up over to the profile so the
+          // shopper can sign in with it next time (works without a DB trigger).
+          const signupPhone = String(nextUser.user_metadata?.phone || '').replace(/\D/g, '');
+          if (nextProfile && !nextProfile.phone && signupPhone) {
+            const supabaseClient = createClient();
+            const { error } = await supabaseClient
+              .from('profiles')
+              .update({ phone: signupPhone, updated_at: new Date().toISOString() })
+              .eq('id', nextUser.id);
+            if (!error) {
+              nextProfile = { ...nextProfile, phone: signupPhone } as typeof nextProfile;
+            }
+          }
+
           if (!active || requestId !== requestRef.current) return;
           setProfile(nextProfile);
           setIsLoading(false);

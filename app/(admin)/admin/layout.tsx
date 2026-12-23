@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShieldAlert } from 'lucide-react';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
-import { TwoFactorGate } from '@/components/auth/TwoFactorGate';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/context/AuthContext';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -74,20 +73,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <TwoFactorGate
-      accountEmail={user?.email}
-      wrapperClassName="min-h-screen bg-admin-content flex items-center justify-center px-6 py-16"
-      onSignOut={async () => {
-        await signOut();
-        router.replace('/admin/login');
-      }}
-    >
-      <div className="min-h-screen bg-admin-content flex">
-        <AdminSidebar />
-        <main className="flex-1 min-w-0 pt-14 lg:pt-0">
-          <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">{children}</div>
-        </main>
-      </div>
-    </TwoFactorGate>
+    <div className="min-h-screen bg-admin-content flex">
+      <AdminSidebar />
+      <main className="flex-1 min-w-0 pt-14 lg:pt-0">
+        <div className="p-6 lg:p-10 max-w-[1400px] mx-auto">{children}</div>
+      </main>
+    </div>
   );
 }

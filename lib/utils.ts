@@ -361,3 +361,26 @@ export const NIGERIAN_STATES = [
   'Yobe',
   'Zamfara',
 ] as const;
+
+/** Strip everything but digits from a phone number. */
+export function phoneDigits(value: string): string {
+  return (value || '').replace(/\D/g, '');
+}
+
+/**
+ * True when a sign-in identifier looks like a phone number rather than an email.
+ * Accepts 0803…, 234803…, +234 803…, 803 123 4567 and 10–15 digit inputs.
+ */
+export function looksLikePhone(value: string): boolean {
+  const trimmed = (value || '').trim();
+  if (!trimmed || trimmed.includes('@') || /[a-z]/i.test(trimmed)) return false;
+  if (!/^[+\d\s()\-]+$/.test(trimmed)) return false;
+  const digits = phoneDigits(trimmed);
+  return digits.length >= 10 && digits.length <= 15;
+}
+
+/** Normalise a Nigerian phone number to its last 10 significant digits. */
+export function phoneKey(value: string): string {
+  const digits = phoneDigits(value);
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
