@@ -96,6 +96,41 @@ on conflict (email) do nothing;
 
 ---
 
+## 4. Email delivery (contact form + order notifications)
+
+Contact form enquiries, new-order alerts and bank-transfer submissions are emailed to the
+business inbox (`contact_email` in **Admin → Brand & Settings**, default
+`blazinggadgetshub@gmail.com`). Every message is also saved in the `contact_messages`
+table and visible under **Admin → Messages**, so an email outage never loses an enquiry.
+
+Delivery activates as soon as ONE of these is set in Vercel → Settings → Environment
+Variables (Production) **and** the project is redeployed:
+
+### Option A — Resend (recommended, ~2 minutes)
+
+1. Create a free account at https://resend.com using `blazinggadgetshub@gmail.com`.
+2. API Keys → Create API Key → copy the `re_...` value.
+3. In Vercel add environment variable `RESEND_API_KEY` = that key.
+4. Redeploy (or push to main). Done — emails now deliver to the Gmail inbox.
+   Without a verified domain Resend delivers from `onboarding@resend.dev` and only to
+   the Resend account owner's own address — exactly the "receive it in my email" case.
+5. Optional, later: verify `blazinggadgetshub.com.ng` in Resend → Domains, then set
+   `EMAIL_FROM` = `Blazing Gadgets Hub <noreply@blazinggadgetshub.com.ng>` so mail
+   comes from your own domain and can reach any customer.
+6. Optional: set `ORDER_NOTIFICATION_EMAIL` to forward to a different inbox.
+
+### Option B — Gmail SMTP with an App Password
+
+1. On the Google account: Security → 2-Step Verification (enable if off).
+2. Security → App passwords → create one for "Mail".
+3. In Vercel add: `GMAIL_USER` = `blazinggadgetshub@gmail.com`,
+   `GMAIL_APP_PASSWORD` = the 16-character app password.
+4. Redeploy.
+
+**Verify it works:** submit the live contact form once — the API responds with
+`{"success":true,"emailDelivered":true}` and the message arrives in the inbox.
+Admin → Messages shows the same enquiry with an "Email delivery active" banner.
+
 ## 4. Domain and email
 
 - Point `blazinggadgetshub.com.ng` (and `www`) to Vercel.
