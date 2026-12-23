@@ -27,6 +27,7 @@ export default function AccountLoginPage() {
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [providersLoaded, setProvidersLoaded] = useState(false);
   const [nextPath, setNextPath] = useState('/account');
+  const [checkingSession, setCheckingSession] = useState(true);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -41,6 +42,36 @@ export default function AccountLoginPage() {
     const rawNext = params.get('next') || '';
     if (rawNext.startsWith('/') && !rawNext.startsWith('//')) setNextPath(rawNext);
   }, []);
+
+  // Already signed in? The Account entry point should show their details, not
+  // this form — so send them straight to the account page.
+  useEffect(() => {
+    if (!isSupabaseConfigured()) {
+      setCheckingSession(false);
+      return;
+    }
+    let active = true;
+    const supabase = createClient();
+    (async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!active) return;
+        if (session) {
+          router.replace(nextPath);
+          return;
+        }
+      } catch {
+        // Ignore and show the form.
+      } finally {
+        if (active) setCheckingSession(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [router, nextPath]);
 
   useEffect(() => {
     let active = true;
@@ -222,6 +253,14 @@ export default function AccountLoginPage() {
       );
     }
   };
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-[50vh] flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-2 border-royal_purple border-t-transparent animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-md mx-auto px-5 sm:px-6 py-12 lg:py-20">

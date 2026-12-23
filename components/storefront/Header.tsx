@@ -280,8 +280,8 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
               </div>
               <div className="flex shrink-0 items-center gap-0.5">
                 <Link
-                  href={user ? '/account' : '/account/login'}
-                  aria-label="Account"
+                  href="/account"
+                  aria-label={user ? 'Account' : 'Account — Sign In or Create Account'}
                   className="inline-flex h-14 min-w-[50px] flex-col items-center justify-center gap-1 rounded-lg px-1.5 text-ink-700 transition-colors hover:bg-ink-50 hover:text-brand-700"
                 >
                   <User className="h-[19px] w-[19px]" />
@@ -376,7 +376,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 </Link>
 
                 <Link
-                  href={user ? '/account' : '/account/login'}
+                  href="/account"
                   aria-label={user ? 'Account — My Account' : 'Account — Sign In'}
                   className="group flex h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50"
                 >
@@ -682,7 +682,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
 
               <div className="flex items-center gap-2.5 border-t border-ink-100 px-5 py-4">
                 <Link
-                  href={user ? '/account' : '/account/login'}
+                  href="/account"
                   onClick={closeMobileMenu}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-brand-600 text-[13px] font-semibold text-white"
                 >
