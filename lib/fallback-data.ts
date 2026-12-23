@@ -60,7 +60,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     id: 'cat-computers',
     name: 'Computing',
     slug: 'computing',
-    description: 'Laptops, desktops, monitors and laptop & computer accessories for study, work and business.',
+    description: 'Laptops and laptop & computer accessories for study, work and business.',
     image_url: null,
     parent_id: null,
     sort_order: 0,

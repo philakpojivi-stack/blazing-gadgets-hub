@@ -10,6 +10,7 @@ export const PLP_PAGE_SIZE = 12;
 export const LEGACY_CATEGORY_SLUGS: Record<string, string> = {
   'computers-and-laptops': 'computing',
   'laptops-and-computers': 'computing',
+  'desktops-and-monitors': 'computing',
   'hubs-and-docking': 'computer-accessories',
   'laptop-and-computer-accessories': 'computer-accessories',
 };

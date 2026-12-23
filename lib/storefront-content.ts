@@ -401,7 +401,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
     panelTitle: 'Everyday tech essentials',
     panelNote: 'Secure checkout · Card, transfer & pay on delivery',
     panelItems: [
-      { title: 'Computing', sub: 'Laptops, desktops & accessories' },
+      { title: 'Computing', sub: 'Laptops & computer accessories' },
       { title: 'Phones & Tablets', sub: 'Stay connected' },
       { title: 'Power & Solar', sub: 'Keep devices running' },
       { title: 'Audio & Wearables', sub: 'Sound on the go' },
