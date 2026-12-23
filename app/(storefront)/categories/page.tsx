@@ -64,7 +64,7 @@ export default async function CategoriesPage() {
               >
                 <Link
                   href={`/products?category=${cat.slug}`}
-                  className="relative block aspect-[16/7] bg-soft_lavender_grey"
+                  className="group relative block aspect-[16/7] overflow-hidden bg-soft_lavender_grey"
                 >
                   {cat.image_url ? (
                     <Image
@@ -72,14 +72,14 @@ export default async function CategoriesPage() {
                       alt={cat.name}
                       fill
                       sizes="(max-width: 768px) 100vw, 50vw"
-                      className="object-cover"
+                      className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-[1.04]"
                     />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center text-royal_purple/50">
                       <ImageIcon className="w-10 h-10" />
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-text-primary/70 via-text-primary/10 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-text-primary/85 via-text-primary/25 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                     <h2 className="font-display font-extrabold text-[21px] leading-tight">{cat.name}</h2>
                     <p className="text-[13px] text-white/80 mt-1">
