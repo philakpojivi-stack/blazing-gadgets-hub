@@ -8,6 +8,8 @@ import {
   type PoliciesContent,
   type PolicySlug,
 } from '@/lib/storefront-content';
+import { DELIVERY_ZONES } from '@/lib/delivery-zones';
+import { formatCurrency } from '@/lib/utils';
 
 export const revalidate = 0;
 
@@ -76,7 +78,7 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
           </div>
         </aside>
 
-        <article className="lg:col-span-9 max-w-3xl">
+        <article className="lg:col-span-9 min-w-0 max-w-3xl">
           <div className="space-y-2 pb-6 border-b border-border-subtle mb-8">
             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple">
               Last Updated: {policy.updated}
@@ -98,6 +100,77 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
               </section>
             ))}
           </div>
+
+          {params.slug === 'shipping' && (
+            <section className="mt-10" aria-labelledby="delivery-rates-heading">
+              <h2
+                id="delivery-rates-heading"
+                className="mb-2 font-display font-bold text-[20px] text-text-primary"
+              >
+                Door Delivery Rates by Location
+              </h2>
+              <p className="mb-4 text-[14px] leading-relaxed text-text-secondary">
+                Door delivery is charged once per order based on your delivery state. Pickup in
+                Lagos is free.
+              </p>
+              <div className="overflow-x-auto rounded-2xl border border-border-subtle">
+                <table className="w-full min-w-[560px] text-left text-[13.5px]">
+                  <thead className="bg-soft_lavender_grey text-text-primary">
+                    <tr>
+                      <th scope="col" className="px-4 py-3 font-semibold">
+                        Location
+                      </th>
+                      <th scope="col" className="px-4 py-3 font-semibold">
+                        Door delivery fee
+                      </th>
+                      <th scope="col" className="px-4 py-3 font-semibold">
+                        Estimated delivery
+                      </th>
+                      <th scope="col" className="px-4 py-3 font-semibold">
+                        Free delivery from
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {DELIVERY_ZONES.map((zone) => (
+                      <tr key={zone.id} className="border-t border-border-subtle">
+                        <th
+                          scope="row"
+                          className="px-4 py-3 font-semibold text-text-primary"
+                        >
+                          {zone.label}
+                        </th>
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-royal_purple">
+                          {formatCurrency(zone.price, '₦', 'NGN')}
+                        </td>
+                        <td className="px-4 py-3 text-text-secondary">
+                          {zone.estimatedDelivery}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
+                          {formatCurrency(zone.freeShippingThreshold, '₦', 'NGN')}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-border-subtle">
+                      <th scope="row" className="px-4 py-3 font-semibold text-text-primary">
+                        Pickup (Lagos)
+                      </th>
+                      <td className="px-4 py-3 font-semibold text-success">Free</td>
+                      <td className="px-4 py-3 text-text-secondary">
+                        Confirmed after order review
+                      </td>
+                      <td className="px-4 py-3 text-text-secondary">—</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-[12.5px] leading-relaxed text-text-secondary">
+                Fees are shown in Naira and added once per order. Delivery timelines start after
+                order confirmation. Cash on Delivery over ₦50,000, and every delivery outside Lagos,
+                requires a 10% confirmation deposit at checkout.
+              </p>
+            </section>
+          )}
 
           <div className="mt-10 rounded-2xl bg-soft_lavender_grey p-5 text-[14px] text-text-secondary">
             {policies.support?.textBefore}{' '}

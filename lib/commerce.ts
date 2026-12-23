@@ -2,6 +2,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getSiteSettings } from '@/lib/data';
 import { sendOrderNotificationEmail } from '@/lib/order-notifications';
 import {
+  DELIVERY_ZONES,
+  getDeliveryZoneForState,
+  getZoneByMethodName,
+  isPickupMethod,
+} from '@/lib/delivery-zones';
+import {
   getAvailabilityInfo,
   getEffectivePrice,
   getShippingCostForMethod,
@@ -193,14 +199,26 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     throw new CommerceError('Delivery options are not configured right now.', 500);
   }
   const methods = methodRows as ShippingMethod[];
+  const zone = getDeliveryZoneForState(input.state);
   let method: ShippingMethod | undefined;
   if (input.shippingMethodId) {
     method = methods.find((m) => m.id === input.shippingMethodId);
     if (!method) throw new CommerceError('Selected delivery option is not available.', 400);
+
+    // Never let a door-delivery option for one location be used for another.
+    const methodZone = getZoneByMethodName(method.name);
+    if (methodZone && zone && methodZone.id !== zone.id) {
+      throw new CommerceError(
+        'Selected delivery option does not match your delivery state. Please reselect delivery.',
+        400
+      );
+    }
   } else {
-    const isLagos = (input.state || '').trim().toLowerCase() === 'lagos';
+    const defaultZone = zone || DELIVERY_ZONES[0];
     method =
-      methods.find((m) => (isLagos ? /lagos/i.test(m.name) : /nationwide/i.test(m.name))) || methods[0];
+      methods.find((m) => m.name === defaultZone.methodName) ||
+      methods.find((m) => isPickupMethod(m)) ||
+      methods[0];
   }
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);

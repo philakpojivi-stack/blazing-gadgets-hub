@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Heart,
   ImageIcon,
+  MapPin,
   Minus,
   Package,
   Plus,
@@ -27,7 +28,9 @@ import { useWishlist } from '@/hooks/useWishlist';
 import { Button } from '@/components/ui/Button';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { WhatsAppButton } from '@/components/storefront/WhatsAppButton';
+import { getDeliveryZoneForState } from '@/lib/delivery-zones';
 import {
+  NIGERIAN_STATES,
   formatCurrency,
   formatDate,
   getAvailabilityInfo,
@@ -83,6 +86,7 @@ export function PdpClient({
   const imgWrapRef = useRef<HTMLDivElement>(null);
 
   const [quantity, setQuantity] = useState(1);
+  const [deliveryState, setDeliveryState] = useState('Lagos');
   const [reviews, setReviews] = useState<Review[]>(initialReviews);
 
   const [rating, setRating] = useState(5);
@@ -113,6 +117,8 @@ export function PdpClient({
 
   const currencySymbol = settings.currency_symbol || '₦';
   const currencyCode = settings.currency_code || 'NGN';
+  const deliveryZone =
+    getDeliveryZoneForState(deliveryState) || getDeliveryZoneForState('Lagos');
 
   const buildCartItem = () => ({
     productId: product.id,
@@ -652,6 +658,57 @@ export function PdpClient({
             <p className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
               {product.delivery_info || content.deliveryDefault}
             </p>
+
+            <div className="mt-3 rounded-xl border border-border-subtle bg-background-lavender p-3.5">
+              <label
+                htmlFor="pdp-delivery-state"
+                className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.1em] text-royal_purple"
+              >
+                Delivery fee by location
+              </label>
+              <select
+                id="pdp-delivery-state"
+                value={deliveryState}
+                onChange={(e) => setDeliveryState(e.target.value)}
+                className="h-10 w-full rounded-lg border border-border-subtle bg-white px-3 text-[13px] text-text-primary focus:border-royal_purple focus:outline-none focus:ring-2 focus:ring-royal_purple/15"
+              >
+                {NIGERIAN_STATES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+              {deliveryZone && (
+                <>
+                  <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1 text-[11.5px] text-text-secondary">
+                        <MapPin className="h-3 w-3 shrink-0 text-royal_purple" />
+                        Door delivery to {deliveryZone.label}
+                      </p>
+                      <p className="font-display text-[20px] font-bold leading-tight text-text-primary">
+                        {formatCurrency(deliveryZone.price, currencySymbol, currencyCode)}
+                      </p>
+                    </div>
+                    <div className="text-left text-[11.5px] leading-snug text-text-secondary sm:text-right">
+                      <p>{deliveryZone.estimatedDelivery}</p>
+                      <p>
+                        Free from{' '}
+                        {formatCurrency(
+                          deliveryZone.freeShippingThreshold,
+                          currencySymbol,
+                          currencyCode
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[11.5px] leading-relaxed text-text-secondary">
+                    Pickup in Lagos is free. Your exact delivery fee is confirmed at checkout.
+                  </p>
+                </>
+              )}
+            </div>
+
             <Link href="/policies/shipping" className="inline-block mt-2 text-[13px] font-semibold text-royal_purple hover:underline">
               {content.deliveryLinkLabel} →
             </Link>

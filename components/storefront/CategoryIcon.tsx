@@ -6,6 +6,7 @@ import {
   Headphones,
   Laptop,
   Monitor,
+  Projector,
   Router,
   Smartphone,
   Sparkles,
@@ -28,6 +29,7 @@ export function getCategoryIcon(slug: string) {
   if (/wearable|smartwatch|watch/.test(s)) return Watch;
   if (/audio|headphone|earbud|speaker/.test(s)) return Headphones;
   if (/network|router/.test(s)) return Router;
+  if (/projector|projection/.test(s)) return Projector;
   if (/tv|theatre|home|entertainment/.test(s)) return Tv;
   if (/gaming|stream/.test(s)) return Gamepad2;
   if (/cable|adapter|accessor|connect|storage|drive|hub|memory/.test(s)) return Cable;

@@ -126,37 +126,86 @@ export const DEFAULT_TESTIMONIALS: Testimonial[] = [];
 
 export const DEFAULT_SOCIAL_POSTS: SocialPost[] = [];
 
+/**
+ * Location-based door delivery rates derived from Jumia Delivery's published
+ * small-package rates plus a flat ₦1,500 markup (see lib/delivery-zones.ts).
+ * Keep names aligned with DELIVERY_ZONES and migration 014.
+ */
 export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = [
   {
     id: 'ship-lagos',
-    name: 'Lagos Flat Delivery',
+    name: 'Lagos Delivery',
     description:
-      'Flat delivery rate within Lagos. Final delivery cost may be confirmed for special locations.',
-    price: 4000,
-    estimated_delivery: 'Timeline confirmed after order review',
+      'Door delivery within Lagos. Final delivery cost may be confirmed for special locations.',
+    price: 2900,
+    estimated_delivery: '1–2 business days after order confirmation',
     free_shipping_threshold: 250000,
     is_active: true,
     sort_order: 0,
   },
   {
-    id: 'ship-nationwide',
-    name: 'Nationwide Delivery',
+    id: 'ship-abuja',
+    name: 'Abuja (FCT) Delivery',
     description:
-      'Flat delivery rate to other states across Nigeria. Final delivery cost may be confirmed for special locations.',
-    price: 6000,
-    estimated_delivery: 'Timeline confirmed after order review',
+      'Door delivery to Abuja (FCT). Final delivery cost may be confirmed for special locations.',
+    price: 3200,
+    estimated_delivery: '2–3 business days after order confirmation',
     free_shipping_threshold: 350000,
     is_active: true,
     sort_order: 1,
   },
   {
+    id: 'ship-port-harcourt',
+    name: 'Port Harcourt (Rivers) Delivery',
+    description:
+      'Door delivery to Port Harcourt and Rivers State. Final delivery cost may be confirmed for special locations.',
+    price: 3200,
+    estimated_delivery: '2–3 business days after order confirmation',
+    free_shipping_threshold: 350000,
+    is_active: true,
+    sort_order: 2,
+  },
+  {
+    id: 'ship-aba',
+    name: 'Aba (Abia) Delivery',
+    description:
+      'Door delivery to Aba and Abia State. Final delivery cost may be confirmed for special locations.',
+    price: 3100,
+    estimated_delivery: '3–4 business days after order confirmation',
+    free_shipping_threshold: 350000,
+    is_active: true,
+    sort_order: 3,
+  },
+  {
+    id: 'ship-kano',
+    name: 'Kano Delivery',
+    description:
+      'Door delivery to Kano State. Final delivery cost may be confirmed for special locations.',
+    price: 3100,
+    estimated_delivery: '3–5 business days after order confirmation',
+    free_shipping_threshold: 350000,
+    is_active: true,
+    sort_order: 4,
+  },
+  {
+    id: 'ship-other-states',
+    name: 'Nationwide Delivery (Other States)',
+    description:
+      'Door delivery to other Nigerian states. Final delivery cost may be confirmed for special locations.',
+    price: 3100,
+    estimated_delivery: '3–5 business days after order confirmation',
+    free_shipping_threshold: 350000,
+    is_active: true,
+    sort_order: 5,
+  },
+  {
     id: 'ship-pickup',
     name: 'Pickup (Lagos)',
-    description: 'Pickup arrangement confirmed by our team after order review.',
+    description: 'Pickup arrangement at our Lagos pickup point, confirmed by our team after order review.',
     price: 0,
     estimated_delivery: 'Pickup details confirmed after order review',
     free_shipping_threshold: null,
     is_active: true,
-    sort_order: 2,
+    sort_order: 6,
   },
 ];

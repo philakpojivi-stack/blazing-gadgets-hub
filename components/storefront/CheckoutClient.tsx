@@ -35,6 +35,12 @@ import {
 } from '@/lib/utils';
 import type { ShippingMethod, SiteSettings } from '@/types';
 import type { CheckoutContent } from '@/lib/storefront-content';
+import {
+  getDeliveryZoneForState,
+  getDoorDeliveryMethod,
+  getPickupMethod,
+  getZoneByMethodName,
+} from '@/lib/delivery-zones';
 
 export interface PaymentOptions {
   paystack: boolean;
@@ -151,9 +157,20 @@ export function CheckoutClient({
     }
   }, [availablePayments, paymentMethod]);
 
-  const activeShipping =
-    shippingMethods.find((m) => m.id === selectedShippingId) || shippingMethods[0] || null;
-  const isPickup = activeShipping ? /pickup/i.test(activeShipping.name) : false;
+  const pickupMethod = useMemo(() => getPickupMethod(shippingMethods), [shippingMethods]);
+  const deliveryZone = useMemo(() => getDeliveryZoneForState(form.state), [form.state]);
+  const doorMethod = useMemo(
+    () => getDoorDeliveryMethod(shippingMethods, form.state),
+    [shippingMethods, form.state]
+  );
+  const isPickup = Boolean(pickupMethod && selectedShippingId === pickupMethod.id);
+  const activeShipping = isPickup ? pickupMethod : doorMethod;
+  const deliveryOptions = useMemo(() => {
+    const options: ShippingMethod[] = [];
+    if (doorMethod) options.push(doorMethod);
+    if (pickupMethod) options.push(pickupMethod);
+    return options;
+  }, [doorMethod, pickupMethod]);
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const shippingCost = activeShipping
@@ -300,7 +317,7 @@ export function CheckoutClient({
             addressLine2: form.addressLine2.trim(),
             deliveryInstructions: form.deliveryInstructions.trim(),
           },
-          shippingMethodId: selectedShippingId,
+          shippingMethodId: activeShipping?.id || selectedShippingId,
           couponCode: appliedCoupon || undefined,
           paymentMethod,
           honeypot,
@@ -392,7 +409,7 @@ export function CheckoutClient({
             preferredTime: podForm.preferredTime.trim(),
             notes: podForm.notes.trim(),
           },
-          shippingMethodId: selectedShippingId,
+          shippingMethodId: activeShipping?.id || selectedShippingId,
           couponCode: appliedCoupon || undefined,
           paymentMethod: 'pay_on_delivery',
           honeypot,
@@ -481,13 +498,15 @@ export function CheckoutClient({
         </div>
 
         {/* Step indicator */}
-        <ol className="flex items-center gap-2 text-[13px] font-semibold">
+        <ol className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] sm:text-[13px] font-semibold">
           {stepItems.map((item, idx) => {
             const done = stepNumber > item.n;
             const active = stepNumber === item.n;
             return (
-              <li key={item.n} className="flex items-center gap-2">
-                {idx > 0 && <span className="w-5 sm:w-6 h-px bg-border-subtle" aria-hidden="true" />}
+              <li key={item.n} className="flex items-center gap-1.5 sm:gap-2">
+                {idx > 0 && (
+                  <span className="w-3 sm:w-6 h-px bg-border-subtle" aria-hidden="true" />
+                )}
                 <span className={`flex items-center gap-1.5 ${active || done ? 'text-royal_purple' : 'text-text-secondary'}`}>
                   <motion.span
                     key={`${item.n}-${done ? 'done' : 'todo'}`}
@@ -624,59 +643,111 @@ export function CheckoutClient({
               </div>
 
               <div className="space-y-3 pt-2">
-                <h3 className="font-display font-bold text-[16px] text-text-primary flex items-center gap-2">
-                  <Truck className="w-4 h-4 text-royal_purple" /> Delivery Method
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display font-bold text-[16px] text-text-primary flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-royal_purple" /> Delivery Method
+                  </h3>
+                  {deliveryZone && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-royal_purple-soft px-2.5 py-1 text-[11px] font-semibold text-royal_purple">
+                      <MapPin className="w-3 h-3" /> {deliveryZone.label}
+                    </span>
+                  )}
+                </div>
+
                 {shippingMethods.length === 0 ? (
                   <p className="text-[13px] text-destructive">
                     No delivery options are configured right now. Please contact support to place an
                     order.
                   </p>
                 ) : (
-                  shippingMethods.map((method) => {
-                    const free =
-                      method.free_shipping_threshold !== null &&
-                      method.free_shipping_threshold !== undefined &&
-                      discountedSubtotal >= Number(method.free_shipping_threshold);
-                    const methodCost = free ? 0 : Number(method.price);
-                    const selected = selectedShippingId === method.id;
-                    return (
-                      <label
-                        key={method.id}
-                        className={`flex items-center justify-between gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
-                          selected
-                            ? 'border-royal_purple bg-royal_purple-soft/50'
-                            : 'border-border-subtle hover:border-royal_purple/40'
-                        }`}
-                      >
-                        <span className="flex items-start gap-3">
-                          <input
-                            type="radio"
-                            name="shippingMethod"
-                            checked={selected}
-                            onChange={() => setSelectedShippingId(method.id)}
-                            className="mt-1 accent-[#5B2E91]"
-                          />
-                          <span>
-                            <span className="block text-[14px] font-semibold text-text-primary">
-                              {method.name}
-                            </span>
-                            {method.description && (
-                              <span className="block text-[12px] text-text-secondary mt-0.5">
-                                {method.description}
+                  <>
+                    {!form.state && (
+                      <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-border-subtle bg-background-lavender p-3.5 text-[13px] text-text-secondary">
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-royal_purple" />
+                        <span>
+                          Select your state above to see your door delivery fee. You can also choose
+                          Lagos pickup below.
+                        </span>
+                      </div>
+                    )}
+
+                    {form.state && deliveryZone && !doorMethod && (
+                      <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-border-subtle bg-background-lavender p-3.5 text-[13px] text-text-secondary">
+                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-royal_purple" />
+                        <span>
+                          Door delivery to {deliveryZone.label} is not available right now. Please
+                          choose Lagos pickup below or contact support.
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="space-y-3">
+                      {deliveryOptions.map((method) => {
+                        const selected = activeShipping?.id === method.id;
+                        const free =
+                          method.free_shipping_threshold !== null &&
+                          method.free_shipping_threshold !== undefined &&
+                          discountedSubtotal >= Number(method.free_shipping_threshold);
+                        const methodCost = free ? 0 : Number(method.price);
+                        const methodZone = getZoneByMethodName(method.name);
+                        return (
+                          <label
+                            key={method.id}
+                            className={`flex items-center justify-between gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
+                              selected
+                                ? 'border-royal_purple bg-royal_purple-soft/50'
+                                : 'border-border-subtle hover:border-royal_purple/40'
+                            }`}
+                          >
+                            <span className="flex items-start gap-3">
+                              <input
+                                type="radio"
+                                name="shippingMethod"
+                                checked={selected}
+                                onChange={() => setSelectedShippingId(method.id)}
+                                className="mt-1 accent-[#5B2E91]"
+                              />
+                              <span>
+                                <span className="block text-[14px] font-semibold text-text-primary">
+                                  {method.name}
+                                </span>
+                                {method.description && (
+                                  <span className="block text-[12px] text-text-secondary mt-0.5">
+                                    {method.description}
+                                  </span>
+                                )}
+                                <span className="block text-[12px] text-text-secondary mt-0.5">
+                                  {method.estimated_delivery}
+                                </span>
+                                {methodZone && !free && (
+                                  <span className="block text-[11.5px] font-medium text-royal_purple mt-1">
+                                    Free door delivery from{' '}
+                                    {formatCurrency(methodZone.freeShippingThreshold, symbol, code)}
+                                  </span>
+                                )}
+                                {methodZone && free && (
+                                  <span className="block text-[11.5px] font-medium text-success mt-1">
+                                    Free delivery applied on this order
+                                  </span>
+                                )}
                               </span>
-                            )}
-                            <span className="block text-[12px] text-text-secondary mt-0.5">
-                              {method.estimated_delivery}
                             </span>
-                          </span>
-                        </span>
-                        <span className="text-[14px] font-semibold text-text-primary shrink-0">
-                          {methodCost === 0 ? 'Free' : formatCurrency(methodCost, symbol, code)}
-                        </span>
-                      </label>
-                    );
-                  })
+                            <span className="text-[14px] font-semibold text-text-primary shrink-0">
+                              {methodCost === 0 ? 'Free' : formatCurrency(methodCost, symbol, code)}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    {deliveryZone && doorMethod && (
+                      <p className="text-[12px] text-text-secondary leading-relaxed">
+                        Door delivery to {deliveryZone.label} is{' '}
+                        {formatCurrency(Number(doorMethod.price), symbol, code)} per order. Pickup in
+                        Lagos is free.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -1028,7 +1099,10 @@ export function CheckoutClient({
                       id="pod-state"
                       required
                       value={podForm.state}
-                      onChange={(e) => updatePodField('state', e.target.value)}
+                      onChange={(e) => {
+                        updatePodField('state', e.target.value);
+                        updateField('state', e.target.value);
+                      }}
                       className="w-full h-11 px-3 rounded-xl border border-border-subtle bg-white text-[14px] text-text-primary focus:outline-none focus:border-royal_purple focus:ring-2 focus:ring-royal_purple/15"
                     >
                       <option value="">Select state</option>
@@ -1233,7 +1307,10 @@ export function CheckoutClient({
                 </div>
               )}
               <div className="flex justify-between text-text-secondary">
-                <span>Delivery{activeShipping ? ` (${activeShipping.name})` : ''}</span>
+                <span>
+                  Delivery
+                  {activeShipping ? ` (${activeShipping.name})` : ' (select state)'}
+                </span>
                 <span className="text-text-primary font-medium">
                   {activeShipping
                     ? shippingCost === 0

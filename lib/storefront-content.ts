@@ -654,7 +654,7 @@ export const DEFAULT_FAQ_CONTENT: FaqContent = {
     },
     {
       q: 'How much does delivery cost?',
-      a: 'Delivery options and charges are shown at checkout before you place your order. Charges depend on your delivery method and location, and final delivery timing is confirmed by our team.',
+      a: 'Door delivery costs ₦2,900 in Lagos, ₦3,200 in Abuja (FCT) and Port Harcourt (Rivers), and ₦3,100 in Aba (Abia), Kano and other states. Pickup in Lagos is free. Free door delivery applies from ₦250,000 in Lagos and from ₦350,000 elsewhere. Choose your state on a product page or at checkout to see your fee before you pay.',
     },
     {
       q: 'Can I order without creating an account?',
@@ -703,7 +703,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
     sections: [
       {
         heading: 'Delivery Coverage',
-        body: 'We arrange delivery to locations across Nigeria. Available delivery methods and charges are displayed at checkout before you place an order.',
+        body: 'We deliver to all 36 states and the FCT. Door delivery fees are based on your delivery state (see the rate table below), and Pickup in Lagos is free. The exact delivery fee is shown at checkout before you place an order.',
       },
       {
         heading: 'Order Processing',
@@ -711,7 +711,11 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
       },
       {
         heading: 'Delivery Charges & Timing',
-        body: 'Flat delivery rates apply where shown at checkout. Free delivery thresholds may apply to eligible delivery methods. Delivery timelines vary by location and are confirmed by our team after order review.',
+        body: 'Door delivery is charged once per order based on your delivery state. Orders qualify for free door delivery from ₦250,000 in Lagos and from ₦350,000 in other states, after any coupon discount. Delivery timelines in the rate table below start after order confirmation.',
+      },
+      {
+        heading: 'Payment on Delivery',
+        body: 'Cash on Delivery orders over ₦50,000, and every delivery outside Lagos, require a 10% confirmation deposit at checkout. The balance is paid when your order arrives.',
       },
       {
         heading: 'Order Updates',
@@ -839,7 +843,7 @@ export const DEFAULT_PRODUCT_CONTENT: ProductContent = {
   outOfStockLabel: 'Out of Stock',
   whatsappEnquiryLabel: 'WhatsApp Enquiry',
   secureNote: 'Secure checkout — we never store card details',
-  deliveryNote: 'Nationwide delivery across Nigeria',
+  deliveryNote: 'Door delivery from ₦2,900 · Pickup in Lagos',
   overviewTitle: 'Product Overview',
   overviewEmpty:
     'A detailed description for this product has not been added yet. Contact our team if you need more information before ordering.',
@@ -861,7 +865,7 @@ export const DEFAULT_PRODUCT_CONTENT: ProductContent = {
   warrantyLinkLabel: 'Read Warranty Policy',
   deliveryTitle: 'Delivery Information',
   deliveryDefault:
-    'Delivery options and charges are shown at checkout based on your location. Delivery timing is confirmed by our team after order review.',
+    'Door delivery fees depend on your delivery state and are shown on this page before checkout. Delivery timing is confirmed by our team after order review.',
   deliveryLinkLabel: 'Read Shipping Policy',
   paymentTitle: 'Payment & Support',
   paymentPoints: [

@@ -282,22 +282,38 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 <Link
                   href={user ? '/account' : '/account/login'}
                   aria-label="Account"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-900 transition-colors hover:bg-ink-50"
+                  className="inline-flex h-14 min-w-[50px] flex-col items-center justify-center gap-1 rounded-lg px-1.5 text-ink-700 transition-colors hover:bg-ink-50 hover:text-brand-700"
                 >
                   <User className="h-[19px] w-[19px]" />
+                  <span className="text-[11px] font-semibold leading-none">Account</span>
+                </Link>
+                <Link
+                  href="/account/wishlist"
+                  aria-label="Wishlist"
+                  className="inline-flex h-14 min-w-[50px] flex-col items-center justify-center gap-1 rounded-lg px-1.5 text-ink-700 transition-colors hover:bg-ink-50 hover:text-brand-700"
+                >
+                  <Heart className="h-[19px] w-[19px]" />
+                  <span className="text-[11px] font-semibold leading-none">Wishlist</span>
                 </Link>
                 <motion.button
                   type="button"
                   onClick={openCart}
-                  aria-label="Open shopping cart"
-                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-900 transition-colors hover:bg-ink-50"
+                  aria-label={
+                    itemCount > 0
+                      ? `Open shopping cart, ${itemCount} item${itemCount === 1 ? '' : 's'}`
+                      : 'Open shopping cart'
+                  }
+                  className="relative inline-flex h-14 min-w-[46px] flex-col items-center justify-center gap-1 rounded-lg px-1.5 text-ink-700 transition-colors hover:bg-ink-50 hover:text-brand-700"
                 >
-                  <ShoppingCart className="h-[19px] w-[19px]" />
-                  {itemCount > 0 && (
-                    <span className="absolute right-0.5 top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white">
-                      {itemCount > 99 ? '99+' : itemCount}
-                    </span>
-                  )}
+                  <span className="relative">
+                    <ShoppingCart className="h-[19px] w-[19px]" />
+                    {itemCount > 0 && (
+                      <span className="absolute -right-2 -top-1.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[9px] font-bold leading-none text-white">
+                        {itemCount > 99 ? '99+' : itemCount}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[11px] font-semibold leading-none">Cart</span>
                 </motion.button>
               </div>
             </div>
@@ -348,7 +364,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 <Link
                   href="/account/wishlist"
                   aria-label="Wishlist"
-                  className="group hidden h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50 xl:flex"
+                  className="group flex h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-50 text-ink-700 transition-colors group-hover:bg-brand-600 group-hover:text-white">
                     <Heart className="h-[18px] w-[18px]" />
@@ -361,16 +377,14 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
 
                 <Link
                   href={user ? '/account' : '/account/login'}
-                  aria-label="Account"
+                  aria-label={user ? 'Account — My Account' : 'Account — Sign In'}
                   className="group flex h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-50 text-ink-700 transition-colors group-hover:bg-brand-600 group-hover:text-white">
                     <User className="h-[18px] w-[18px]" />
                   </span>
-                  <span className="hidden text-left leading-tight xl:block">
-                    <span className="block text-[10px] font-medium text-ink-500">
-                      {user ? 'Welcome back' : 'Welcome'}
-                    </span>
+                  <span className="text-left leading-tight">
+                    <span className="block text-[10px] font-medium text-ink-500">Account</span>
                     <span className="block text-[12px] font-semibold text-ink-900">
                       {user ? 'My Account' : 'Sign In'}
                     </span>
@@ -382,7 +396,11 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   animate={cartBadgeControls}
                   type="button"
                   onClick={openCart}
-                  aria-label="Open shopping cart"
+                  aria-label={
+                    itemCount > 0
+                      ? `Open shopping cart, ${itemCount} item${itemCount === 1 ? '' : 's'}`
+                      : 'Open shopping cart'
+                  }
                   className="group relative flex h-11 items-center gap-2 rounded-lg px-2.5 transition-colors hover:bg-ink-50"
                 >
                   <span className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-ink-900 text-white transition-colors group-hover:bg-brand-600">
@@ -393,10 +411,10 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                       </span>
                     )}
                   </span>
-                  <span className="hidden text-left leading-tight xl:block">
+                  <span className="text-left leading-tight">
                     <span className="block text-[10px] font-medium text-ink-500">Your cart</span>
                     <span className="block text-[12px] font-semibold text-ink-900">
-                      {itemCount > 0 ? `${itemCount} item${itemCount === 1 ? '' : 's'}` : 'Cart'}
+                      {itemCount > 0 ? `Cart (${itemCount > 99 ? '99+' : itemCount})` : 'Cart'}
                     </span>
                   </span>
                   <AnimatePresence>
