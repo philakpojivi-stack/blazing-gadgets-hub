@@ -577,6 +577,12 @@ export const DEFAULT_FOOTER_CONTENT: FooterContent = {
   rightsText: 'All rights reserved.',
 };
 
+/** Scrolling payment + delivery policy notices for the top strip (CG checkout-marquee style). */
+export const DEFAULT_DELIVERY_NOTICES: string[] = [
+  'Cash on Delivery over ₦50,000 requires a 10% confirmation deposit at checkout, pay the balance when your order arrives.',
+  'Keep your phone available, our team will call to confirm your COD order before dispatch.',
+];
+
 export const DEFAULT_NAVIGATION_CONTENT: NavigationContent = {
   links: [
     { label: 'Home', href: '/' },

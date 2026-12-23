@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   Heart,
+  Home,
   LayoutGrid,
   Menu,
   MessageCircle,
@@ -25,8 +26,10 @@ import { useAuth } from '@/context/AuthContext';
 import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { SearchModal } from '@/components/storefront/SearchModal';
 import { CategoryIcon } from '@/components/storefront/CategoryIcon';
+import { NoticeMarquee } from '@/components/storefront/NoticeMarquee';
 import type { Category, SiteSettings } from '@/types';
 import {
+  DEFAULT_DELIVERY_NOTICES,
   DEFAULT_NAVIGATION_CONTENT,
   type NavLinkItem,
   type NavigationContent,
@@ -140,6 +143,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
   ];
   const announcementLink = settings.announcement_bar_link;
   const announcementText = settings.announcement_bar_text;
+  const noticeItems = [announcementText, ...DEFAULT_DELIVERY_NOTICES].filter(Boolean);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -176,16 +180,21 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
           style={{ backgroundColor: announcementColor(settings.announcement_bar_color) }}
           className="marquee-paused relative z-40 overflow-hidden text-white"
         >
-          {/* Mobile: continuous marquee */}
-          <div className="flex min-h-[36px] items-center md:hidden">
-            <div className="marquee-track gap-10 whitespace-nowrap px-4 text-[11px] font-medium">
-              {[0, 1, 2, 3].map((i) => (
-                <span key={i} className="inline-flex items-center gap-2">
-                  <Sparkles className="h-3 w-3 text-brand-400" />
-                  {announcementText}
-                </span>
-              ))}
-            </div>
+          {/* Mobile: continuous scrolling notices (CG checkout-marquee pattern) */}
+          <div className="flex min-h-[36px] items-center gap-1.5 pl-2.5 md:hidden">
+            <NoticeMarquee
+              items={noticeItems}
+              className="min-w-0 flex-1"
+              itemClassName="text-[11px] font-medium text-white/90"
+            />
+            <Link
+              href="/"
+              aria-label="Home"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-white/10 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/20"
+            >
+              <Home className="h-3.5 w-3.5" />
+              Home
+            </Link>
           </div>
 
           {/* Desktop: tagline · message · quick links */}
@@ -194,20 +203,27 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
               <Sparkles className="h-3.5 w-3.5 text-brand-400" />
               {settings.tagline || 'Smart Tech. Better Life.'}
             </p>
-            <div className="min-w-0 flex-1 text-center">
-              {announcementLink ? (
-                <Link
-                  href={announcementLink}
-                  className="group inline-flex max-w-full items-center gap-1.5 font-medium text-white/85 transition-colors hover:text-white"
-                >
-                  <span className="truncate">{announcementText}</span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </Link>
-              ) : (
-                <span className="block truncate">{announcementText}</span>
-              )}
-            </div>
+            <NoticeMarquee
+              items={noticeItems}
+              className="min-w-0 flex-1"
+              itemClassName="text-[11.5px] font-medium text-white/85"
+            />
+            <Link
+              href="/"
+              aria-label="Home"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-white/10 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/20 lg:hidden"
+            >
+              <Home className="h-3.5 w-3.5" />
+              Home
+            </Link>
             <div className="hidden shrink-0 items-center gap-4 text-[11px] font-medium text-white/70 lg:flex">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-white"
+              >
+                <Home className="h-3.5 w-3.5 text-brand-400" />
+                Home
+              </Link>
               {utilityLinks.map((link) => (
                 <Link
                   key={`${link.label}-${link.href}`}
@@ -406,7 +422,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-white to-transparent"
               />
-              <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto py-2 pr-8 xl:gap-1">
+              <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto py-2 pr-6 xl:gap-0.5">
                 <button
                   type="button"
                   onClick={() => setCategoriesOpen((open) => !open)}
@@ -432,7 +448,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                     key={cat.id}
                     href={`/products?category=${cat.slug}`}
                     onClick={() => setCategoriesOpen(false)}
-                    className="group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-ink-700 transition-colors hover:bg-brand-50 hover:text-brand-700 xl:px-3 xl:text-[12.5px]"
+                    className="group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-ink-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
                   >
                     <CategoryIcon
                       slug={cat.slug}
