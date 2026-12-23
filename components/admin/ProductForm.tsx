@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
-import { slugify } from '@/lib/utils';
+import { formatCurrency, slugify } from '@/lib/utils';
 import type { AvailabilityStatus, Category, Product, ProductSpecification } from '@/types';
 
 const RichTextEditor = dynamic(
@@ -72,6 +72,7 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [isFeatured, setIsFeatured] = useState(false);
   const [availabilityStatus, setAvailabilityStatus] = useState<AvailabilityStatus>('in_stock');
   const [price, setPrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
   const [salePrice, setSalePrice] = useState('');
   const [stock, setStock] = useState('0');
   const [trackInventory, setTrackInventory] = useState(true);
@@ -135,6 +136,18 @@ export function ProductForm({ productId }: ProductFormProps) {
         setIsFeatured(Boolean(p.is_featured));
         setAvailabilityStatus((p.availability_status as AvailabilityStatus) || 'in_stock');
         setPrice(String(p.price ?? ''));
+        {
+          const { data: costRow } = await supabase
+            .from('product_costs')
+            .select('cost_price')
+            .eq('product_id', productId)
+            .maybeSingle();
+          setCostPrice(
+            costRow && costRow.cost_price !== null && costRow.cost_price !== undefined
+              ? String(costRow.cost_price)
+              : ''
+          );
+        }
         setSalePrice(p.sale_price !== null && p.sale_price !== undefined ? String(p.sale_price) : '');
         setStock(String(p.stock_quantity ?? 0));
         setTrackInventory(p.track_inventory !== false);
@@ -203,6 +216,12 @@ export function ProductForm({ productId }: ProductFormProps) {
     if (!slug.trim()) return 'URL slug is required.';
     const numericPrice = Number(price);
     if (!Number.isFinite(numericPrice) || numericPrice < 0) return 'Enter a valid retail price.';
+    if (costPrice.trim() !== '') {
+      const numericCost = Number(costPrice);
+      if (!Number.isFinite(numericCost) || numericCost < 0) {
+        return 'Enter a valid cost price (0 or more).';
+      }
+    }
     if (targetStatus === 'active') {
       if (!shortDescription.trim()) return 'Add a short description before publishing.';
       if (linesToList(keyFeatures).length === 0) return 'Add at least one key benefit/feature.';
@@ -294,6 +313,23 @@ export function ProductForm({ productId }: ProductFormProps) {
           );
           if (imageError) throw imageError;
         }
+
+        // Cost price lives in an admin-only table so it is never exposed publicly.
+        const numericCost = costPrice.trim() === '' ? null : Number(costPrice);
+        const { error: costError } =
+          numericCost === null
+            ? await supabase.from('product_costs').delete().eq('product_id', savedId)
+            : await supabase.from('product_costs').upsert(
+                {
+                  product_id: savedId,
+                  cost_price: numericCost,
+                  updated_at: new Date().toISOString(),
+                },
+                { onConflict: 'product_id' }
+              );
+        if (costError) {
+          throw new Error(`Product saved, but cost price could not be saved: ${costError.message}`);
+        }
       }
 
       showToast(
@@ -324,6 +360,34 @@ export function ProductForm({ productId }: ProductFormProps) {
 
   const sectionClass = 'bg-white rounded-2xl border border-border-subtle shadow-card p-6 space-y-5';
   const helperClass = 'text-[12px] text-text-secondary leading-relaxed';
+
+  const numericPrice = Number(price);
+  const numericSale = Number(salePrice);
+  const numericCost = costPrice.trim() === '' ? null : Number(costPrice);
+  const effectiveSellingPrice =
+    salePrice.trim() !== '' &&
+    Number.isFinite(numericSale) &&
+    Number.isFinite(numericPrice) &&
+    numericSale < numericPrice
+      ? numericSale
+      : numericPrice;
+  const costPreview =
+    price.trim() !== '' &&
+    numericCost !== null &&
+    Number.isFinite(numericPrice) &&
+    Number.isFinite(numericCost) &&
+    numericCost >= 0 &&
+    numericPrice >= 0
+      ? {
+          sellingPrice: effectiveSellingPrice,
+          cost: numericCost,
+          profit: effectiveSellingPrice - numericCost,
+          margin:
+            effectiveSellingPrice > 0
+              ? ((effectiveSellingPrice - numericCost) / effectiveSellingPrice) * 100
+              : 0,
+        }
+      : null;
 
   return (
     <div className="space-y-8 max-w-4xl">
@@ -438,10 +502,11 @@ export function ProductForm({ productId }: ProductFormProps) {
             Pricing, Availability &amp; Visibility
           </h2>
           <p className={`${helperClass} mt-1`}>
-            Only use a discounted price for genuine markdowns. Leave it blank otherwise.
+            Only use a discounted price for genuine markdowns. Leave it blank otherwise. Cost
+            price is admin-only and is never shown to customers.
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Input
             label="Retail Price (₦)"
             type="number"
@@ -449,6 +514,15 @@ export function ProductForm({ productId }: ProductFormProps) {
             step="0.01"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
+          />
+          <Input
+            label="Cost Price (₦)"
+            type="number"
+            min="0"
+            step="0.01"
+            value={costPrice}
+            onChange={(e) => setCostPrice(e.target.value)}
+            hint="Admin-only cost used for profit."
           />
           <Input
             label="Discounted Price (₦, optional)"
@@ -467,6 +541,38 @@ export function ProductForm({ productId }: ProductFormProps) {
             onChange={(e) => setStock(e.target.value)}
           />
         </div>
+
+        {costPreview && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${
+              costPreview.profit >= 0
+                ? 'border-emerald-200 bg-emerald-50/70'
+                : 'border-red-200 bg-red-50/70'
+            }`}
+          >
+            <div>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-text-secondary">
+                Profit per unit
+              </p>
+              <p className="text-[12px] text-text-secondary mt-0.5">
+                {formatCurrency(costPreview.sellingPrice)} selling price &minus;{' '}
+                {formatCurrency(costPreview.cost)} cost
+              </p>
+            </div>
+            <div className="text-right">
+              <p
+                className={`font-display text-[22px] font-bold ${
+                  costPreview.profit >= 0 ? 'text-emerald-700' : 'text-red-700'
+                }`}
+              >
+                {formatCurrency(costPreview.profit)}
+              </p>
+              <p className="text-[12px] text-text-secondary">
+                {costPreview.margin.toFixed(1)}% margin
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

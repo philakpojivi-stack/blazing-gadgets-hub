@@ -159,6 +159,8 @@ export interface Product {
   category?: Category | null;
   brand: string | null;
   price: number;
+  /** Admin-only cost price loaded separately from product_costs (never public). */
+  cost_price?: number | null;
   sale_price: number | null;
   sale_start: string | null;
   sale_end: string | null;

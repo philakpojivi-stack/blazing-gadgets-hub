@@ -36,6 +36,8 @@ export interface ResolvedOrderItem {
   quantity: number;
   unit_price: number;
   line_total: number;
+  /** Snapshot of the admin cost price at checkout, used for profit reporting. */
+  cost_price: number | null;
   availability_status: AvailabilityStatus;
   category_id: string | null;
 }
@@ -111,6 +113,20 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     products.set(row.id, row);
   }
 
+  // Admin-only cost prices for profit reporting. Checkout never returns cost prices to customers.
+  const { data: costRows, error: costError } = await admin
+    .from('product_costs')
+    .select('product_id, cost_price')
+    .in('product_id', productIds);
+  if (costError) console.error('Product cost lookup failed:', costError);
+  const costByProduct = new Map<string, number>();
+  for (const row of costRows ?? []) {
+    const cost = Number((row as { cost_price: unknown }).cost_price);
+    if (Number.isFinite(cost) && cost >= 0) {
+      costByProduct.set(String((row as { product_id: unknown }).product_id), cost);
+    }
+  }
+
   const resolvedItems: ResolvedOrderItem[] = [];
 
   for (const line of Array.from(merged.values())) {
@@ -173,6 +189,7 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
       quantity: qty,
       unit_price: Number(unitPrice),
       line_total: Number((unitPrice * qty).toFixed(2)),
+      cost_price: costByProduct.has(product.id) ? costByProduct.get(product.id)! : null,
       availability_status: availability.status,
       category_id: product.category_id,
     });
@@ -387,25 +404,51 @@ export async function createOrderRecord(input: CreateOrderInput): Promise<{
     throw new CommerceError('We could not create your order. Please try again.', 500);
   }
 
-  const { error: itemsError } = await admin.from('order_items').insert(
-    quote.items.map((item) => ({
-      order_id: order.id,
-      product_id: item.product_id,
-      variant_id: item.variant_id,
-      title: item.title,
-      image_url: item.image_url,
-      variant_info: item.variant_info,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      line_total: item.line_total,
-    }))
-  );
+  const { data: insertedItems, error: itemsError } = await admin
+    .from('order_items')
+    .insert(
+      quote.items.map((item) => ({
+        order_id: order.id,
+        product_id: item.product_id,
+        variant_id: item.variant_id,
+        title: item.title,
+        image_url: item.image_url,
+        variant_info: item.variant_info,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        line_total: item.line_total,
+      }))
+    )
+    .select('id, product_id, variant_id');
 
   if (itemsError) {
     console.error('Order items insert failed:', itemsError);
     // Roll back the order so no incomplete record remains.
     await admin.from('orders').delete().eq('id', order.id);
     throw new CommerceError('We could not create your order. Please try again.', 500);
+  }
+
+  // Snapshot each item's cost so later cost changes do not rewrite past profit.
+  try {
+    const insertedByKey = new Map<string, string>();
+    for (const row of insertedItems ?? []) {
+      const item = row as { id: string; product_id: string | null; variant_id: string | null };
+      insertedByKey.set(`${item.product_id ?? ''}::${item.variant_id ?? ''}`, item.id);
+    }
+    const snapshots = quote.items.flatMap((item) => {
+      if (item.cost_price === null || item.cost_price === undefined) return [];
+      const itemId = insertedByKey.get(`${item.product_id}::${item.variant_id ?? ''}`);
+      if (!itemId) return [];
+      return [{ order_item_id: itemId, cost_price: item.cost_price }];
+    });
+    if (snapshots.length > 0) {
+      const { error: costSnapshotError } = await admin
+        .from('order_item_costs')
+        .insert(snapshots);
+      if (costSnapshotError) console.error('Order item cost snapshot failed:', costSnapshotError);
+    }
+  } catch (costSnapshotError) {
+    console.error('Order item cost snapshot failed:', costSnapshotError);
   }
 
   await admin.from('order_timeline').insert({

@@ -37,16 +37,30 @@ export default function AdminProductsPage() {
     }
     setLoading(true);
     const supabase = createClient();
-    const { data, error } = await supabase
-      .from('products')
-      .select('*, category:categories(*), images:product_images(*)')
-      .order('created_at', { ascending: false });
-    if (error) {
+    const [productsResult, costsResult] = await Promise.all([
+      supabase
+        .from('products')
+        .select('*, category:categories(*), images:product_images(*)')
+        .order('created_at', { ascending: false }),
+      supabase.from('product_costs').select('product_id, cost_price'),
+    ]);
+    if (productsResult.error) {
       showToast('Could not load products.', 'error');
     }
+    if (costsResult.error) {
+      console.error('Could not load product costs:', costsResult.error);
+    }
+    const costByProduct = new Map<string, number>();
+    for (const row of costsResult.data ?? []) {
+      const cost = Number((row as { cost_price: unknown }).cost_price);
+      if (Number.isFinite(cost)) {
+        costByProduct.set(String((row as { product_id: unknown }).product_id), cost);
+      }
+    }
     setProducts(
-      ((data ?? []) as Product[]).map((p) => ({
+      ((productsResult.data ?? []) as Product[]).map((p) => ({
         ...p,
+        cost_price: costByProduct.has(p.id) ? costByProduct.get(p.id)! : null,
         images: [...(p.images ?? [])].sort((a, b) => a.sort_order - b.sort_order),
       }))
     );
@@ -151,7 +165,7 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="bg-white rounded-2xl border border-border-subtle shadow-card overflow-x-auto">
-        <table className="w-full text-left text-[14px] min-w-[900px]">
+        <table className="w-full text-left text-[14px] min-w-[980px]">
           <thead className="bg-background-lavender border-b border-border-subtle text-[11px] uppercase tracking-[0.08em] text-text-secondary">
             <tr>
               <th className="p-4 w-10">
@@ -166,6 +180,7 @@ export default function AdminProductsPage() {
               <th className="p-4">Product</th>
               <th className="p-4">Category</th>
               <th className="p-4">Price</th>
+              <th className="p-4">Cost / Profit</th>
               <th className="p-4">Availability</th>
               <th className="p-4">Stock</th>
               <th className="p-4">Status</th>
@@ -175,13 +190,13 @@ export default function AdminProductsPage() {
           <tbody className="divide-y divide-border-subtle">
             {loading ? (
               <tr>
-                <td colSpan={8} className="p-8 text-center text-text-secondary">
+                <td colSpan={9} className="p-8 text-center text-text-secondary">
                   Loading products…
                 </td>
               </tr>
             ) : paginated.length === 0 ? (
               <tr>
-                <td colSpan={8} className="p-10 text-center">
+                <td colSpan={9} className="p-10 text-center">
                   <div className="w-14 h-14 rounded-2xl bg-soft_lavender_grey flex items-center justify-center mx-auto mb-3">
                     <ImageIcon className="w-6 h-6 text-royal_purple" />
                   </div>
@@ -206,6 +221,11 @@ export default function AdminProductsPage() {
               paginated.map((product) => {
                 const img = product.images?.[0]?.image_url;
                 const effectivePrice = getEffectivePrice(product);
+                const costPrice =
+                  product.cost_price === null || product.cost_price === undefined
+                    ? null
+                    : Number(product.cost_price);
+                const unitProfit = costPrice !== null ? effectivePrice - costPrice : null;
                 const availability =
                   AVAILABILITY_LABELS[product.availability_status] || AVAILABILITY_LABELS.in_stock;
                 return (
@@ -258,6 +278,28 @@ export default function AdminProductsPage() {
                         <span className="block text-[11px] text-text-secondary line-through">
                           {formatCurrency(product.price)}
                         </span>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      {costPrice === null ? (
+                        <span className="inline-flex px-2.5 py-1 rounded-full border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-semibold whitespace-nowrap">
+                          Not set
+                        </span>
+                      ) : (
+                        <>
+                          <span className="font-semibold text-text-primary">
+                            {formatCurrency(costPrice)}
+                          </span>
+                          {unitProfit !== null && (
+                            <span
+                              className={`block text-[11px] font-medium whitespace-nowrap ${
+                                unitProfit >= 0 ? 'text-emerald-700' : 'text-red-700'
+                              }`}
+                            >
+                              {formatCurrency(unitProfit)} profit/unit
+                            </span>
+                          )}
+                        </>
                       )}
                     </td>
                     <td className="p-4">
