@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
+import { usePathname } from 'next/navigation';
 import {
   ChevronDown,
   ChevronRight,
@@ -115,6 +116,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
     ...DEFAULT_NAVIGATION_CONTENT.ui,
     ...(navUi || {}),
   };
+  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -130,6 +132,12 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
   const whatsappHref = settings.whatsapp_number
     ? `https://wa.me/${settings.whatsapp_number.replace(/\D/g, '').replace(/^0/, '234')}`
     : null;
+  const primaryLinks = [
+    { label: 'Home', href: '/' },
+    { label: 'Deals', href: '/deals' },
+    { label: 'Support', href: '/faq' },
+    { label: 'Contact Us', href: '/contact' },
+  ];
   const announcementLink = settings.announcement_bar_link;
   const announcementText = settings.announcement_bar_text;
 
@@ -283,17 +291,44 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
               <SearchTrigger onClick={() => setSearchOpen(true)} />
             </div>
 
-            {/* ---- Desktop row ---- */}
-            <div className="hidden lg:grid lg:h-[80px] lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-6 xl:gap-10">
+            {/* ---- Desktop row: brand · primary nav · search · actions ---- */}
+            <div className="hidden lg:flex lg:h-[76px] lg:items-center lg:gap-6 xl:gap-8">
               <Link href="/" className="flex shrink-0 items-center" aria-label={`${settings.site_name} home`}>
                 <BrandMark settings={settings} />
               </Link>
 
-              <div className="mx-auto w-full max-w-[680px]">
+              <nav aria-label="Primary" className="hidden shrink-0 items-center gap-6 xl:flex 2xl:gap-7">
+                {primaryLinks.map((link) => {
+                  const active =
+                    link.href === '/'
+                      ? pathname === '/'
+                      : pathname === link.href || pathname.startsWith(`${link.href}/`);
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={`relative whitespace-nowrap text-[13.5px] font-medium transition-colors ${
+                        active ? 'text-brand-700' : 'text-ink-700 hover:text-brand-700'
+                      }`}
+                    >
+                      {link.label}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute -bottom-[9px] left-0 right-0 h-[2px] rounded-full bg-brand-600 transition-all duration-200 ${
+                          active ? 'opacity-100' : 'opacity-0'
+                        }`}
+                      />
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="min-w-0 max-w-[600px] flex-1">
                 <SearchTrigger onClick={() => setSearchOpen(true)} />
               </div>
 
-              <div className="flex shrink-0 items-center justify-end gap-0.5 xl:gap-1">
+              <div className="ml-auto flex shrink-0 items-center gap-0.5 xl:gap-1">
                 <Link
                   href="/account/wishlist"
                   aria-label="Wishlist"
