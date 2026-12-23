@@ -48,6 +48,7 @@ interface HomeClientProps {
   slides: HeroSlide[];
   heroProducts?: Product[];
   categories: Category[];
+  categoryProductCounts?: Record<string, number>;
   featured: Product[];
   newArrivals: Product[];
   bestSellers: Product[];
@@ -112,32 +113,32 @@ function heroHook(product: Product): string {
   const slug = `${product.slug} ${product.title}`.toLowerCase();
   const cat = (product.category?.slug || '').toLowerCase();
   if (/power.?bank|powerbank/.test(slug) || cat === 'power-banks-and-chargers') {
-    if (/charger|gan|adapter/.test(slug)) return 'One charger. Every device. Fully charged.';
-    return 'Power that outlasts the outage.';
+    if (/charger|gan|adapter/.test(slug)) return 'One charger every device fully charged';
+    return 'Power that outlasts the outage';
   }
   if (/inverter|solar|ups|stabil/.test(slug) || cat === 'solar-and-inverters') {
-    return 'When NEPA leaves, your home stays on.';
+    return 'When NEPA leaves, your home stays on';
   }
   if (/laptop|notebook/.test(slug) || cat === 'laptops') {
-    return 'Work faster. Study smarter. Never fall behind.';
+    return 'Work faster study smarter never fall behind';
   }
   if (/earbud|headphone|speaker|sound/.test(slug) || cat === 'headphones-and-earbuds') {
-    return 'Big sound. Small budget. Zero wires.';
+    return 'Big sound small budget zero wires';
   }
   if (/\btv\b|television|home theatre/.test(slug) || cat === 'tvs-and-home-theatre') {
-    return 'Movie night, minus the generator noise.';
+    return 'Movie night, minus the generator noise';
   }
   if (/watch|band|wearable/.test(slug) || cat === 'smartwatches-and-wearables') {
-    return 'Your health, your calls — right on your wrist.';
+    return 'Your health, your calls — right on your wrist';
   }
   if (/hub|dock|adapter/.test(slug) || cat === 'hubs-and-docking') {
-    return 'One port. A whole workstation.';
+    return 'One port a whole workstation';
   }
   if (/memory|sd card|flash|microsd/.test(slug) || cat === 'memory-cards-and-flash') {
-    return 'Room for every photo, movie and memory.';
+    return 'Room for every photo, movie and memory';
   }
   if (/phone|smartphone|tablet/.test(slug) || cat === 'smartphones' || cat === 'tablets') {
-    return 'A big screen, a long battery and zero excuses.';
+    return 'A big screen, a long battery and zero excuses';
   }
   return product.title;
 }
@@ -212,6 +213,7 @@ export function HomeClient({
   slides,
   heroProducts = [],
   categories,
+  categoryProductCounts = {},
   featured,
   newArrivals,
   bestSellers,
@@ -231,14 +233,11 @@ export function HomeClient({
     [slides, heroProducts, content, settings]
   );
 
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const product of [...featured, ...newArrivals, ...deals]) {
-      if (!product.category_id) continue;
-      counts.set(product.category_id, (counts.get(product.category_id) || 0) + 1);
-    }
-    return counts;
-  }, [featured, newArrivals, deals]);
+  const categoryCount = (category: Category) =>
+    (categoryProductCounts[category.id] || 0) +
+    categories
+      .filter((child) => child.parent_id === category.id)
+      .reduce((sum, child) => sum + (categoryProductCounts[child.id] || 0), 0);
 
   const bentoProducts = featured.slice(0, 2);
   const featuredRail = featured.slice(0, 12);
@@ -341,9 +340,7 @@ export function HomeClient({
             ) : (
               <div className={`grid grid-cols-2 gap-2.5 sm:gap-4 ${categoryGridClass}`}>
                 {topCategories.slice(0, 6).map((category, idx) => {
-                  const count =
-                    categoryCounts.get(category.id) ||
-                    categories.filter((c) => c.parent_id === category.id).length;
+                  const count = categoryCount(category);
                   return (
                     <motion.div
                       key={category.id}

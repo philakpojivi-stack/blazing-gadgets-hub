@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import {
   getActivePromoBanner,
   getCategories,
+  getCategoryProductCounts,
   getHeroSlides,
   getPageContent,
   getProducts,
@@ -38,6 +39,7 @@ export default async function HomePage() {
     testimonials,
     socialPosts,
     content,
+    categoryProductCounts,
   ] = await Promise.all([
     getSiteSettings(),
     getHeroSlides(),
@@ -49,6 +51,7 @@ export default async function HomePage() {
     getTestimonials(),
     getSocialPosts(),
     getPageContent<HomepageContent>('home', DEFAULT_HOMEPAGE_CONTENT),
+    getCategoryProductCounts(),
   ]);
 
   const catalog = catalogRes.products;
@@ -109,6 +112,7 @@ export default async function HomePage() {
         slides={slides}
         heroProducts={heroProducts}
         categories={categories}
+        categoryProductCounts={categoryProductCounts}
         featured={featured}
         newArrivals={newArrivals}
         bestSellers={bestSellers}

@@ -113,6 +113,27 @@ export async function getCategories(): Promise<Category[]> {
   }
 }
 
+/** Active product counts keyed by category id (for honest category tiles). */
+export async function getCategoryProductCounts(): Promise<Record<string, number>> {
+  if (!isSupabaseServerConfigured()) return {};
+  try {
+    const supabase = createServerSupabaseClient();
+    const { data, error } = await supabase
+      .from('products')
+      .select('category_id')
+      .eq('status', 'active');
+    if (error || !data) return {};
+    const counts: Record<string, number> = {};
+    for (const row of data as { category_id: string | null }[]) {
+      if (!row.category_id) continue;
+      counts[row.category_id] = (counts[row.category_id] || 0) + 1;
+    }
+    return counts;
+  } catch {
+    return {};
+  }
+}
+
 export async function getBrands(): Promise<string[]> {
   if (!isSupabaseServerConfigured()) return [];
   try {

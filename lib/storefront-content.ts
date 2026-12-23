@@ -401,7 +401,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
     panelTitle: 'Everyday tech essentials',
     panelNote: 'Secure checkout · Card, transfer & pay on delivery',
     panelItems: [
-      { title: 'Computers & Laptops', sub: 'Study, work & business' },
+      { title: 'Computing', sub: 'Laptops, desktops & accessories' },
       { title: 'Phones & Tablets', sub: 'Stay connected' },
       { title: 'Power & Solar', sub: 'Keep devices running' },
       { title: 'Audio & Wearables', sub: 'Sound on the go' },
@@ -429,7 +429,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
   },
   newArrivals: {
     eyebrow: 'Just Landed',
-    title: 'Fresh Stock. First Dibs.',
+    title: 'Fresh stock first dibs',
     linkLabel: 'Shop New Arrivals',
     emptyText: 'New arrivals will appear here as soon as products are published.',
   },
@@ -460,7 +460,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
         description:
           'Laptops, tablets and audio that handle lectures, assignments, research and hostel nights — without draining your data or your budget.',
         linkLabel: 'Shop study essentials',
-        href: '/products?category=computers-and-laptops',
+        href: '/products?category=computing',
       },
       {
         title: 'Work From Anywhere, Stress-Free',
@@ -471,7 +471,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
         href: '/products?category=accessories-and-connectivity',
       },
       {
-        title: 'Keep the Lights On. Stay Productive.',
+        title: 'Keep the lights on stay productive',
         audience: 'For Homes & Small Businesses',
         description:
           'Power banks, chargers, solar and inverters that keep your family comfortable and your shop open through every outage.',
@@ -479,7 +479,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
         href: '/products?category=power-and-solar-solutions',
       },
       {
-        title: 'Movie Nights. Game Days. Big Sound.',
+        title: 'Movie nights game days big sound',
         audience: 'For Families & Entertainment Lovers',
         description:
           'Smart TVs, speakers, headphones and smart-home picks that turn an ordinary evening into everyone’s favourite part of the day.',
@@ -493,27 +493,27 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
     title: 'Why Smart Shoppers Keep Coming Back',
     items: [
       {
-        title: 'No Hidden Fees. Ever.',
+        title: 'No hidden fees ever',
         body: 'Every price you see is in Naira and means what it says. Delivery cost is shown before you pay — no surprises at the door.',
       },
       {
-        title: 'Pay Your Way — Including on Delivery.',
+        title: 'Pay your way — including on delivery',
         body: 'Card, bank transfer or pay on delivery. Payments are verified on our servers, and we never store your card details.',
       },
       {
-        title: 'You Know Exactly What You’re Buying.',
+        title: 'You know exactly what you’re buying',
         body: 'Clear specs, what’s in the box and what it works with — so you don’t get home to an unpleasant surprise.',
       },
       {
-        title: 'Delivered to Your Door, Nationwide.',
+        title: 'Delivered to your door, nationwide',
         body: 'Lagos or anywhere in Nigeria — delivery options and timelines are confirmed at checkout before you pay.',
       },
       {
-        title: 'Talk to a Human, Not a Bot.',
+        title: 'Talk to a human, not a bot',
         body: 'Questions before you buy? Reach real people on WhatsApp or by phone for honest advice on what fits your needs and budget.',
       },
       {
-        title: 'Policies in Plain English.',
+        title: 'Policies in plain English',
         body: 'Shipping, returns, warranty and privacy are written clearly, so you know where you stand before you spend a naira.',
       },
     ],
@@ -579,7 +579,7 @@ export const DEFAULT_FOOTER_CONTENT: FooterContent = {
 
 /** Scrolling payment + delivery policy notices for the top strip (CG checkout-marquee style). */
 export const DEFAULT_DELIVERY_NOTICES: string[] = [
-  'Cash on Delivery over ₦50,000 requires a 10% confirmation deposit at checkout, pay the balance when your order arrives.',
+  'Cash on Delivery over ₦50,000, and every delivery outside Lagos, requires a 10% confirmation deposit at checkout, pay the balance when your order arrives.',
   'Keep your phone available, our team will call to confirm your COD order before dispatch.',
 ];
 

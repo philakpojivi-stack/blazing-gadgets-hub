@@ -58,9 +58,9 @@ export const DEFAULT_HERO_SLIDES: HeroSlide[] = [];
 export const DEFAULT_CATEGORIES: Category[] = [
   {
     id: 'cat-computers',
-    name: 'Computers and Laptops',
-    slug: 'computers-and-laptops',
-    description: 'Laptops, desktops, monitors and computer accessories for study, work and business.',
+    name: 'Computing',
+    slug: 'computing',
+    description: 'Laptops, desktops, monitors and laptop & computer accessories for study, work and business.',
     image_url: null,
     parent_id: null,
     sort_order: 0,

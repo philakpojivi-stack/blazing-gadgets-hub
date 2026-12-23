@@ -2,6 +2,24 @@ import type { PlpFilters } from '@/components/storefront/PlpClient';
 
 export const PLP_PAGE_SIZE = 12;
 
+/**
+ * Old category slugs that still appear in bookmarks, shared links or cached
+ * pages. They resolve to the current storefront slug so links never dead-end
+ * after a category rename/merge.
+ */
+export const LEGACY_CATEGORY_SLUGS: Record<string, string> = {
+  'computers-and-laptops': 'computing',
+  'laptops-and-computers': 'computing',
+  'hubs-and-docking': 'computer-accessories',
+  'laptop-and-computer-accessories': 'computer-accessories',
+};
+
+/** Map a legacy category slug onto its current slug (or return it unchanged). */
+export function resolveCategorySlug(slug: string | undefined): string | undefined {
+  if (!slug) return undefined;
+  return LEGACY_CATEGORY_SLUGS[slug] || slug;
+}
+
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -16,7 +34,7 @@ function positiveNumber(value: string | undefined): number | undefined {
 }
 
 export function parsePlpParams(searchParams: RawSearchParams): PlpFilters {
-  const category = first(searchParams.category);
+  const category = resolveCategorySlug(first(searchParams.category));
   const q = first(searchParams.q);
   const brand = first(searchParams.brand);
   const availabilityRaw = first(searchParams.availability);

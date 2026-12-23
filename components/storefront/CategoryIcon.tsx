@@ -20,7 +20,7 @@ import {
  */
 export function getCategoryIcon(slug: string) {
   const s = (slug || '').toLowerCase();
-  if (/laptop|computer/.test(s)) return Laptop;
+  if (/laptop|computer|computing/.test(s)) return Laptop;
   if (/desktop|monitor/.test(s)) return Monitor;
   if (/tablet/.test(s)) return Tablet;
   if (/phone/.test(s)) return Smartphone;
