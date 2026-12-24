@@ -39,8 +39,8 @@ import { ProductRail } from '@/components/storefront/ProductRail';
 import { NewsletterForm } from '@/components/storefront/NewsletterForm';
 import { CategoryIcon } from '@/components/storefront/CategoryIcon';
 import { HeroSlider, type HeroItem } from '@/components/storefront/home/HeroSlider';
-import { FeaturedBento } from '@/components/storefront/home/FeaturedBento';
 import { SectionHeading } from '@/components/storefront/home/SectionHeading';
+import { FEATURED_PREVIEW_LIMIT } from '@/lib/featured';
 import { formatCurrency, getDiscountPercentage, isSaleActive } from '@/lib/utils';
 
 interface HomeClientProps {
@@ -143,6 +143,20 @@ function heroHook(product: Product): string {
   return product.title;
 }
 
+/** Keep product-backed hero copy short and clean (never dump a full spec sheet). */
+function heroSubheading(product: Product): string {
+  const blurb = (product.short_description || '').replace(/\s+/g, ' ').trim();
+  const looksLikeSpecs =
+    blurb.length > 180 ||
+    /(?:^|\s)(?:model|processor|cpu|ram|memory|storage|display|battery|operating system|graphics)\s*:/i.test(
+      blurb
+    );
+  if (blurb && !looksLikeSpecs) return blurb;
+  const brand = product.brand ? `${product.brand} ` : '';
+  const category = (product.category?.name || 'gadget').toLowerCase();
+  return `Genuine ${brand}${category} with verified stock, clear Naira pricing and fast nationwide delivery.`;
+}
+
 /** Build hero slides from hero_slides rows, or fall back to real featured products. */
 function buildHeroItems(
   slides: HeroSlide[],
@@ -175,9 +189,7 @@ function buildHeroItems(
         id: `product-${product.id}`,
         eyebrow: product.brand ? `Featured · ${product.brand}` : 'Featured',
         heading: heroHook(product),
-        subheading:
-          product.short_description ||
-          `${product.title} — ${content.hero.description}`,
+        subheading: heroSubheading(product),
         image_url: product.images?.[0]?.image_url || null,
         image_alt: product.title,
         cta_text: 'Shop Now',
@@ -239,8 +251,7 @@ export function HomeClient({
       .filter((child) => child.parent_id === category.id)
       .reduce((sum, child) => sum + (categoryProductCounts[child.id] || 0), 0);
 
-  const bentoProducts = featured.slice(0, 2);
-  const featuredRail = featured;
+  const featuredPreview = featured.slice(0, FEATURED_PREVIEW_LIMIT);
   const hasAnyProducts =
     featured.length + newArrivals.length + realBestSellers.length + deals.length > 0;
 
@@ -265,15 +276,6 @@ export function HomeClient({
     <div className="bg-white">
       {/* ============================= HERO ============================= */}
       <HeroSlider slides={heroItems} highlights={content.hero.highlights} />
-
-      {/* ============================= FEATURED BENTO ============================= */}
-      {bentoProducts.length > 0 && (
-        <FeaturedBento
-          products={bentoProducts}
-          currencySymbol={settings.currency_symbol}
-          currencyCode={settings.currency_code}
-        />
-      )}
 
       {/* ============================= TRUST STRIP ============================= */}
       <section className="mx-auto max-w-container px-4 pt-6 sm:px-6 sm:pt-8 lg:px-10">
@@ -304,25 +306,46 @@ export function HomeClient({
 
       {hasAnyProducts ? (
         <>
-          {/* ============================= FEATURED PRODUCTS — SCROLL RAIL (top) ============================= */}
-          {featuredRail.length > 0 && (
-            <section id="featured" className="mx-auto max-w-container px-4 pt-10 sm:px-6 sm:pt-14 lg:px-10">
+          {/* ============================= FEATURED PREVIEW GRID ============================= */}
+          {featuredPreview.length > 0 && (
+            <section id="featured" className="mx-auto max-w-container px-4 pt-8 sm:px-6 sm:pt-12 lg:px-10">
               <SectionHeading
                 eyebrow={content.featured.eyebrow}
                 title={content.featured.title}
-                subtitle="Hand-picked by our team — real stock, real Naira prices and zero guesswork. Scroll to see the rest."
-                linkLabel={content.featured.linkLabel}
-                linkHref="/products"
+                subtitle="A rotating preview of our hand-picked favourites - fresh featured picks refresh every 24 hours."
+                linkLabel={
+                  featured.length > FEATURED_PREVIEW_LIMIT
+                    ? `View all ${featured.length} featured`
+                    : 'View all featured'
+                }
+                linkHref="/featured"
               />
-              <ProductRail
-                products={featuredRail}
-                label={content.featured.title}
-                currencySymbol={settings.currency_symbol}
-                currencyCode={settings.currency_code}
-                priorityCount={4}
-              />
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+                {featuredPreview.map((product, idx) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    index={idx}
+                    currencySymbol={settings.currency_symbol}
+                    currencyCode={settings.currency_code}
+                    priority={idx < FEATURED_PREVIEW_LIMIT}
+                  />
+                ))}
+              </div>
+              {featured.length > FEATURED_PREVIEW_LIMIT && (
+                <div className="mt-6 flex justify-center sm:mt-8">
+                  <Link
+                    href="/featured"
+                    className="group inline-flex h-11 items-center gap-2 rounded-lg border border-ink-200 bg-white px-5 text-[13px] font-semibold text-ink-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:text-brand-700"
+                  >
+                    View all {featured.length} featured products
+                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </Link>
+                </div>
+              )}
             </section>
           )}
+
 
           {/* ============================= CATEGORIES ============================= */}
           <section id="categories" className="mx-auto max-w-container px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
