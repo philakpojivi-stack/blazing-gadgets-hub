@@ -244,6 +244,7 @@ async function patchProduct(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(buildProductSaveRequest(values, targetStatus)),
+    keepalive: true,
   });
 }
 

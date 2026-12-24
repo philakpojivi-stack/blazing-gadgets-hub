@@ -76,14 +76,6 @@ export function useAutoSave<T>({
     }
   }, []);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      clearTimer();
-    };
-  }, [clearTimer]);
-
   // Capture the starting baseline once the editor has finished loading.
   // If a local draft survived a reload/refresh, treat it as pending work so
   // the restored contents are pushed to the backend automatically.
@@ -140,6 +132,30 @@ export function useAutoSave<T>({
       return false;
     }
   }, []);
+
+  // On unmount (tab switch / navigation / reload), clear the debounce timer
+  // but still push any pending edit to the backend so leaving an editor does
+  // not strand unsaved work in localStorage only. Local draft remains as the
+  // safety net if this background flush fails or the browser closes.
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimer();
+      if (!enabledRef.current || baselineRef.current === null) return;
+      if (JSON.stringify(latestRef.current) === baselineRef.current) return;
+      void (async () => {
+        while (inFlightRef.current) {
+          try {
+            await inFlightRef.current;
+          } catch {
+            // The active save handles its own errors.
+          }
+        }
+        await runSave();
+      })();
+    };
+  }, [clearTimer, runSave]);
 
   const saveNow = useCallback(async (): Promise<boolean> => {
     // Never run overlapping saves; wait for an active one to settle first.
