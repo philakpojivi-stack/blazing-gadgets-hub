@@ -654,7 +654,7 @@ export const DEFAULT_FAQ_CONTENT: FaqContent = {
     },
     {
       q: 'How much does delivery cost?',
-      a: 'Door delivery costs ₦2,900 in Lagos, ₦3,200 in Abuja (FCT) and Port Harcourt (Rivers), and ₦3,100 in Aba (Abia), Kano and other states. Pickup in Lagos is free. Free door delivery applies from ₦250,000 in Lagos and from ₦350,000 elsewhere. Choose your state on a product page or at checkout to see your fee before you pay.',
+      a: 'Door delivery costs ₦2,000 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Pickup in Lagos is free. Free door delivery applies from ₦250,000 in Lagos and from ₦350,000 elsewhere. Choose your state on a product page or at checkout to see your fee before you pay.',
     },
     {
       q: 'Can I order without creating an account?',
@@ -843,7 +843,7 @@ export const DEFAULT_PRODUCT_CONTENT: ProductContent = {
   outOfStockLabel: 'Out of Stock',
   whatsappEnquiryLabel: 'WhatsApp Enquiry',
   secureNote: 'Secure checkout — we never store card details',
-  deliveryNote: 'Door delivery from ₦2,900 · Pickup in Lagos',
+  deliveryNote: 'Door delivery from ₦2,000 · Pickup in Lagos',
   overviewTitle: 'Product Overview',
   overviewEmpty:
     'A detailed description for this product has not been added yet. Contact our team if you need more information before ordering.',

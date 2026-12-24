@@ -3,35 +3,23 @@ import type { ShippingMethod } from '@/types';
 /**
  * Location-based door delivery pricing for Blazing Gadgets Hub.
  *
- * Base rates are the small-package examples published by Jumia Delivery
- * (https://vendorhub.jumia.com.ng/jumia_delivery, accessed December 2026):
- *   Lagos – Lagos         ₦1,400  (1–2 days)
- *   Lagos – Abuja         ₦1,700  (2–3 days)
- *   Lagos – Port Harcourt ₦1,700  (2–3 days)
- *   Lagos – Aba           ₦1,600  (3–4 days)
- *   Lagos – Kano          ₦1,600  (3–5 days)
+ * Flat door-delivery rates by destination:
+ *   Lagos                                                     ₦2,000
+ *   South East, South West, South South & Middle Belt        ₦5,000
+ *   Far North                                                 ₦7,500
  *
- * Every price below is the Jumia base rate plus a flat ₦1,500 markup.
- * States not listed in Jumia's published sample routes use the ₦1,600
- * small-package base (₦3,100 after the markup).
- *
- * Keep the matching `shipping_methods` rows in migration 014
+ * Keep the matching `shipping_methods` rows in migration 017
  * (methodName, price, estimated_delivery, free_shipping_threshold) aligned
  * with this table; the server recalculates every order from those rows.
  */
-export const DELIVERY_MARKUP = 1500;
-
 export interface DeliveryZone {
   id: string;
-  /** Customer-facing location label, e.g. "Abuja (FCT)". */
+  /** Customer-facing location label, e.g. "Far North". */
   label: string;
   /** Name of the door-delivery row in `shipping_methods`. */
   methodName: string;
   /** Exact NIGERIAN_STATES values in this zone; null = all remaining states. */
   states: readonly string[] | null;
-  /** Jumia Delivery published small-package base rate. */
-  baseRate: number;
-  /** baseRate + DELIVERY_MARKUP. */
   price: number;
   estimatedDelivery: string;
   /** Free door delivery from this discounted subtotal (existing store thresholds). */
@@ -44,58 +32,69 @@ export const DELIVERY_ZONES: readonly DeliveryZone[] = [
     label: 'Lagos',
     methodName: 'Lagos Delivery',
     states: ['Lagos'],
-    baseRate: 1400,
-    price: 2900,
+    price: 2000,
     estimatedDelivery: '1–2 business days',
     freeShippingThreshold: 250000,
   },
   {
-    id: 'abuja',
-    label: 'Abuja (FCT)',
-    methodName: 'Abuja (FCT) Delivery',
-    states: ['FCT - Abuja'],
-    baseRate: 1700,
-    price: 3200,
-    estimatedDelivery: '2–3 business days',
+    id: 'south-and-middle-belt',
+    label: 'South East, South West, South South & Middle Belt',
+    methodName: 'South & Middle Belt Delivery',
+    states: [
+      // South East
+      'Abia',
+      'Anambra',
+      'Ebonyi',
+      'Enugu',
+      'Imo',
+      // South South
+      'Akwa Ibom',
+      'Bayelsa',
+      'Cross River',
+      'Delta',
+      'Edo',
+      'Rivers',
+      // South West (Lagos has its own zone)
+      'Ekiti',
+      'Ogun',
+      'Ondo',
+      'Osun',
+      'Oyo',
+      // Middle Belt / North Central
+      'Benue',
+      'FCT - Abuja',
+      'Kogi',
+      'Kwara',
+      'Nasarawa',
+      'Niger',
+      'Plateau',
+    ],
+    price: 5000,
+    estimatedDelivery: '2–4 business days',
     freeShippingThreshold: 350000,
   },
   {
-    id: 'port-harcourt',
-    label: 'Port Harcourt (Rivers)',
-    methodName: 'Port Harcourt (Rivers) Delivery',
-    states: ['Rivers'],
-    baseRate: 1700,
-    price: 3200,
-    estimatedDelivery: '2–3 business days',
-    freeShippingThreshold: 350000,
-  },
-  {
-    id: 'aba',
-    label: 'Aba (Abia)',
-    methodName: 'Aba (Abia) Delivery',
-    states: ['Abia'],
-    baseRate: 1600,
-    price: 3100,
-    estimatedDelivery: '3–4 business days',
-    freeShippingThreshold: 350000,
-  },
-  {
-    id: 'kano',
-    label: 'Kano',
-    methodName: 'Kano Delivery',
-    states: ['Kano'],
-    baseRate: 1600,
-    price: 3100,
-    estimatedDelivery: '3–5 business days',
-    freeShippingThreshold: 350000,
-  },
-  {
-    id: 'other-states',
-    label: 'Other states',
-    methodName: 'Nationwide Delivery (Other States)',
-    states: null,
-    baseRate: 1600,
-    price: 3100,
+    id: 'far-north',
+    label: 'Far North',
+    methodName: 'Far North Delivery',
+    states: [
+      // North East
+      'Adamawa',
+      'Bauchi',
+      'Borno',
+      'Gombe',
+      'Taraba',
+      'Yobe',
+      // North West
+      'Jigawa',
+      'Kaduna',
+      'Kano',
+      'Katsina',
+      'Kebbi',
+      'Sokoto',
+      'Zamfara',
+    ],
+    price: 7500,
     estimatedDelivery: '3–5 business days',
     freeShippingThreshold: 350000,
   },
