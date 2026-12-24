@@ -577,10 +577,13 @@ export const DEFAULT_FOOTER_CONTENT: FooterContent = {
   rightsText: 'All rights reserved.',
 };
 
+/** Percentage of the order total paid upfront for deliveries outside Lagos. */
+export const OUTSIDE_LAGOS_UPFRONT_PERCENT = 10;
+
 /** Scrolling payment + delivery policy notices for the top strip (CG checkout-marquee style). */
 export const DEFAULT_DELIVERY_NOTICES: string[] = [
-  'Cash on Delivery over ₦50,000, and every delivery outside Lagos, require confirmation before dispatch. Pay the balance when your order arrives.',
-  'Keep your phone available, our team will call to confirm your COD order before dispatch.',
+  `Every delivery outside Lagos requires a ${OUTSIDE_LAGOS_UPFRONT_PERCENT}% upfront payment — the balance is paid when your order arrives.`,
+  'Keep your phone available, our team will call to confirm your order before dispatch.',
 ];
 
 export const DEFAULT_NAVIGATION_CONTENT: NavigationContent = {
@@ -715,7 +718,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
       },
       {
         heading: 'Payment on Delivery',
-        body: 'Cash on Delivery orders over ₦50,000, and every delivery outside Lagos, must be confirmed before dispatch. The balance is paid when your order arrives.',
+        body: `Cash on Delivery orders over ₦50,000 are confirmed by a call before dispatch. Every delivery outside Lagos requires a ${OUTSIDE_LAGOS_UPFRONT_PERCENT}% upfront payment — the balance is paid when your order arrives.`,
       },
       {
         heading: 'Order Updates',
