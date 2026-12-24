@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ExternalLink, ImageIcon, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
+import { ExternalLink, ImageIcon, Pencil, Plus, RefreshCcw, Search, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/context/ToastContext';
@@ -338,6 +338,15 @@ export default function AdminProductsPage() {
           </div>
         )}
       </div>
+
+      <p className="flex items-start gap-2 rounded-xl border border-border-subtle bg-background-lavender/60 px-4 py-3 text-[12.5px] leading-relaxed text-text-secondary">
+        <RefreshCcw className="mt-0.5 h-3.5 w-3.5 shrink-0 text-royal_purple" />
+        <span>
+          Featured items auto-rotate every 24 hours. Each day, a featured product is swapped for
+          another published product from the same category when one is available; featured items
+          that are the only published product in their category stay Featured.
+        </span>
+      </p>
 
       <div className="bg-white rounded-2xl border border-border-subtle shadow-card overflow-x-auto">
         <table className="w-full text-left text-[14px] min-w-[1080px]">
