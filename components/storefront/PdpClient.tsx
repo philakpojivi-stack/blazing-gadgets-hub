@@ -692,14 +692,16 @@ export function PdpClient({
                     </div>
                     <div className="text-left text-[11.5px] leading-snug text-text-secondary sm:text-right">
                       <p>{deliveryZone.estimatedDelivery}</p>
-                      <p>
-                        Free from{' '}
-                        {formatCurrency(
-                          deliveryZone.freeShippingThreshold,
-                          currencySymbol,
-                          currencyCode
-                        )}
-                      </p>
+                      {deliveryZone.freeShippingThreshold != null && (
+                        <p>
+                          Free from{' '}
+                          {formatCurrency(
+                            deliveryZone.freeShippingThreshold,
+                            currencySymbol,
+                            currencyCode
+                          )}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <p className="mt-2 text-[11.5px] leading-relaxed text-text-secondary">

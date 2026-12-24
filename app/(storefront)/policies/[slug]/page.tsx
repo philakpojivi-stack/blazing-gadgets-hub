@@ -114,7 +114,7 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                 Lagos is free.
               </p>
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                <table className="w-full min-w-[560px] text-left text-[13.5px]">
+                <table className="w-full min-w-[480px] text-left text-[13.5px]">
                   <thead className="bg-soft_lavender_grey text-text-primary">
                     <tr>
                       <th scope="col" className="px-4 py-3 font-semibold">
@@ -125,9 +125,6 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                       </th>
                       <th scope="col" className="px-4 py-3 font-semibold">
                         Estimated delivery
-                      </th>
-                      <th scope="col" className="px-4 py-3 font-semibold">
-                        Free delivery from
                       </th>
                     </tr>
                   </thead>
@@ -145,9 +142,6 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                         </td>
                         <td className="px-4 py-3 text-text-secondary">
                           {zone.estimatedDelivery}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
-                          {formatCurrency(zone.freeShippingThreshold, '₦', 'NGN')}
                         </td>
                       </tr>
                     ))}

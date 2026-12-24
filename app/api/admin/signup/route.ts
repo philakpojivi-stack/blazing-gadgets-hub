@@ -157,8 +157,15 @@ export async function POST(request: Request) {
     const requester = await findRequester(request, admin);
     const requesterIsAdmin = requester?.profile?.role === 'admin';
 
-    if (!requesterIsAdmin) {
-      const allowlisted = await findAllowlistRow(admin, email);
+    // Check if any admin already exists so first-time setup works out of the box.
+    const { count: existingAdminCount } = await admin
+      .from('profiles')
+      .select('id', { count: 'exact', head: true })
+      .eq('role', 'admin');
+    const isFirstAdminBootstrap = (existingAdminCount ?? 0) === 0;
+
+    if (!requesterIsAdmin && !isFirstAdminBootstrap) {
+      const allowlisted = await findAllowlistRow(admin, email).catch(() => null);
       if (!allowlisted) {
         return NextResponse.json(
           {
@@ -185,36 +192,57 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: friendly }, { status: 400 });
     }
 
-    const profileRow = await findProfileRow(admin, created.user.id);
+    // Ensure profile row exists even if the auth trigger has not been installed yet.
+    let profileRow = await findProfileRow(admin, created.user.id);
     if (!profileRow) {
-      await cleanupCreatedUser(admin, created.user.id);
-      return NextResponse.json(
-        {
-          error:
-            'The signup trigger did not create a profile. Run supabase/migrations/003_admin_allowlist.sql in the Supabase SQL Editor, then try again.',
-        },
-        { status: 500 }
-      );
+      const { data: insertedProfile, error: insertProfileError } = await admin
+        .from('profiles')
+        .upsert(
+          {
+            id: created.user.id,
+            email,
+            full_name: fullName,
+            role: 'admin',
+          },
+          { onConflict: 'id' }
+        )
+        .select('id, role, email')
+        .single();
+
+      if (insertProfileError || !insertedProfile) {
+        await cleanupCreatedUser(admin, created.user.id);
+        return NextResponse.json(
+          {
+            error:
+              insertProfileError?.message ||
+              'Could not create admin profile in Supabase. Verify your profiles table and SUPABASE_SERVICE_ROLE_KEY.',
+          },
+          { status: 500 }
+        );
+      }
+      profileRow = insertedProfile as ProfileRow;
     }
 
     let createdAllowlistRow = false;
     try {
-      // An existing admin may grant admin access to a new email. Add that email
-      // to the allowlist so it stays synchronized with the table.
-      if (requesterIsAdmin) {
-        const existing = await findAllowlistRow(admin, email);
-        const { error: allowlistError } = await admin.from('admin_allowlist').upsert(
-          {
-            email,
-            full_name: fullName,
-            created_by: requester?.userId ?? null,
-          },
-          { onConflict: 'email' }
-        );
-        if (allowlistError) {
-          throw new Error(`Failed to update admin allowlist: ${allowlistError.message}`);
+      // Keep admin_allowlist in sync when bootstrapping or when an admin creates another admin.
+      if (requesterIsAdmin || isFirstAdminBootstrap) {
+        try {
+          const existing = await findAllowlistRow(admin, email);
+          const { error: allowlistError } = await admin.from('admin_allowlist').upsert(
+            {
+              email,
+              full_name: fullName,
+              created_by: requester?.userId ?? created.user.id,
+            },
+            { onConflict: 'email' }
+          );
+          if (!allowlistError) {
+            createdAllowlistRow = !existing;
+          }
+        } catch {
+          // Ignore if admin_allowlist table is not created yet.
         }
-        createdAllowlistRow = !existing;
       }
 
       const { error: profileError } = await admin

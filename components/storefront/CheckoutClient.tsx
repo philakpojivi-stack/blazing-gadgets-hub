@@ -719,7 +719,7 @@ export function CheckoutClient({
                                 <span className="block text-[12px] text-text-secondary mt-0.5">
                                   {method.estimated_delivery}
                                 </span>
-                                {methodZone && !free && (
+                                {methodZone && !free && methodZone.freeShippingThreshold != null && (
                                   <span className="block text-[11.5px] font-medium text-royal_purple mt-1">
                                     Free door delivery from{' '}
                                     {formatCurrency(methodZone.freeShippingThreshold, symbol, code)}

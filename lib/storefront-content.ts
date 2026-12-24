@@ -657,7 +657,7 @@ export const DEFAULT_FAQ_CONTENT: FaqContent = {
     },
     {
       q: 'How much does delivery cost?',
-      a: 'Door delivery costs ₦2,000 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Pickup in Lagos is free. Free door delivery applies from ₦250,000 in Lagos and from ₦350,000 elsewhere. Choose your state on a product page or at checkout to see your fee before you pay.',
+      a: 'Door delivery costs ₦2,000 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Pickup in Lagos is free. Delivery fees apply to every door-delivery order, whatever the cart value. Choose your state on a product page or at checkout to see your fee before you pay.',
     },
     {
       q: 'Can I order without creating an account?',
@@ -714,7 +714,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
       },
       {
         heading: 'Delivery Charges & Timing',
-        body: 'Door delivery is charged once per order based on your delivery state. Orders qualify for free door delivery from ₦250,000 in Lagos and from ₦350,000 in other states, after any coupon discount. Delivery timelines in the rate table below start after order confirmation.',
+        body: 'Door delivery is charged once per order based on your delivery state — ₦2,000 in Lagos, ₦5,000 for the South East, South West, South South and Middle Belt, and ₦7,500 for the Far North. Delivery timelines in the rate table below start after order confirmation.',
       },
       {
         heading: 'Payment on Delivery',

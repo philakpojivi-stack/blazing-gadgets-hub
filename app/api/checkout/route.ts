@@ -30,6 +30,10 @@ import {
   buildWhatsAppUrl,
   formatCurrency,
 } from '@/lib/utils';
+import {
+  resolveStoreWhatsAppNumber,
+  sendWhatsAppOrderNotification,
+} from '@/lib/whatsapp';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -148,7 +152,7 @@ export async function POST(request: Request) {
       if (settings.pay_on_delivery_enabled === false) {
         return bad('Pay on Delivery is not available right now. Please choose another payment method.');
       }
-      if (!buildWhatsAppUrl(settings)) {
+      if (!resolveStoreWhatsAppNumber(settings)) {
         return bad(
           'Pay on Delivery is not available right now because our WhatsApp line is not configured. Please choose another payment method or contact support.'
         );
@@ -275,7 +279,19 @@ export async function POST(request: Request) {
         currencySymbol: symbol,
         confirmationUrl,
       });
-      const whatsappUrl = buildWhatsAppUrl(settings, message);
+      const waDelivery = await sendWhatsAppOrderNotification({
+        settings,
+        message,
+        orderNumber: order.order_number,
+        customerName: fullName,
+        customerPhone: phone,
+        total: quote.total,
+      });
+
+      const whatsappUrl = buildWhatsAppUrl(
+        { whatsapp_number: waDelivery.recipientNumber || settings.whatsapp_number },
+        message
+      );
 
       return NextResponse.json({
         success: true,
@@ -286,6 +302,8 @@ export async function POST(request: Request) {
         total: quote.total,
         redirectUrl: confirmationUrl,
         whatsappUrl,
+        whatsappSentAutomatically:
+          waDelivery.sentViaCloudApi || waDelivery.sentViaWebhook,
       });
     }
 

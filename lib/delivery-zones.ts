@@ -3,7 +3,7 @@ import type { ShippingMethod } from '@/types';
 /**
  * Location-based door delivery pricing for Blazing Gadgets Hub.
  *
- * Flat door-delivery rates by destination:
+ * Flat door-delivery rates by destination (always charged — no free threshold):
  *   Lagos                                                     ₦2,000
  *   South East, South West, South South & Middle Belt        ₦5,000
  *   Far North                                                 ₦7,500
@@ -22,8 +22,8 @@ export interface DeliveryZone {
   states: readonly string[] | null;
   price: number;
   estimatedDelivery: string;
-  /** Free door delivery from this discounted subtotal (existing store thresholds). */
-  freeShippingThreshold: number;
+  /** Free door delivery from this subtotal, or null when never free. */
+  freeShippingThreshold: number | null;
 }
 
 export const DELIVERY_ZONES: readonly DeliveryZone[] = [
@@ -34,7 +34,7 @@ export const DELIVERY_ZONES: readonly DeliveryZone[] = [
     states: ['Lagos'],
     price: 2000,
     estimatedDelivery: '1–2 business days',
-    freeShippingThreshold: 250000,
+    freeShippingThreshold: null,
   },
   {
     id: 'south-and-middle-belt',
@@ -71,7 +71,7 @@ export const DELIVERY_ZONES: readonly DeliveryZone[] = [
     ],
     price: 5000,
     estimatedDelivery: '2–4 business days',
-    freeShippingThreshold: 350000,
+    freeShippingThreshold: null,
   },
   {
     id: 'far-north',
@@ -96,7 +96,7 @@ export const DELIVERY_ZONES: readonly DeliveryZone[] = [
     ],
     price: 7500,
     estimatedDelivery: '3–5 business days',
-    freeShippingThreshold: 350000,
+    freeShippingThreshold: null,
   },
 ] as const;
 

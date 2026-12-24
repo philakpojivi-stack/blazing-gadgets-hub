@@ -388,6 +388,7 @@ export interface Order {
   tax_amount: number;
   total: number;
   coupon_code: string | null;
+  payment_method?: string;
   payment_status: PaymentStatus;
   fulfillment_status: FulfillmentStatus;
   payment_provider: PaymentProvider | string | null;

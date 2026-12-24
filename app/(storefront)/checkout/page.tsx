@@ -7,6 +7,7 @@ import {
   isFlutterwaveConfigured,
   isPaystackConfigured,
 } from '@/lib/payments';
+import { resolveStoreWhatsAppNumber } from '@/lib/whatsapp';
 
 export const revalidate = 0;
 export const dynamic = 'force-dynamic';
@@ -32,7 +33,8 @@ export default async function CheckoutPage() {
       settings.bank_transfer_enabled !== false &&
       Boolean(settings.bank_name && settings.bank_account_number),
     pay_on_delivery:
-      settings.pay_on_delivery_enabled !== false && Boolean(settings.whatsapp_number),
+      settings.pay_on_delivery_enabled !== false &&
+      Boolean(resolveStoreWhatsAppNumber(settings)),
   };
 
   return (
