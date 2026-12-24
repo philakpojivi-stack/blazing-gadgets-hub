@@ -479,18 +479,17 @@ export function ProductForm({ productId }: ProductFormProps) {
     };
   }, [applyValues, productId, showToast]);
 
-  // New products: mirror every change to a local draft; nothing is written to
-  // the storefront database until the admin explicitly saves or publishes.
+  // New products: mirror every change to a local draft synchronously (no delay,
+  // so an immediate refresh still restores what was just typed); nothing is
+  // written to the storefront database until the admin explicitly saves or
+  // publishes.
   useEffect(() => {
     if (isEdit || loading) return;
-    const timer = window.setTimeout(() => {
-      if (JSON.stringify(formValues) === JSON.stringify(BLANK_PRODUCT_VALUES)) {
-        clearDraft(DRAFT_KEY);
-      } else {
-        writeDraft(DRAFT_KEY, formValues);
-      }
-    }, 250);
-    return () => window.clearTimeout(timer);
+    if (JSON.stringify(formValues) === JSON.stringify(BLANK_PRODUCT_VALUES)) {
+      clearDraft(DRAFT_KEY);
+    } else {
+      writeDraft(DRAFT_KEY, formValues);
+    }
   }, [formValues, isEdit, loading]);
 
   // Existing products: autosave server-side (debounced) once the form is valid.

@@ -1,17 +1,43 @@
 ﻿'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Edit2, FolderTree, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
 import { ImageUrlInput } from '@/components/admin/ImageUrlInput';
 import { slugify } from '@/lib/utils';
 import type { Category } from '@/types';
 
 const textareaClass =
   'w-full p-3 rounded-lg border border-border-subtle text-[14px] bg-white text-text-primary focus:outline-none focus:border-royal_purple';
+
+const CATEGORY_DRAFT_KEY = 'bg_draft_v1_admin_category_form';
+
+interface CategoryFormDraft {
+  editingId: string | null;
+  name: string;
+  slug: string;
+  description: string;
+  parentId: string;
+  imageUrl: string;
+  sortOrder: string;
+}
+
+function isBlankCategoryDraft(draft: CategoryFormDraft): boolean {
+  const order = draft.sortOrder.trim();
+  return (
+    !draft.editingId &&
+    !draft.name.trim() &&
+    !draft.slug.trim() &&
+    !draft.description.trim() &&
+    !draft.parentId &&
+    !draft.imageUrl.trim() &&
+    (!order || order === '0')
+  );
+}
 
 export default function AdminCategoriesPage() {
   const { showToast } = useToast();
@@ -26,6 +52,27 @@ export default function AdminCategoriesPage() {
   const [parentId, setParentId] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [sortOrder, setSortOrder] = useState('0');
+
+  // Keep every in-progress category create/edit in localStorage so a refresh
+  // restores the exact typed values (including which category was being edited).
+  const formDraft = useMemo<CategoryFormDraft>(
+    () => ({ editingId, name, slug, description, parentId, imageUrl, sortOrder }),
+    [editingId, name, slug, description, parentId, imageUrl, sortOrder]
+  );
+  useLocalFormDraft<CategoryFormDraft>({
+    storageKey: CATEGORY_DRAFT_KEY,
+    value: formDraft,
+    isBlank: isBlankCategoryDraft,
+    onRestore: (draft) => {
+      setEditingId(typeof draft.editingId === 'string' ? draft.editingId : null);
+      setName(typeof draft.name === 'string' ? draft.name : '');
+      setSlug(typeof draft.slug === 'string' ? draft.slug : '');
+      setDescription(typeof draft.description === 'string' ? draft.description : '');
+      setParentId(typeof draft.parentId === 'string' ? draft.parentId : '');
+      setImageUrl(typeof draft.imageUrl === 'string' ? draft.imageUrl : '');
+      setSortOrder(typeof draft.sortOrder === 'string' ? draft.sortOrder : '0');
+    },
+  });
 
   const loadCategories = useCallback(async () => {
     if (!isSupabaseConfigured()) {

@@ -4,10 +4,28 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Download, Package, Save, Search, Warehouse } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
+import { useAutoSave } from '@/hooks/useAutoSave';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { readDraft } from '@/lib/admin-drafts';
 import { formatCurrency, getEffectivePrice } from '@/lib/utils';
 import type { AvailabilityStatus, Product } from '@/types';
+
+const INVENTORY_DRAFT_KEY = 'bg_draft_v1_inventory_edits';
+
+async function postInventoryRows(rows: InventoryUpdate[]): Promise<void> {
+  const res = await fetch('/api/admin/inventory', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rows }),
+    keepalive: true,
+  });
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || 'Could not update inventory.');
+  }
+}
 
 type InventoryRow = Pick<
   Product,
@@ -46,6 +64,21 @@ interface Draft {
   availability: AvailabilityStatus;
 }
 
+interface InventoryUpdate {
+  id: string;
+  stock_quantity: number;
+  availability_status: AvailabilityStatus;
+}
+
+const AVAILABILITY_VALUES: AvailabilityStatus[] = ['in_stock', 'supplier_available', 'out_of_stock'];
+
+function parseDraft(draft: Draft): { stock_quantity: number; availability_status: AvailabilityStatus } {
+  return {
+    stock_quantity: Math.max(0, Math.floor(Number(draft.stock) || 0)),
+    availability_status: draft.availability,
+  };
+}
+
 function csvCell(value: unknown): string {
   const s = String(value ?? '');
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -75,7 +108,23 @@ export default function AdminInventoryPage() {
     if (error) showToast('Could not load inventory.', 'error');
     const list = (data ?? []) as unknown as InventoryRow[];
     setRows(list);
-    setEdits({});
+    // Restore unsaved row edits from before a refresh. They auto-save as soon
+    // as the page has loaded (useAutoSave treats a stored draft as pending).
+    const stored = readDraft<Record<string, Draft>>(INVENTORY_DRAFT_KEY);
+    const validIds = new Set(list.map((r) => r.id));
+    const restored: Record<string, Draft> = {};
+    if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+      for (const [id, value] of Object.entries(stored)) {
+        if (!validIds.has(id) || !value || typeof value !== 'object') continue;
+        const stock = typeof value.stock === 'string' ? value.stock : String(value.stock ?? '');
+        const availability = AVAILABILITY_VALUES.includes(value.availability)
+          ? value.availability
+          : null;
+        if (!availability) continue;
+        restored[id] = { stock, availability };
+      }
+    }
+    setEdits(restored);
     setLoading(false);
   }, [showToast]);
 
@@ -123,26 +172,54 @@ export default function AdminInventoryPage() {
     return draft.stock !== String(row.stock_quantity ?? 0) || draft.availability !== row.availability_status;
   };
 
+  // Debounced backend autosave for every edited row + immediate localStorage
+  // draft backup. Restored drafts are flushed to the server automatically.
+  const auto = useAutoSave<Record<string, Draft>>({
+    storageKey: INVENTORY_DRAFT_KEY,
+    value: edits,
+    enabled: !loading,
+    save: async (value) => {
+      const updates: InventoryUpdate[] = [];
+      for (const [id, draft] of Object.entries(value)) {
+        if (!draft || typeof draft.stock !== 'string') continue;
+        if (!AVAILABILITY_VALUES.includes(draft.availability)) continue;
+        updates.push({ id, ...parseDraft(draft) });
+      }
+      if (updates.length === 0) return;
+      await postInventoryRows(updates);
+      const byId = new Map(updates.map((u) => [u.id, u]));
+      setRows((prev) =>
+        prev.map((r) => {
+          const u = byId.get(r.id);
+          return u
+            ? {
+                ...r,
+                stock_quantity: u.stock_quantity,
+                availability_status: u.availability_status,
+              }
+            : r;
+        })
+      );
+    },
+  });
+
   const saveRow = async (row: InventoryRow) => {
     const draft = getDraft(row);
-    const stock = Math.max(0, Math.floor(Number(draft.stock) || 0));
+    const parsed = parseDraft(draft);
     if (!isSupabaseConfigured()) return;
     setSavingId(row.id);
     try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from('products')
-        .update({
-          stock_quantity: stock,
-          availability_status: draft.availability,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', row.id);
-      if (error) throw error;
+      auto.cancelPending();
+      await auto.waitForIdle();
+      await postInventoryRows([{ id: row.id, ...parsed }]);
       setRows((prev) =>
         prev.map((r) =>
           r.id === row.id
-            ? { ...r, stock_quantity: stock, availability_status: draft.availability }
+            ? {
+                ...r,
+                stock_quantity: parsed.stock_quantity,
+                availability_status: parsed.availability_status,
+              }
             : r
         )
       );
@@ -218,9 +295,16 @@ export default function AdminInventoryPage() {
             <span className="font-semibold text-text-primary">{formatCurrency(stats.stockValue)}</span>
           </p>
         </div>
-        <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
-          <Download className="w-4 h-4" /> Export CSV ({filtered.length})
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <AutoSaveStatus
+            status={auto.status}
+            error={auto.error}
+            onRetry={() => void auto.saveNow()}
+          />
+          <Button variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
+            <Download className="w-4 h-4" /> Export CSV ({filtered.length})
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

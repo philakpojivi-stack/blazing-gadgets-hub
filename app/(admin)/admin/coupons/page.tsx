@@ -1,13 +1,36 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Tag, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
 import { formatCurrency } from '@/lib/utils';
 import type { Coupon } from '@/types';
+
+const COUPON_DRAFT_KEY = 'bg_draft_v1_admin_coupon_form';
+
+interface CouponFormDraft {
+  code: string;
+  type: 'percentage' | 'fixed';
+  value: string;
+  minOrder: string;
+  usageLimit: string;
+  validTo: string;
+}
+
+function isBlankCouponDraft(draft: CouponFormDraft): boolean {
+  return (
+    !draft.code.trim() &&
+    !draft.value.trim() &&
+    !draft.usageLimit.trim() &&
+    !draft.validTo.trim() &&
+    (!draft.minOrder.trim() || draft.minOrder.trim() === '0') &&
+    draft.type === 'percentage'
+  );
+}
 
 function toDateInput(value: string): string | null {
   const trimmed = value.trim();
@@ -27,6 +50,25 @@ export default function AdminCouponsPage() {
   const [minOrder, setMinOrder] = useState('0');
   const [usageLimit, setUsageLimit] = useState('');
   const [validTo, setValidTo] = useState('');
+
+  // Retain a partially filled coupon form across refreshes/tab switches.
+  const formDraft = useMemo<CouponFormDraft>(
+    () => ({ code, type, value, minOrder, usageLimit, validTo }),
+    [code, type, value, minOrder, usageLimit, validTo]
+  );
+  useLocalFormDraft<CouponFormDraft>({
+    storageKey: COUPON_DRAFT_KEY,
+    value: formDraft,
+    isBlank: isBlankCouponDraft,
+    onRestore: (draft) => {
+      setCode(typeof draft.code === 'string' ? draft.code : '');
+      setType(draft.type === 'fixed' ? 'fixed' : 'percentage');
+      setValue(typeof draft.value === 'string' ? draft.value : '');
+      setMinOrder(typeof draft.minOrder === 'string' ? draft.minOrder : '0');
+      setUsageLimit(typeof draft.usageLimit === 'string' ? draft.usageLimit : '');
+      setValidTo(typeof draft.validTo === 'string' ? draft.validTo : '');
+    },
+  });
 
   const loadCoupons = async () => {
     if (!isSupabaseConfigured()) {

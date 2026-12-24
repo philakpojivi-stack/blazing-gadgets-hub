@@ -9,12 +9,14 @@ import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { DEFAULT_SITE_SETTINGS } from '@/lib/fallback-data';
 import { ImageUrlInput } from '@/components/admin/ImageUrlInput';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
+import { useAutoSave } from '@/hooks/useAutoSave';
+import { readDraft } from '@/lib/admin-drafts';
+import { validateSiteSettings } from '@/lib/admin-settings';
+import { saveSiteSettings } from '@/lib/admin-settings-client';
 import type { SiteSettings } from '@/types';
 
-function nullIfEmpty(value: string | null | undefined): string | null {
-  const trimmed = (value ?? '').trim();
-  return trimmed ? trimmed : null;
-}
+const SETTINGS_DRAFT_KEY = 'bg_draft_v1_admin_settings';
 
 interface IntegrationStatus {
   paystackConfigured: boolean;
@@ -79,9 +81,19 @@ export default function AdminSettingsPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    // Restore any unsaved local draft on top of server/default defaults so a
+    // refresh never loses in-progress settings edits.
+    const applyDraft = (base: SiteSettings) => {
+      const draft = readDraft<Partial<SiteSettings>>(SETTINGS_DRAFT_KEY);
+      setSettings(draft ? { ...base, ...draft } : base);
+    };
     if (!isSupabaseConfigured()) {
+      applyDraft(DEFAULT_SITE_SETTINGS);
       setLoaded(true);
-      return;
+      return () => {
+        active = false;
+      };
     }
     const supabase = createClient();
     supabase
@@ -90,80 +102,43 @@ export default function AdminSettingsPage() {
       .limit(1)
       .maybeSingle()
       .then(({ data }) => {
-        if (data) setSettings({ ...DEFAULT_SITE_SETTINGS, ...(data as SiteSettings) });
+        if (!active) return;
+        const base = data
+          ? { ...DEFAULT_SITE_SETTINGS, ...(data as SiteSettings) }
+          : DEFAULT_SITE_SETTINGS;
+        applyDraft(base);
         setLoaded(true);
       });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Autosave every edit to the backend (debounced) with an immediate local
+  // draft backup. The manual Save button below still works and flushes now.
+  const auto = useAutoSave<SiteSettings>({
+    storageKey: SETTINGS_DRAFT_KEY,
+    value: settings,
+    enabled: loaded,
+    validate: validateSiteSettings,
+    save: async (value) => {
+      await saveSiteSettings(value);
+    },
+  });
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validationError = validateSiteSettings(settings);
+    if (validationError) {
+      showToast(validationError, 'error');
+      return;
+    }
     setSaving(true);
     try {
-      if (!settings.contact_phone.trim()) {
-        throw new Error('Business phone number is required.');
-      }
-      if (!settings.contact_email.trim()) {
-        throw new Error('Contact email is required.');
-      }
-      if (isSupabaseConfigured()) {
-        const supabase = createClient();
-        const payload = {
-          site_name: settings.site_name.trim() || 'Blazing Gadgets Hub',
-          tagline: settings.tagline.trim() || 'Smart Tech. Better Life.',
-          logo_url: nullIfEmpty(settings.logo_url),
-          logo_inverted_url: nullIfEmpty(settings.logo_inverted_url),
-          favicon_url: nullIfEmpty(settings.favicon_url),
-          contact_email: settings.contact_email.trim(),
-          contact_phone: settings.contact_phone.trim(),
-          whatsapp_number: nullIfEmpty(settings.whatsapp_number),
-          whatsapp_enquiry_template:
-            (settings.whatsapp_enquiry_template || '').trim() ||
-            DEFAULT_SITE_SETTINGS.whatsapp_enquiry_template,
-          business_address: (settings.business_address || '').trim(),
-          business_hours: nullIfEmpty(settings.business_hours),
-          currency_code: (settings.currency_code || 'NGN').trim().toUpperCase(),
-          currency_symbol: settings.currency_symbol.trim() || '₦',
-          tax_rate: Number(settings.tax_rate) || 0,
-          tax_inclusive: settings.tax_inclusive,
-          announcement_bar_active: settings.announcement_bar_active,
-          announcement_bar_text: settings.announcement_bar_text.trim(),
-          announcement_bar_link: nullIfEmpty(settings.announcement_bar_link),
-          announcement_bar_color: settings.announcement_bar_color || '#5B2E91',
-          social_instagram: nullIfEmpty(settings.social_instagram),
-          social_facebook: nullIfEmpty(settings.social_facebook),
-          social_twitter: nullIfEmpty(settings.social_twitter),
-          social_tiktok: nullIfEmpty(settings.social_tiktok),
-          social_youtube: nullIfEmpty(settings.social_youtube),
-          paystack_enabled: settings.paystack_enabled !== false,
-          flutterwave_enabled: settings.flutterwave_enabled !== false,
-          bank_transfer_enabled: settings.bank_transfer_enabled !== false,
-          bank_name: nullIfEmpty(settings.bank_name),
-          bank_account_name: nullIfEmpty(settings.bank_account_name),
-          bank_account_number: nullIfEmpty(settings.bank_account_number),
-          bank_transfer_instructions: nullIfEmpty(settings.bank_transfer_instructions),
-          pay_on_delivery_enabled: settings.pay_on_delivery_enabled !== false,
-          pay_on_delivery_note: nullIfEmpty(settings.pay_on_delivery_note),
-        };
-
-        const { data, error } = await supabase
-          .from('site_settings')
-          .update(payload)
-          .eq('id', settings.id)
-          .select('*');
-
-        if (error) throw error;
-        if (data && data.length > 0) {
-          setSettings({ ...DEFAULT_SITE_SETTINGS, ...(data[0] as SiteSettings) });
-        } else {
-          const { data: inserted, error: insertError } = await supabase
-            .from('site_settings')
-            .insert(payload)
-            .select('*')
-            .single();
-          if (insertError) throw insertError;
-          if (inserted) setSettings({ ...DEFAULT_SITE_SETTINGS, ...(inserted as SiteSettings) });
-        }
-      }
+      auto.cancelPending();
+      await auto.waitForIdle();
+      await saveSiteSettings(settings);
+      auto.markSaved(true);
       showToast('Brand & site settings saved', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save settings', 'error');
@@ -197,7 +172,12 @@ export default function AdminSettingsPage() {
             and social links.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <AutoSaveStatus
+            status={auto.status}
+            error={auto.error}
+            onRetry={() => void auto.saveNow()}
+          />
           <Link
             href="/admin/storefront"
             className="inline-flex items-center h-11 px-4 rounded-xl border border-border-subtle bg-white text-[13px] font-semibold text-text-primary hover:border-royal_purple/40"

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Edit3,
   Link2,
@@ -18,6 +18,8 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { clearSession, readSession, writeSession } from '@/lib/admin-drafts';
+import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
 import { formatCurrency, getEffectivePrice } from '@/lib/utils';
 import type { AvailabilityStatus, Product, Supplier, SupplierProduct } from '@/types';
 
@@ -50,6 +52,17 @@ const EMPTY_LINK = {
 type SupplierForm = typeof EMPTY_SUPPLIER;
 type LinkForm = typeof EMPTY_LINK;
 
+const supplierDraftKey = (id: string | null) => `bg_draft_v1_admin_supplier_${id ?? 'new'}`;
+const linkDraftKey = (linkId: string | null, supplierId: string | null) =>
+  linkId
+    ? `bg_draft_v1_admin_supplier_link_${linkId}`
+    : `bg_draft_v1_admin_supplier_link_new_${supplierId ?? 'none'}`;
+
+// Which modal was open, so a refresh reopens it and shows the restored draft.
+const SUPPLIER_OPEN_KEY = 'bg_session_admin_supplier_open';
+const SOURCING_OPEN_KEY = 'bg_session_admin_sourcing_open';
+const LINK_OPEN_KEY = 'bg_session_admin_supplier_link_open';
+
 export default function AdminSuppliersPage() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(true);
@@ -68,6 +81,51 @@ export default function AdminSuppliersPage() {
   const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
   const [linkForm, setLinkForm] = useState<LinkForm>(EMPTY_LINK);
   const [savingLink, setSavingLink] = useState(false);
+
+  // Keep partially typed supplier and sourcing-link forms across refreshes
+  // (keyed per record so editing different suppliers never mixes drafts).
+  const supplierDraft = useLocalFormDraft<SupplierForm>({
+    storageKey: supplierDraftKey(editingSupplierId),
+    value: supplierForm,
+    enabled: supplierModalOpen,
+    isBlank: (value) => JSON.stringify(value) === JSON.stringify(EMPTY_SUPPLIER),
+    onRestore: (draft) => setSupplierForm({ ...EMPTY_SUPPLIER, ...draft }),
+  });
+
+  const defaultLinkForm = useMemo<LinkForm>(
+    () => ({ ...EMPTY_LINK, product_id: products[0]?.id || '' }),
+    [products]
+  );
+  const linkDraft = useLocalFormDraft<LinkForm>({
+    storageKey: linkDraftKey(editingLinkId, sourcingSupplierId),
+    value: linkForm,
+    enabled: linkModalOpen,
+    isBlank: (value) => JSON.stringify(value) === JSON.stringify(defaultLinkForm),
+    onRestore: (draft) => setLinkForm({ ...EMPTY_LINK, ...draft }),
+  });
+
+  const closeSupplierModal = (discardDraft = false) => {
+    if (discardDraft) supplierDraft.clearStoredDraft();
+    clearSession(SUPPLIER_OPEN_KEY);
+    setSupplierModalOpen(false);
+  };
+
+  const closeLinkForm = (discardDraft = false) => {
+    if (discardDraft) linkDraft.clearStoredDraft();
+    clearSession(LINK_OPEN_KEY);
+    setLinkModalOpen(false);
+  };
+
+  const openSourcing = (supplierId: string) => {
+    writeSession(SOURCING_OPEN_KEY, { supplierId });
+    setSourcingSupplierId(supplierId);
+  };
+
+  const closeSourcingModal = () => {
+    clearSession(SOURCING_OPEN_KEY);
+    setSourcingSupplierId(null);
+    closeLinkForm(false);
+  };
 
   const loadAll = async () => {
     if (!isSupabaseConfigured()) {
@@ -113,12 +171,14 @@ export default function AdminSuppliersPage() {
   }, [suppliers, search]);
 
   const openNewSupplier = () => {
+    writeSession(SUPPLIER_OPEN_KEY, { editingId: null });
     setEditingSupplierId(null);
     setSupplierForm(EMPTY_SUPPLIER);
     setSupplierModalOpen(true);
   };
 
   const openEditSupplier = (s: Supplier) => {
+    writeSession(SUPPLIER_OPEN_KEY, { editingId: s.id });
     setEditingSupplierId(s.id);
     setSupplierForm({
       name: s.name,
@@ -174,6 +234,8 @@ export default function AdminSuppliersPage() {
         if (error) throw error;
         showToast('Supplier added', 'success');
       }
+      supplierDraft.clearStoredDraft();
+      clearSession(SUPPLIER_OPEN_KEY);
       setSupplierModalOpen(false);
       await loadAll();
     } catch (err) {
@@ -203,6 +265,8 @@ export default function AdminSuppliersPage() {
 
   // ---- Sourcing links ----
   const openNewLink = (supplierId: string) => {
+    writeSession(SOURCING_OPEN_KEY, { supplierId });
+    writeSession(LINK_OPEN_KEY, { editingLinkId: null, supplierId });
     setSourcingSupplierId(supplierId);
     setEditingLinkId(null);
     setLinkForm({ ...EMPTY_LINK, product_id: products[0]?.id || '' });
@@ -210,6 +274,8 @@ export default function AdminSuppliersPage() {
   };
 
   const openEditLink = (link: SupplierProduct) => {
+    writeSession(SOURCING_OPEN_KEY, { supplierId: link.supplier_id });
+    writeSession(LINK_OPEN_KEY, { editingLinkId: link.id, supplierId: link.supplier_id });
     setSourcingSupplierId(link.supplier_id);
     setEditingLinkId(link.id);
     setLinkForm({
@@ -279,6 +345,8 @@ export default function AdminSuppliersPage() {
         if (error) throw error;
         showToast('Product linked to supplier', 'success');
       }
+      linkDraft.clearStoredDraft();
+      clearSession(LINK_OPEN_KEY);
       setLinkModalOpen(false);
       await loadAll();
     } catch (err) {
@@ -322,6 +390,68 @@ export default function AdminSuppliersPage() {
     }
     await loadAll();
   };
+
+  const restoringRef = useRef(false);
+  useEffect(() => {
+    if (loading || restoringRef.current) return;
+    restoringRef.current = true;
+
+    const supplierOpen = readSession<{ editingId: string | null }>(SUPPLIER_OPEN_KEY);
+    if (supplierOpen) {
+      const target = supplierOpen.editingId
+        ? suppliers.find((s) => s.id === supplierOpen.editingId)
+        : null;
+      if (supplierOpen.editingId && target) {
+        openEditSupplier(target);
+      } else if (!supplierOpen.editingId) {
+        openNewSupplier();
+      } else {
+        clearSession(SUPPLIER_OPEN_KEY);
+      }
+    }
+
+    const linkOpen = readSession<{
+      editingLinkId: string | null;
+      supplierId?: string | null;
+    }>(LINK_OPEN_KEY);
+    const sourcingOpen = readSession<{ supplierId: string }>(SOURCING_OPEN_KEY);
+    const sourcingId = linkOpen?.supplierId || sourcingOpen?.supplierId || null;
+    if (sourcingId && suppliers.some((s) => s.id === sourcingId)) {
+      writeSession(SOURCING_OPEN_KEY, { supplierId: sourcingId });
+      setSourcingSupplierId(sourcingId);
+      if (linkOpen) {
+        const editingLink = linkOpen.editingLinkId
+          ? links.find((l) => l.id === linkOpen.editingLinkId && l.supplier_id === sourcingId)
+          : null;
+        if (linkOpen.editingLinkId && editingLink) {
+          setEditingLinkId(editingLink.id);
+          setLinkForm({
+            product_id: editingLink.product_id,
+            supplier_sku: editingLink.supplier_sku || '',
+            supplier_cost: String(editingLink.supplier_cost ?? 0),
+            direct_cost: String(editingLink.direct_cost ?? 0),
+            supplier_availability:
+              (editingLink.supplier_availability as AvailabilityStatus) || 'supplier_available',
+            supplier_stock_note: editingLink.supplier_stock_note || '',
+            procurement_notes: editingLink.procurement_notes || '',
+            is_preferred: Boolean(editingLink.is_preferred),
+          });
+          setLinkModalOpen(true);
+        } else if (!linkOpen.editingLinkId) {
+          setEditingLinkId(null);
+          setLinkForm({ ...EMPTY_LINK, product_id: products[0]?.id || '' });
+          setLinkModalOpen(true);
+        } else {
+          clearSession(LINK_OPEN_KEY);
+        }
+      }
+    } else if (sourcingOpen || linkOpen) {
+      clearSession(SOURCING_OPEN_KEY);
+      clearSession(LINK_OPEN_KEY);
+    }
+    // Restore only once after the initial load finishes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, suppliers, links, products]);
 
   const sourcingSupplier = sourcingSupplierId ? supplierMap.get(sourcingSupplierId) || null : null;
   const supplierLinks = useMemo(
@@ -478,7 +608,7 @@ export default function AdminSuppliersPage() {
                   <span className="text-[12.5px] text-text-secondary">
                     {count} product{count === 1 ? '' : 's'} sourced
                   </span>
-                  <Button size="sm" variant="outline" onClick={() => setSourcingSupplierId(s.id)}>
+                  <Button size="sm" variant="outline" onClick={() => openSourcing(s.id)}>
                     <Link2 className="w-3.5 h-3.5" /> Manage Sourcing
                   </Button>
                 </div>
@@ -491,7 +621,7 @@ export default function AdminSuppliersPage() {
       {/* Supplier modal */}
       <Modal
         isOpen={supplierModalOpen}
-        onClose={() => setSupplierModalOpen(false)}
+        onClose={() => closeSupplierModal(false)}
         title={editingSupplierId ? 'Edit Supplier' : 'Add Supplier'}
         maxWidthClass="max-w-2xl"
       >
@@ -589,7 +719,7 @@ export default function AdminSuppliersPage() {
             Active supplier
           </label>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setSupplierModalOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => closeSupplierModal(true)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" isLoading={savingSupplier}>
@@ -602,10 +732,7 @@ export default function AdminSuppliersPage() {
       {/* Sourcing modal (supplier-linked products) */}
       <Modal
         isOpen={Boolean(sourcingSupplierId)}
-        onClose={() => {
-          setSourcingSupplierId(null);
-          setLinkModalOpen(false);
-        }}
+        onClose={closeSourcingModal}
         title={`Sourcing — ${sourcingSupplier?.name || ''}`}
         maxWidthClass="max-w-3xl"
       >
@@ -727,7 +854,7 @@ export default function AdminSuppliersPage() {
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setLinkModalOpen(false)}
+                  onClick={() => closeLinkForm(true)}
                   className="text-[12.5px] font-semibold text-text-secondary hover:text-text-primary cursor-pointer"
                 >
                   Cancel
@@ -831,7 +958,7 @@ export default function AdminSuppliersPage() {
                 Preferred supplier for this product
               </label>
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setLinkModalOpen(false)}>
+                <Button type="button" variant="outline" size="sm" onClick={() => closeLinkForm(true)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" size="sm" isLoading={savingLink}>

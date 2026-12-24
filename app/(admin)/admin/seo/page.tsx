@@ -6,39 +6,36 @@ import { Globe, Save, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ImageUrlInput } from '@/components/admin/ImageUrlInput';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useAutoSave } from '@/hooks/useAutoSave';
+import { readDraft } from '@/lib/admin-drafts';
+import { DEFAULT_SEO_SETTINGS, validateSeoSettings } from '@/lib/admin-settings';
+import { saveSeoSettings } from '@/lib/admin-settings-client';
 import type { SeoSettings } from '@/types';
 
-const DEFAULT_SEO: SeoSettings = {
-  id: 'default',
-  meta_title_template: '{Page Title} | {Site Name}',
-  default_meta_description:
-    'Shop laptops, smartphones, power solutions, audio, accessories and smart gadgets in Nigeria. Clear Naira pricing, verified product information and nationwide delivery from Blazing Gadgets Hub.',
-  og_default_image_url: null,
-  ga_tracking_id: null,
-  fb_pixel_id: null,
-  search_console_meta: null,
-  robots_txt:
-    'User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /account/\nDisallow: /cart\nDisallow: /checkout/\nDisallow: /order-confirmation/\nDisallow: /order-lookup',
-  updated_at: new Date(0).toISOString(),
-};
-
-function nullIfEmpty(value: string): string | null {
-  const trimmed = value.trim();
-  return trimmed ? trimmed : null;
-}
+const SEO_DRAFT_KEY = 'bg_draft_v1_admin_seo_settings';
 
 export default function AdminSeoPage() {
   const { showToast } = useToast();
-  const [settings, setSettings] = useState<SeoSettings>(DEFAULT_SEO);
+  const [settings, setSettings] = useState<SeoSettings>(DEFAULT_SEO_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    // Unsaved local edits win over the saved server copy on refresh.
+    const applyDraft = (base: SeoSettings) => {
+      const draft = readDraft<Partial<SeoSettings>>(SEO_DRAFT_KEY);
+      setSettings(draft ? { ...base, ...draft } : base);
+    };
     if (!isSupabaseConfigured()) {
+      applyDraft(DEFAULT_SEO_SETTINGS);
       setLoaded(true);
-      return;
+      return () => {
+        active = false;
+      };
     }
     const supabase = createClient();
     supabase
@@ -47,55 +44,46 @@ export default function AdminSeoPage() {
       .limit(1)
       .maybeSingle()
       .then(({ data }) => {
-        if (data) setSettings({ ...DEFAULT_SEO, ...(data as SeoSettings) });
+        if (!active) return;
+        const base = data
+          ? { ...DEFAULT_SEO_SETTINGS, ...(data as SeoSettings) }
+          : DEFAULT_SEO_SETTINGS;
+        applyDraft(base);
         setLoaded(true);
       });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  // Debounced backend autosave + immediate local draft backup; manual Save flushes now.
+  const auto = useAutoSave<SeoSettings>({
+    storageKey: SEO_DRAFT_KEY,
+    value: settings,
+    enabled: loaded,
+    validate: validateSeoSettings,
+    save: async (value) => {
+      await saveSeoSettings(value);
+    },
+  });
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validationError = validateSeoSettings(settings);
+    if (validationError) {
+      showToast(validationError, 'error');
+      return;
+    }
     if (!isSupabaseConfigured()) {
       showToast('Supabase is not configured.', 'error');
       return;
     }
-    const gaId = (settings.ga_tracking_id || '').trim();
-    if (gaId && !/^G-[A-Z0-9]+$/i.test(gaId)) {
-      showToast('GA4 ID should look like G-XXXXXXXXXX (or leave blank).', 'error');
-      return;
-    }
     setSaving(true);
     try {
-      const supabase = createClient();
-      const payload = {
-        meta_title_template: settings.meta_title_template.trim() || '{Page Title} | {Site Name}',
-        default_meta_description:
-          settings.default_meta_description.trim() || DEFAULT_SEO.default_meta_description,
-        og_default_image_url: nullIfEmpty(settings.og_default_image_url || ''),
-        ga_tracking_id: nullIfEmpty(gaId),
-        fb_pixel_id: nullIfEmpty(settings.fb_pixel_id || ''),
-        search_console_meta: nullIfEmpty(settings.search_console_meta || ''),
-        robots_txt: (settings.robots_txt || '').trim() || DEFAULT_SEO.robots_txt,
-        updated_at: new Date().toISOString(),
-      };
-      if (settings.id && settings.id !== 'default') {
-        const { data, error } = await supabase
-          .from('seo_settings')
-          .update(payload)
-          .eq('id', settings.id)
-          .select('*');
-        if (error) throw error;
-        if (data && data.length > 0) {
-          setSettings({ ...DEFAULT_SEO, ...(data[0] as SeoSettings) });
-        }
-      } else {
-        const { data, error } = await supabase
-          .from('seo_settings')
-          .insert(payload)
-          .select('*')
-          .single();
-        if (error) throw error;
-        if (data) setSettings({ ...DEFAULT_SEO, ...(data as SeoSettings) });
-      }
+      auto.cancelPending();
+      await auto.waitForIdle();
+      await saveSeoSettings(settings);
+      auto.markSaved(true);
       showToast('SEO settings saved', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not save SEO settings.', 'error');
@@ -118,9 +106,16 @@ export default function AdminSeoPage() {
             apply to the live storefront immediately after saving.
           </p>
         </div>
-        <Button type="submit" variant="primary" isLoading={saving} disabled={!loaded}>
-          <Save className="w-4 h-4" /> Save SEO Settings
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <AutoSaveStatus
+            status={auto.status}
+            error={auto.error}
+            onRetry={() => void auto.saveNow()}
+          />
+          <Button type="submit" variant="primary" isLoading={saving} disabled={!loaded}>
+            <Save className="w-4 h-4" /> Save SEO Settings
+          </Button>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-6 space-y-5">

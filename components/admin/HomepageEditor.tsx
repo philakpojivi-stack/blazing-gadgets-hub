@@ -201,28 +201,23 @@ export function HomepageEditor() {
 
     if (!isSupabaseConfigured()) {
       setHomeCopy(draftCopy ?? DEFAULT_HOMEPAGE_CONTENT);
+      // Keep the baseline at the empty form so a restored draft is treated as
+      // unsaved work: the draft stays in localStorage until the admin saves or
+      // explicitly cancels, surviving any number of refreshes.
       if (draftSlide?.form) {
         setEditingSlideId(draftSlide.editingId);
-        const form = { ...emptySlideForm(), ...draftSlide.form };
-        slideBaselineRef.current = JSON.stringify(form);
-        setSlideForm(form);
+        setSlideForm({ ...emptySlideForm(), ...draftSlide.form });
       }
       if (draftBanner?.form) {
-        const form = { ...emptyBannerForm(), ...draftBanner.form };
-        bannerBaselineRef.current = JSON.stringify(form);
-        setBannerForm(form);
+        setBannerForm({ ...emptyBannerForm(), ...draftBanner.form });
       }
       if (draftTestimonial?.form) {
         setEditingTestimonialId(draftTestimonial.editingId);
-        const form = { ...emptyTestimonialForm(), ...draftTestimonial.form };
-        testimonialBaselineRef.current = JSON.stringify(form);
-        setTestimonialForm(form);
+        setTestimonialForm({ ...emptyTestimonialForm(), ...draftTestimonial.form });
       }
       if (draftSocial?.form) {
         setEditingSocialId(draftSocial.editingId);
-        const form = { ...emptySocialForm(), ...draftSocial.form };
-        socialBaselineRef.current = JSON.stringify(form);
-        setSocialForm(form);
+        setSocialForm({ ...emptySocialForm(), ...draftSocial.form });
       }
       setLoading(false);
       return;
@@ -249,13 +244,15 @@ export function HomepageEditor() {
 
       setSlides(loadedSlides);
       setBanner(loadedBanner);
-      const nextBannerForm = draftBanner?.form
-        ? { ...emptyBannerForm(), ...draftBanner.form }
-        : loadedBanner
-          ? bannerToForm(loadedBanner)
-          : emptyBannerForm();
-      bannerBaselineRef.current = JSON.stringify(nextBannerForm);
-      setBannerForm(nextBannerForm);
+      // Baselines always describe the saved/server value (or the empty form for
+      // new entries). When a draft was restored, the form intentionally differs
+      // from the baseline so the draft mirror effect keeps the draft stored
+      // until the admin actually saves or cancels.
+      const savedBannerForm = loadedBanner ? bannerToForm(loadedBanner) : emptyBannerForm();
+      bannerBaselineRef.current = JSON.stringify(savedBannerForm);
+      setBannerForm(
+        draftBanner?.form ? { ...emptyBannerForm(), ...draftBanner.form } : savedBannerForm
+      );
 
       setTestimonials(loadedTestimonials);
       if (draftTestimonial?.form) {
@@ -264,10 +261,8 @@ export function HomepageEditor() {
           loadedTestimonials.some((item) => item.id === draftTestimonial.editingId)
             ? draftTestimonial.editingId
             : null;
-        const form = { ...emptyTestimonialForm(), ...draftTestimonial.form };
         setEditingTestimonialId(validEditingId);
-        testimonialBaselineRef.current = JSON.stringify(form);
-        setTestimonialForm(form);
+        setTestimonialForm({ ...emptyTestimonialForm(), ...draftTestimonial.form });
       }
 
       setSocialPosts(loadedSocial);
@@ -276,10 +271,8 @@ export function HomepageEditor() {
           draftSocial.editingId && loadedSocial.some((item) => item.id === draftSocial.editingId)
             ? draftSocial.editingId
             : null;
-        const form = { ...emptySocialForm(), ...draftSocial.form };
         setEditingSocialId(validEditingId);
-        socialBaselineRef.current = JSON.stringify(form);
-        setSocialForm(form);
+        setSocialForm({ ...emptySocialForm(), ...draftSocial.form });
       }
 
       if (draftSlide?.form) {
@@ -287,14 +280,10 @@ export function HomepageEditor() {
           draftSlide.editingId && loadedSlides.some((item) => item.id === draftSlide.editingId)
             ? draftSlide.editingId
             : null;
-        const form = { ...emptySlideForm(loadedSlides.length), ...draftSlide.form };
         setEditingSlideId(validEditingId);
-        slideBaselineRef.current = JSON.stringify(form);
-        setSlideForm(form);
+        setSlideForm({ ...emptySlideForm(loadedSlides.length), ...draftSlide.form });
       } else {
-        const freshSlideForm = emptySlideForm(loadedSlides.length);
-        slideBaselineRef.current = JSON.stringify(freshSlideForm);
-        setSlideForm(freshSlideForm);
+        setSlideForm(emptySlideForm(loadedSlides.length));
       }
 
       setHomeCopy(

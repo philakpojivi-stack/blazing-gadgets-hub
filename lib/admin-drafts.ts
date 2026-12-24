@@ -61,3 +61,32 @@ export function hasDraft(key: string): boolean {
     return false;
   }
 }
+
+/** Session-scoped state (e.g. which modal was open) that survives a refresh in this tab. */
+export function readSession<T>(key: string): T | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeSession<T>(key: string, value: T): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Session storage can be unavailable; drafts still survive in localStorage.
+  }
+}
+
+export function clearSession(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors.
+  }
+}

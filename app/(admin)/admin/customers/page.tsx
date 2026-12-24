@@ -7,8 +7,16 @@ import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { Profile } from '@/types';
+
+const NEW_ADMIN_DRAFT_KEY = 'bg_draft_v1_admin_new_admin_form';
+
+interface NewAdminDraft {
+  fullName: string;
+  email: string;
+}
 
 interface AdminAllowlistRow {
   id: string;
@@ -37,6 +45,23 @@ export default function AdminCustomersPage() {
   const [newPassword, setNewPassword] = useState('');
   const [creatingAdmin, setCreatingAdmin] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Keep the new-admin name/email across refreshes. The temporary password is
+  // deliberately never written to browser storage.
+  const newAdminDraft = useMemo<NewAdminDraft>(
+    () => ({ fullName: newFullName, email: newEmail }),
+    [newFullName, newEmail]
+  );
+  useLocalFormDraft<NewAdminDraft>({
+    storageKey: NEW_ADMIN_DRAFT_KEY,
+    enabled: isAdmin,
+    value: newAdminDraft,
+    isBlank: (draft) => !draft.fullName.trim() && !draft.email.trim(),
+    onRestore: (draft) => {
+      setNewFullName(typeof draft.fullName === 'string' ? draft.fullName : '');
+      setNewEmail(typeof draft.email === 'string' ? draft.email : '');
+    },
+  });
 
   const loadProfiles = useCallback(async () => {
     if (!isSupabaseConfigured()) {

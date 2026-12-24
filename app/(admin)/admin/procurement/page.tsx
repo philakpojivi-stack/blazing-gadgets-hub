@@ -14,6 +14,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { clearSession, readSession, writeSession } from '@/lib/admin-drafts';
+import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
 import type { ProcurementRecord, ProcurementStatus } from '@/types';
 
@@ -70,11 +72,36 @@ type EditableRecord = {
   direct_cost: string;
 };
 
+const PROC_OPEN_KEY = 'bg_session_admin_procurement_open';
+const procDraftKey = (id: string) => `bg_draft_v1_admin_procurement_${id}`;
+
+const EMPTY_PROC_FORM: EditableRecord = {
+  procurement_status: 'pending',
+  tracking_number: '',
+  expected_date: '',
+  received_at: '',
+  notes: '',
+  supplier_cost: '0',
+  direct_cost: '0',
+};
+
 function dateInputValue(value: string | null): string {
   if (!value) return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
   return d.toISOString().slice(0, 10);
+}
+
+function editableFromRecord(record: ProcurementRecord): EditableRecord {
+  return {
+    procurement_status: record.procurement_status,
+    tracking_number: record.tracking_number || '',
+    expected_date: dateInputValue(record.expected_date),
+    received_at: record.received_at || '',
+    notes: record.notes || '',
+    supplier_cost: String(record.supplier_cost ?? 0),
+    direct_cost: String(record.direct_cost ?? 0),
+  };
 }
 
 function csvCell(value: unknown): string {
@@ -95,6 +122,17 @@ export default function AdminProcurementPage() {
   const [form, setForm] = useState<EditableRecord | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Keep the open procurement edit form (and which record was open) across
+  // refreshes. A restored draft is reapplied when the modal reopens.
+  const procDraft = useLocalFormDraft<EditableRecord>({
+    storageKey: editing ? procDraftKey(editing.id) : null,
+    value: form ?? EMPTY_PROC_FORM,
+    enabled: Boolean(editing && form),
+    isBlank: (value) =>
+      !editing || JSON.stringify(value) === JSON.stringify(editableFromRecord(editing)),
+    onRestore: (draft) => setForm({ ...EMPTY_PROC_FORM, ...draft }),
+  });
+
   const loadData = useCallback(async () => {
     if (!isSupabaseConfigured()) {
       setLoading(false);
@@ -108,6 +146,18 @@ export default function AdminProcurementPage() {
     if (error) showToast('Could not load procurement records.', 'error');
     const list = (data ?? []) as ProcurementRecord[];
     setRecords(list);
+
+    // Reopen the record edit modal that was open before a refresh, if any.
+    const openState = readSession<{ recordId: string }>(PROC_OPEN_KEY);
+    if (openState?.recordId) {
+      const target = list.find((r) => r.id === openState.recordId);
+      if (target) {
+        setEditing(target);
+        setForm(editableFromRecord(target));
+      } else {
+        clearSession(PROC_OPEN_KEY);
+      }
+    }
 
     const supplierIds = Array.from(new Set(list.map((r) => r.supplier_id).filter(Boolean))) as string[];
     const productIds = Array.from(new Set(list.map((r) => r.product_id).filter(Boolean))) as string[];
@@ -178,16 +228,16 @@ export default function AdminProcurementPage() {
   }, [records, search, statusFilter, suppliers, products, orders]);
 
   const openEdit = (record: ProcurementRecord) => {
+    writeSession(PROC_OPEN_KEY, { recordId: record.id });
     setEditing(record);
-    setForm({
-      procurement_status: record.procurement_status,
-      tracking_number: record.tracking_number || '',
-      expected_date: dateInputValue(record.expected_date),
-      received_at: record.received_at || '',
-      notes: record.notes || '',
-      supplier_cost: String(record.supplier_cost ?? 0),
-      direct_cost: String(record.direct_cost ?? 0),
-    });
+    setForm(editableFromRecord(record));
+  };
+
+  const closeEdit = (discardDraft = false) => {
+    if (discardDraft) procDraft.clearStoredDraft();
+    clearSession(PROC_OPEN_KEY);
+    setEditing(null);
+    setForm(null);
   };
 
   const saveEdit = async (e: React.FormEvent) => {
@@ -222,6 +272,8 @@ export default function AdminProcurementPage() {
         .eq('id', editing.id);
       if (error) throw error;
       showToast('Procurement record updated', 'success');
+      procDraft.clearStoredDraft();
+      clearSession(PROC_OPEN_KEY);
       setEditing(null);
       setForm(null);
       await loadData();
@@ -475,10 +527,7 @@ export default function AdminProcurementPage() {
 
       <Modal
         isOpen={Boolean(editing && form)}
-        onClose={() => {
-          setEditing(null);
-          setForm(null);
-        }}
+        onClose={() => closeEdit(false)}
         title={editing ? `Procurement ${editing.procurement_reference}` : 'Procurement'}
         maxWidthClass="max-w-xl"
       >
@@ -559,10 +608,7 @@ export default function AdminProcurementPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setEditing(null);
-                  setForm(null);
-                }}
+                onClick={() => closeEdit(true)}
               >
                 Cancel
               </Button>

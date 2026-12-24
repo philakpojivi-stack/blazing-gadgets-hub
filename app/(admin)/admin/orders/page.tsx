@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -17,6 +17,8 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { clearSession, readSession, writeSession } from '@/lib/admin-drafts';
+import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
 import { formatCurrency, formatDate, formatDateTime, getBankTransferDetails } from '@/lib/utils';
 import type {
   DeliveryRecord,
@@ -26,6 +28,28 @@ import type {
   OrderTimelineEntry,
   Payment,
 } from '@/types';
+
+const ORDER_OPEN_KEY = 'bg_session_admin_order_open';
+const orderDraftKey = (id: string) => `bg_draft_v1_admin_order_fulfillment_${id}`;
+
+interface OrderFulfillmentDraft {
+  nextStatus: FulfillmentStatus;
+  carrier: string;
+  tracking: string;
+  estimatedWindow: string;
+  statusNote: string;
+}
+
+function orderFulfillmentBaseline(order: Order): OrderFulfillmentDraft {
+  const delivery = Array.isArray(order.delivery) ? order.delivery[0] : order.delivery;
+  return {
+    nextStatus: order.fulfillment_status || 'pending',
+    carrier: order.tracking_carrier || '',
+    tracking: order.tracking_number || '',
+    estimatedWindow: delivery?.estimated_delivery_window || '',
+    statusNote: '',
+  };
+}
 
 const PAYMENT_BADGE: Record<string, { label: string; className: string }> = {
   paid: { label: 'Paid', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -133,7 +157,30 @@ export default function AdminOrdersPage() {
     [orders, activeOrderId]
   );
 
+  // Keep in-progress fulfilment inputs per order in localStorage so a refresh
+  // restores them (keyed by order, and the open order modal is reopened too).
+  const fulfillmentDraft = useMemo<OrderFulfillmentDraft>(
+    () => ({ nextStatus, carrier, tracking, estimatedWindow, statusNote }),
+    [nextStatus, carrier, tracking, estimatedWindow, statusNote]
+  );
+  const orderDraft = useLocalFormDraft<OrderFulfillmentDraft>({
+    storageKey: activeOrderId ? orderDraftKey(activeOrderId) : null,
+    value: fulfillmentDraft,
+    enabled: Boolean(activeOrder),
+    isBlank: (value) =>
+      !activeOrder ||
+      JSON.stringify(value) === JSON.stringify(orderFulfillmentBaseline(activeOrder)),
+    onRestore: (draft) => {
+      setNextStatus(draft.nextStatus || 'pending');
+      setCarrier(typeof draft.carrier === 'string' ? draft.carrier : '');
+      setTracking(typeof draft.tracking === 'string' ? draft.tracking : '');
+      setEstimatedWindow(typeof draft.estimatedWindow === 'string' ? draft.estimatedWindow : '');
+      setStatusNote(typeof draft.statusNote === 'string' ? draft.statusNote : '');
+    },
+  });
+
   const openOrder = (order: Order) => {
+    writeSession(ORDER_OPEN_KEY, { orderId: order.id });
     setActiveOrderId(order.id);
     setActionError(null);
     setNextStatus(order.fulfillment_status || 'pending');
@@ -146,6 +193,11 @@ export default function AdminOrdersPage() {
     );
   };
 
+  const closeOrder = () => {
+    clearSession(ORDER_OPEN_KEY);
+    setActiveOrderId(null);
+  };
+
   useEffect(() => {
     if (!focusOrderId || orders.length === 0) return;
     if (activeOrderId === focusOrderId) return;
@@ -153,6 +205,20 @@ export default function AdminOrdersPage() {
     if (match) openOrder(match);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusOrderId, orders]);
+
+  const orderRestoredRef = useRef(false);
+  useEffect(() => {
+    if (loading || orderRestoredRef.current) return;
+    orderRestoredRef.current = true;
+    if (focusOrderId) return;
+    const openState = readSession<{ orderId: string }>(ORDER_OPEN_KEY);
+    if (!openState?.orderId) return;
+    const match = orders.find((o) => o.id === openState.orderId);
+    if (match) openOrder(match);
+    else clearSession(ORDER_OPEN_KEY);
+    // Restore only once after the initial load finishes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, orders, focusOrderId]);
 
   const filtered = useMemo(() => {
     return orders.filter((o) => {
@@ -224,7 +290,7 @@ export default function AdminOrdersPage() {
     ) {
       return;
     }
-    await runAction(
+    const data = await runAction(
       order,
       {
         action: 'update_fulfillment',
@@ -237,6 +303,7 @@ export default function AdminOrdersPage() {
       `Order status updated to ${FULFILLMENT_LABEL[nextStatus] || nextStatus}.`,
       'Could not update order status.'
     );
+    if (data) orderDraft.clearStoredDraft();
   };
 
   const handleExportCsv = () => {
@@ -506,7 +573,7 @@ export default function AdminOrdersPage() {
 
       <Modal
         isOpen={Boolean(activeOrder)}
-        onClose={() => setActiveOrderId(null)}
+        onClose={closeOrder}
         title={`Order ${activeOrder?.order_number || ''}`}
         maxWidthClass="max-w-3xl"
       >
@@ -943,7 +1010,7 @@ export default function AdminOrdersPage() {
               <Button variant="outline" size="sm" onClick={() => printInvoice(activeOrder)}>
                 <Printer className="w-4 h-4" /> Print Invoice
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setActiveOrderId(null)}>
+              <Button variant="ghost" size="sm" onClick={closeOrder}>
                 Close
               </Button>
             </div>
