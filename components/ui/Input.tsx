@@ -10,7 +10,26 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, className, value, defaultValue, onFocus, onBlur, id, ...props }, ref) => {
+  (
+    {
+      label,
+      error,
+      hint,
+      className,
+      value,
+      defaultValue,
+      onFocus,
+      onBlur,
+      id,
+      placeholder,
+      ...props
+    },
+    ref
+  ) => {
+    // The floating label IS the in-field text, so a passed placeholder must
+    // never also render inside the field (it used to overlap the label).
+    // Surface it as a hint under the field instead.
+    const resolvedHint = hint || (placeholder && placeholder.trim() !== '' ? placeholder : undefined);
     const generatedId = useId();
     const inputId = id || generatedId;
     const [focused, setFocused] = useState(false);
@@ -61,8 +80,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         </div>
         {error ? (
           <p className="mt-1.5 text-[12px] text-destructive font-medium">{error}</p>
-        ) : hint ? (
-          <p className="mt-1.5 text-[12px] text-text-secondary">{hint}</p>
+        ) : resolvedHint ? (
+          <p className="mt-1.5 text-[12px] text-text-secondary">{resolvedHint}</p>
         ) : null}
       </div>
     );
