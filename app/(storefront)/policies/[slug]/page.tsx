@@ -166,8 +166,8 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
               </div>
               <p className="mt-3 text-[12.5px] leading-relaxed text-text-secondary">
                 Fees are shown in Naira and added once per order. Delivery timelines start after
-                order confirmation. Cash on Delivery over ₦50,000, and every delivery outside Lagos,
-                requires a 10% confirmation deposit at checkout.
+                order confirmation. Cash on Delivery over ₦50,000, and every delivery outside
+                Lagos, require confirmation before dispatch.
               </p>
             </section>
           )}
