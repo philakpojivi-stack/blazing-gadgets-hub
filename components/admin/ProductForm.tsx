@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -55,6 +55,9 @@ interface ProductFormProps {
   productId?: string;
 }
 
+/** Unsaved new-product work is kept here so a page refresh never loses it. */
+const DRAFT_KEY = 'bg_new_product_draft';
+
 export function ProductForm({ productId }: ProductFormProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -93,6 +96,7 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const draftHydratedRef = useRef(false);
 
   const primaryCategories = useMemo(
     () => categories.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order),
@@ -106,6 +110,55 @@ export function ProductForm({ productId }: ProductFormProps) {
     }
     let active = true;
     const supabase = createClient();
+
+    // Restore an unsaved draft (new products only) before anything else.
+    if (!productId) {
+      try {
+        const raw = window.localStorage.getItem(DRAFT_KEY);
+        if (raw) {
+          const d = JSON.parse(raw) as Record<string, unknown>;
+          const s = (key: string): string => (typeof d[key] === 'string' ? (d[key] as string) : '');
+          const b = (key: string): boolean => d[key] === true;
+          setTitle(s('title'));
+          setSlug(s('slug'));
+          setBrand(s('brand'));
+          setSku(s('sku'));
+          setCategoryId(s('categoryId'));
+          setStatus(d['status'] === 'active' ? 'active' : 'draft');
+          setIsFeatured(b('isFeatured'));
+          setAvailabilityStatus(
+            (['in_stock', 'supplier_available', 'out_of_stock'].includes(s('availabilityStatus'))
+              ? s('availabilityStatus')
+              : 'in_stock') as AvailabilityStatus
+          );
+          setPrice(s('price'));
+          setCostPrice(s('costPrice'));
+          setSalePrice(s('salePrice'));
+          setStock(s('stock') || '0');
+          setTrackInventory(d['trackInventory'] !== false);
+          setAllowBackorders(b('allowBackorders'));
+          setShortDescription(s('shortDescription'));
+          setDescription(s('description'));
+          setKeyFeatures(s('keyFeatures'));
+          setUseCases(s('useCases'));
+          setCompatibility(s('compatibility'));
+          setPackageContents(s('packageContents'));
+          setSpecifications(s('specifications'));
+          setWarrantyInfo(s('warrantyInfo'));
+          setDeliveryInfo(s('deliveryInfo'));
+          setSupplierNote(s('supplierNote'));
+          setTags(s('tags'));
+          setMetaTitle(s('metaTitle'));
+          setMetaDescription(s('metaDescription'));
+          if (Array.isArray(d['images'])) {
+            setImages((d['images'] as unknown[]).filter((v): v is string => typeof v === 'string'));
+          }
+        }
+      } catch {
+        // Corrupt draft — ignore it.
+      }
+      draftHydratedRef.current = true;
+    }
 
     const load = async () => {
       const { data: catData } = await supabase
@@ -180,24 +233,102 @@ export function ProductForm({ productId }: ProductFormProps) {
     };
   }, [productId, showToast]);
 
+  // Persist unsaved new-product work to localStorage so an accidental reload
+  // or navigation never loses the form contents.
+  useEffect(() => {
+    if (isEdit || loading || !draftHydratedRef.current) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({
+            title,
+            slug,
+            brand,
+            sku,
+            categoryId,
+            status,
+            isFeatured,
+            availabilityStatus,
+            price,
+            costPrice,
+            salePrice,
+            stock,
+            trackInventory,
+            allowBackorders,
+            shortDescription,
+            description,
+            keyFeatures,
+            useCases,
+            compatibility,
+            packageContents,
+            specifications,
+            warrantyInfo,
+            deliveryInfo,
+            supplierNote,
+            tags,
+            metaTitle,
+            metaDescription,
+            images,
+          })
+        );
+      } catch {
+        // Storage may be unavailable (private mode) — saving still works.
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    isEdit,
+    loading,
+    title,
+    slug,
+    brand,
+    sku,
+    categoryId,
+    status,
+    isFeatured,
+    availabilityStatus,
+    price,
+    costPrice,
+    salePrice,
+    stock,
+    trackInventory,
+    allowBackorders,
+    shortDescription,
+    description,
+    keyFeatures,
+    useCases,
+    compatibility,
+    packageContents,
+    specifications,
+    warrantyInfo,
+    deliveryInfo,
+    supplierNote,
+    tags,
+    metaTitle,
+    metaDescription,
+    images,
+  ]);
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     setUploading(true);
     try {
-      if (!isSupabaseConfigured()) throw new Error('Storage is not configured.');
-      const supabase = createClient();
       const uploadedUrls: string[] = [];
       for (const file of Array.from(files).slice(0, Math.max(0, 10 - images.length))) {
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-');
-        const path = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safeName}`;
-        const { error } = await supabase.storage.from('product-images').upload(path, file);
-        if (error) {
-          showToast(`Upload failed: ${error.message}`, 'error');
+        const formData = new FormData();
+        formData.append('file', file);
+        const res = await fetch('/api/admin/products/upload', {
+          method: 'POST',
+          body: formData,
+        });
+        const data = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
+        if (!res.ok || !data?.url) {
+          showToast(data?.error || `Upload failed for ${file.name}`, 'error');
           continue;
         }
-        const { data } = supabase.storage.from('product-images').getPublicUrl(path);
-        uploadedUrls.push(data.publicUrl);
+        uploadedUrls.push(data.url);
       }
       if (uploadedUrls.length > 0) {
         setImages((prev) => [...prev, ...uploadedUrls].slice(0, 10));
@@ -247,88 +378,69 @@ export function ProductForm({ productId }: ProductFormProps) {
     }
     setSaving(true);
     try {
-      const supabase = createClient();
-      const finalSlug = slugify(slug || title);
       const payload = {
-        title: title.trim(),
-        slug: finalSlug,
-        brand: brand.trim() || null,
-        sku: sku.trim() || null,
-        category_id: categoryId || null,
-        status: targetStatus,
-        is_featured: isFeatured,
-        availability_status: availabilityStatus,
-        price: Number(price),
-        sale_price: salePrice.trim() ? Number(salePrice) : null,
-        stock_quantity: Math.max(0, Math.floor(Number(stock) || 0)),
-        track_inventory: trackInventory,
-        allow_backorders: allowBackorders,
-        short_description: shortDescription.trim() || null,
-        description: description.trim() || null,
-        key_features: linesToList(keyFeatures),
-        use_cases: linesToList(useCases),
-        compatibility: linesToList(compatibility),
-        package_contents: linesToList(packageContents),
-        specifications: textToSpecs(specifications),
-        warranty_info: warrantyInfo.trim() || null,
-        delivery_info: deliveryInfo.trim() || null,
-        supplier_note: supplierNote.trim() || null,
-        tags: tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
-        meta_title: metaTitle.trim() || null,
-        meta_description: metaDescription.trim() || null,
-        updated_at: new Date().toISOString(),
+        product: {
+          title: title.trim(),
+          slug: slug.trim(),
+          brand: brand.trim(),
+          sku: sku.trim(),
+          category_id: categoryId || null,
+          status: targetStatus,
+          is_featured: isFeatured,
+          availability_status: availabilityStatus,
+          price: Number(price),
+          sale_price: salePrice.trim() ? Number(salePrice) : null,
+          stock_quantity: Math.max(0, Math.floor(Number(stock) || 0)),
+          track_inventory: trackInventory,
+          allow_backorders: allowBackorders,
+          short_description: shortDescription.trim(),
+          description: description.trim(),
+          key_features: linesToList(keyFeatures),
+          use_cases: linesToList(useCases),
+          compatibility: linesToList(compatibility),
+          package_contents: linesToList(packageContents),
+          specifications: textToSpecs(specifications),
+          warranty_info: warrantyInfo.trim(),
+          delivery_info: deliveryInfo.trim(),
+          supplier_note: supplierNote.trim(),
+          tags,
+          meta_title: metaTitle.trim(),
+          meta_description: metaDescription.trim(),
+        },
+        images,
+        costPrice: costPrice.trim() === '' ? null : Number(costPrice),
       };
 
-      let savedId = productId;
-      if (productId) {
-        const { error } = await supabase.from('products').update(payload).eq('id', productId);
-        if (error) throw error;
-      } else {
-        const { data, error } = await supabase
-          .from('products')
-          .insert({ ...payload, status: targetStatus === 'active' ? 'active' : 'draft' })
-          .select('id')
-          .single();
-        if (error) throw error;
-        savedId = data.id as string;
+      const res = await fetch(
+        isEdit ? `/api/admin/products/${productId}` : '/api/admin/products',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        partial?: boolean;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || 'Failed to save product. Please try again.');
       }
 
-      if (savedId) {
-        const { error: deleteError } = await supabase
-          .from('product_images')
-          .delete()
-          .eq('product_id', savedId);
-        if (deleteError) throw deleteError;
-        if (images.length > 0) {
-          const { error: imageError } = await supabase.from('product_images').insert(
-            images.map((url, idx) => ({
-              product_id: savedId,
-              image_url: url,
-              sort_order: idx,
-              alt_text: title.trim(),
-            }))
-          );
-          if (imageError) throw imageError;
-        }
+      if (data.partial) {
+        // The product itself was saved; only images or cost price failed.
+        showToast(data.error || 'Saved with warnings.', 'error');
+        router.push('/admin/products');
+        return;
+      }
 
-        // Cost price lives in an admin-only table so it is never exposed publicly.
-        const numericCost = costPrice.trim() === '' ? null : Number(costPrice);
-        const { error: costError } =
-          numericCost === null
-            ? await supabase.from('product_costs').delete().eq('product_id', savedId)
-            : await supabase.from('product_costs').upsert(
-                {
-                  product_id: savedId,
-                  cost_price: numericCost,
-                  updated_at: new Date().toISOString(),
-                },
-                { onConflict: 'product_id' }
-              );
-        if (costError) {
-          throw new Error(`Product saved, but cost price could not be saved: ${costError.message}`);
+      if (!isEdit) {
+        try {
+          window.localStorage.removeItem(DRAFT_KEY);
+        } catch {
+          // Ignore storage errors.
         }
       }
 
@@ -412,10 +524,10 @@ export function ProductForm({ productId }: ProductFormProps) {
           </div>
         </div>
         <div className="flex items-center gap-2.5">
-          <Button variant="outline" isLoading={saving} onClick={() => handleSave('draft')}>
+          <Button type="button" variant="outline" isLoading={saving} onClick={() => handleSave('draft')}>
             Save Draft
           </Button>
-          <Button variant="primary" isLoading={saving} onClick={() => handleSave('active')}>
+          <Button type="button" variant="primary" isLoading={saving} onClick={() => handleSave('active')}>
             <Save className="w-4 h-4" />
             {status === 'active' && isEdit ? 'Save & Keep Published' : 'Publish Product'}
           </Button>
@@ -849,10 +961,10 @@ export function ProductForm({ productId }: ProductFormProps) {
         >
           Cancel
         </Link>
-        <Button variant="outline" isLoading={saving} onClick={() => handleSave('draft')}>
+        <Button type="button" variant="outline" isLoading={saving} onClick={() => handleSave('draft')}>
           Save Draft
         </Button>
-        <Button variant="primary" isLoading={saving} onClick={() => handleSave('active')}>
+        <Button type="button" variant="primary" isLoading={saving} onClick={() => handleSave('active')}>
           <Save className="w-4 h-4" />
           {status === 'active' && isEdit ? 'Save & Keep Published' : 'Publish Product'}
         </Button>

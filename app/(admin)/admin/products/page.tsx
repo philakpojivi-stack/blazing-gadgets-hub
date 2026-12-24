@@ -87,13 +87,11 @@ export default function AdminProductsPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
 
   const handleDelete = async (product: Product) => {
-    if (isSupabaseConfigured()) {
-      const supabase = createClient();
-      const { error } = await supabase.from('products').delete().eq('id', product.id);
-      if (error) {
-        showToast(error.message || 'Could not delete product.', 'error');
-        return;
-      }
+    const res = await fetch(`/api/admin/products/${product.id}`, { method: 'DELETE' });
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    if (!res.ok) {
+      showToast(data?.error || 'Could not delete product.', 'error');
+      return;
     }
     setProducts((prev) => prev.filter((p) => p.id !== product.id));
     setDeleteTarget(null);
@@ -102,16 +100,29 @@ export default function AdminProductsPage() {
 
   const handleBulkStatus = async (status: 'active' | 'draft') => {
     if (selectedIds.length === 0) return;
-    if (isSupabaseConfigured()) {
-      const supabase = createClient();
-      const { error } = await supabase.from('products').update({ status }).in('id', selectedIds);
-      if (error) {
-        showToast(error.message || 'Could not update products.', 'error');
-        return;
-      }
+    const results = await Promise.allSettled(
+      selectedIds.map((id) =>
+        fetch(`/api/admin/products/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status }),
+        }).then((res) => {
+          if (!res.ok) throw new Error(`status ${res.status}`);
+        })
+      )
+    );
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed > 0) {
+      showToast(
+        failed === selectedIds.length
+          ? 'Could not update products. Please try again.'
+          : `${selectedIds.length - failed} updated, ${failed} failed.`,
+        failed === selectedIds.length ? 'error' : 'info'
+      );
+      if (failed === selectedIds.length) return;
     }
     setProducts((prev) => prev.map((p) => (selectedIds.includes(p.id) ? { ...p, status } : p)));
-    showToast(`Updated ${selectedIds.length} product(s) to ${status}`, 'success');
+    showToast(`Updated ${selectedIds.length - failed} product(s) to ${status}`, 'success');
     setSelectedIds([]);
   };
 

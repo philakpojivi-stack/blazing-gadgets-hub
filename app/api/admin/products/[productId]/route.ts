@@ -1,0 +1,148 @@
+import { NextResponse } from 'next/server';
+import { requireAdmin, logAdminActivity } from '@/lib/admin-auth';
+import { createAdminClient } from '@/lib/supabase/admin';
+import {
+  buildProductPayload,
+  parseCostPrice,
+  syncProductCost,
+  syncProductImages,
+  uniqueSlug,
+  validateProductInput,
+  imageUrlList,
+  type SaveProductInput,
+} from '@/lib/admin-products';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+type RouteContext = { params: { productId: string } };
+
+/**
+ * PATCH /api/admin/products/:productId — update a product (fields, images, cost).
+ * Body: { product: {...}, images: string[], costPrice?: number }
+ * A body of { status } alone is also accepted (publish / unpublish).
+ */
+export async function PATCH(request: Request, context: RouteContext) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
+  const productId = context.params.productId;
+  if (!productId) {
+    return NextResponse.json({ error: 'Product id is required.' }, { status: 400 });
+  }
+
+  let body: Partial<SaveProductInput> & { status?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+
+  try {
+    // Status-only update (publish / unpublish from the products list).
+    if (body.status !== undefined && !body.product) {
+      const status = body.status === 'active' ? 'active' : 'draft';
+      const { error } = await admin
+        .from('products')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', productId);
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+      await logAdminActivity(auth.admin.userId, 'product.status', 'product', productId, { status });
+      return NextResponse.json({ ok: true, status });
+    }
+
+    const input = body.product || {};
+    const validationError = validateProductInput(input);
+    if (validationError) {
+      return NextResponse.json({ error: validationError }, { status: 400 });
+    }
+
+    const cost = parseCostPrice(body.costPrice);
+    if (!cost.ok) {
+      return NextResponse.json({ error: cost.error }, { status: 400 });
+    }
+
+    const status = input.status === 'active' ? 'active' : 'draft';
+
+    const slug = await uniqueSlug(
+      (typeof input.slug === 'string' && input.slug) || (typeof input.title === 'string' ? input.title : '') || 'product',
+      productId
+    );
+    const payload = buildProductPayload(input, slug, status);
+
+    const { data: updated, error } = await admin
+      .from('products')
+      .update(payload)
+      .eq('id', productId)
+      .select('id, slug, status')
+      .single();
+    if (error || !updated) {
+      return NextResponse.json(
+        { error: error?.message || 'Product not found.' },
+        { status: error?.message?.includes('no rows') ? 404 : 500 }
+      );
+    }
+
+    if (Array.isArray(body.images)) {
+      const imageError = await syncProductImages(productId, imageUrlList(body.images));
+      if (imageError) {
+        return NextResponse.json(
+          { error: `Product updated, but images could not be saved: ${imageError}`, partial: true },
+          { status: 207 }
+        );
+      }
+    }
+
+    const costError = await syncProductCost(productId, cost.value);
+    if (costError) {
+      return NextResponse.json(
+        { error: `Product updated, but cost price could not be saved: ${costError}`, partial: true },
+        { status: 207 }
+      );
+    }
+
+    await logAdminActivity(auth.admin.userId, 'product.update', 'product', productId, {
+      title: payload.title,
+      status,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      id: productId,
+      slug: updated.slug,
+      status: updated.status,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Could not update the product.' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * DELETE /api/admin/products/:productId — remove a product.
+ * product_images rows are removed by ON DELETE CASCADE.
+ */
+export async function DELETE(_request: Request, context: RouteContext) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
+  const productId = context.params.productId;
+  if (!productId) {
+    return NextResponse.json({ error: 'Product id is required.' }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin.from('products').delete().eq('id', productId);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  await logAdminActivity(auth.admin.userId, 'product.delete', 'product', productId, {});
+  return NextResponse.json({ ok: true });
+}
