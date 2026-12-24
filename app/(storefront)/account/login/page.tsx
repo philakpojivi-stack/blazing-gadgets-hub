@@ -31,6 +31,7 @@ export default function AccountLoginPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'signup') setMode('signup');
     const err = params.get('error');
     if (err === 'confirmation_failed') {
       setErrorMessage('We could not confirm your email link. It may have expired — try signing in or request a new link.');
