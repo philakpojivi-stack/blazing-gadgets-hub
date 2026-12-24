@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useToast } from '@/context/ToastContext';
+import { useAutoSave, type UseAutoSaveResult } from '@/hooks/useAutoSave';
+import { readDraft } from '@/lib/admin-drafts';
+import { saveStorefrontContent } from '@/lib/storefront-admin';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { ImageUrlInput } from '@/components/admin/ImageUrlInput';
 import {
@@ -39,6 +43,15 @@ const POLICY_OPTIONS: { key: PolicySlug; label: string }[] = [
   { key: 'privacy', label: 'Privacy' },
   { key: 'terms', label: 'Terms & Conditions' },
 ];
+
+const DRAFT_KEYS = {
+  about: 'bg_draft_v1_storefront_about',
+  faq: 'bg_draft_v1_storefront_faq',
+  contact: 'bg_draft_v1_storefront_contact',
+  policies: 'bg_draft_v1_storefront_policies',
+} as const;
+
+const savePageContent = saveStorefrontContent;
 
 function TextArea({
   label,
@@ -76,7 +89,16 @@ export function PagesEditor() {
   const [policyKey, setPolicyKey] = useState<PolicySlug>('shipping');
 
   const loadAll = useCallback(async () => {
+    const draftAbout = readDraft<AboutContent>(DRAFT_KEYS.about);
+    const draftFaq = readDraft<FaqContent>(DRAFT_KEYS.faq);
+    const draftContact = readDraft<ContactContent>(DRAFT_KEYS.contact);
+    const draftPolicies = readDraft<PoliciesContent>(DRAFT_KEYS.policies);
+
     if (!isSupabaseConfigured()) {
+      if (draftAbout) setAbout(draftAbout);
+      if (draftFaq) setFaq(draftFaq);
+      if (draftContact) setContact(draftContact);
+      if (draftPolicies) setPolicies(draftPolicies);
       setLoading(false);
       return;
     }
@@ -95,13 +117,23 @@ export function PagesEditor() {
           row.content,
         ])
       );
-      setAbout(mergePageContent<AboutContent>(DEFAULT_ABOUT_CONTENT, bySlug.get('about') ?? null));
-      setFaq(mergePageContent<FaqContent>(DEFAULT_FAQ_CONTENT, bySlug.get('faq') ?? null));
+      setAbout(
+        draftAbout ??
+          mergePageContent<AboutContent>(DEFAULT_ABOUT_CONTENT, bySlug.get('about') ?? null)
+      );
+      setFaq(
+        draftFaq ?? mergePageContent<FaqContent>(DEFAULT_FAQ_CONTENT, bySlug.get('faq') ?? null)
+      );
       setContact(
-        mergePageContent<ContactContent>(DEFAULT_CONTACT_CONTENT, bySlug.get('contact') ?? null)
+        draftContact ??
+          mergePageContent<ContactContent>(DEFAULT_CONTACT_CONTENT, bySlug.get('contact') ?? null)
       );
       setPolicies(
-        mergePageContent<PoliciesContent>(DEFAULT_POLICIES_CONTENT, bySlug.get('policies') ?? null)
+        draftPolicies ??
+          mergePageContent<PoliciesContent>(
+            DEFAULT_POLICIES_CONTENT,
+            bySlug.get('policies') ?? null
+          )
       );
     } catch (err) {
       showToast(
@@ -117,31 +149,60 @@ export function PagesEditor() {
     void loadAll();
   }, [loadAll]);
 
-  const savePage = async (slug: string, title: string, content: unknown) => {
-    if (!isSupabaseConfigured()) {
-      showToast('Connect Supabase to save storefront pages', 'error');
-      return;
-    }
+  const aboutAuto = useAutoSave<AboutContent>({
+    storageKey: DRAFT_KEYS.about,
+    value: about,
+    enabled: !loading,
+    save: (value) => savePageContent('about', 'About', value),
+  });
+  const faqAuto = useAutoSave<FaqContent>({
+    storageKey: DRAFT_KEYS.faq,
+    value: faq,
+    enabled: !loading,
+    save: (value) => savePageContent('faq', 'FAQ', value),
+  });
+  const contactAuto = useAutoSave<ContactContent>({
+    storageKey: DRAFT_KEYS.contact,
+    value: contact,
+    enabled: !loading,
+    save: (value) => savePageContent('contact', 'Contact', value),
+  });
+  const policiesAuto = useAutoSave<PoliciesContent>({
+    storageKey: DRAFT_KEYS.policies,
+    value: policies,
+    enabled: !loading,
+    save: (value) => savePageContent('policies', 'Policies', value),
+  });
+
+  const savePage = async (slug: string, title: string, auto: UseAutoSaveResult) => {
     setSavingSlug(slug);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from('page_content').upsert(
-        {
-          slug,
-          title,
-          content,
-          is_published: true,
-        },
-        { onConflict: 'slug' }
-      );
-      if (error) throw error;
-      showToast(`${title} saved`, 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : `Failed to save ${title}`, 'error');
+      const ok = await auto.saveNow();
+      if (ok) showToast(`${title} saved`, 'success');
     } finally {
       setSavingSlug(null);
     }
   };
+
+  const saveControl = (
+    slug: string,
+    title: string,
+    label: string,
+    auto: UseAutoSaveResult
+  ) => (
+    <div className="flex flex-col items-end gap-1.5">
+      <Button
+        type="button"
+        variant="primary"
+        isLoading={savingSlug === slug}
+        onClick={() => void savePage(slug, title, auto)}
+      >
+        <Save className="w-4 h-4" />
+        {label}
+      </Button>
+      <AutoSaveStatus status={auto.status} error={auto.error} onRetry={() => void auto.saveNow()} />
+    </div>
+  );
 
   if (loading) {
     return (
@@ -168,15 +229,7 @@ export function PagesEditor() {
               .
             </p>
           </div>
-          <Button
-            type="button"
-            variant="primary"
-            isLoading={savingSlug === 'about'}
-            onClick={() => void savePage('about', 'About', about)}
-          >
-            <Save className="w-4 h-4" />
-            Save About Page
-          </Button>
+          {saveControl('about', 'About', 'Save About Page', aboutAuto)}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -340,15 +393,7 @@ export function PagesEditor() {
               .
             </p>
           </div>
-          <Button
-            type="button"
-            variant="primary"
-            isLoading={savingSlug === 'faq'}
-            onClick={() => void savePage('faq', 'FAQ', faq)}
-          >
-            <Save className="w-4 h-4" />
-            Save FAQ
-          </Button>
+          {saveControl('faq', 'FAQ', 'Save FAQ', faqAuto)}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -478,15 +523,7 @@ export function PagesEditor() {
               .
             </p>
           </div>
-          <Button
-            type="button"
-            variant="primary"
-            isLoading={savingSlug === 'contact'}
-            onClick={() => void savePage('contact', 'Contact', contact)}
-          >
-            <Save className="w-4 h-4" />
-            Save Contact Page
-          </Button>
+          {saveControl('contact', 'Contact', 'Save Contact Page', contactAuto)}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -596,15 +633,7 @@ export function PagesEditor() {
               Edit shipping, returns, warranty, privacy and terms content.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="primary"
-            isLoading={savingSlug === 'policies'}
-            onClick={() => void savePage('policies', 'Policies', policies)}
-          >
-            <Save className="w-4 h-4" />
-            Save Policies
-          </Button>
+          {saveControl('policies', 'Policies', 'Save Policies', policiesAuto)}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

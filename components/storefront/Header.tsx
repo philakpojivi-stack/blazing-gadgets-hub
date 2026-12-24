@@ -129,7 +129,10 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
   const { user } = useAuth();
 
   const topCategories = categories.filter((c) => !c.parent_id);
-  const utilityLinks = navLinks.filter(
+  // Autosaved drafts can briefly keep a link whose label or href was cleared
+  // mid-typing; never render empty/broken links on the storefront.
+  const visibleLinks = navLinks.filter((link) => link.label.trim() && link.href.trim());
+  const utilityLinks = visibleLinks.filter(
     (link) => !/^(home|shop|categories)$/i.test(link.label.trim())
   );
   const whatsappHref = settings.whatsapp_number
@@ -602,7 +605,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
 
               <div className="flex-1 overflow-y-auto px-5 py-5">
                 <nav aria-label="Mobile navigation" className="space-y-0.5">
-                  {navLinks.map((link) => (
+                  {visibleLinks.map((link) => (
                     <Link
                       key={`${link.label}-${link.href}`}
                       href={link.href}

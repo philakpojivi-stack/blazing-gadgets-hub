@@ -1,13 +1,16 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ImageIcon, Save, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useToast } from '@/context/ToastContext';
+import { useAutoSave } from '@/hooks/useAutoSave';
+import { clearDraft, readDraft, writeDraft } from '@/lib/admin-drafts';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { formatCurrency, slugify } from '@/lib/utils';
 import type { AvailabilityStatus, Category, Product, ProductSpecification } from '@/types';
@@ -51,12 +54,198 @@ const AVAILABILITY_OPTIONS: Array<{ value: AvailabilityStatus; label: string }> 
   { value: 'out_of_stock', label: 'Out of Stock' },
 ];
 
+interface ProductFormValues {
+  title: string;
+  slug: string;
+  brand: string;
+  sku: string;
+  categoryId: string;
+  status: 'draft' | 'active';
+  isFeatured: boolean;
+  availabilityStatus: AvailabilityStatus;
+  price: string;
+  costPrice: string;
+  salePrice: string;
+  stock: string;
+  trackInventory: boolean;
+  allowBackorders: boolean;
+  shortDescription: string;
+  description: string;
+  keyFeatures: string;
+  useCases: string;
+  compatibility: string;
+  packageContents: string;
+  specifications: string;
+  warrantyInfo: string;
+  deliveryInfo: string;
+  supplierNote: string;
+  tags: string;
+  metaTitle: string;
+  metaDescription: string;
+  images: string[];
+}
+
+function validateProductValues(v: ProductFormValues, targetStatus: 'draft' | 'active'): string | null {
+  if (!v.title.trim()) return 'Product title is required.';
+  if (!v.slug.trim()) return 'URL slug is required.';
+  const numericPrice = Number(v.price);
+  if (!Number.isFinite(numericPrice) || numericPrice < 0) return 'Enter a valid retail price.';
+  if (v.costPrice.trim() !== '') {
+    const numericCost = Number(v.costPrice);
+    if (!Number.isFinite(numericCost) || numericCost < 0) {
+      return 'Enter a valid cost price (0 or more).';
+    }
+  }
+  if (targetStatus === 'active') {
+    if (!v.shortDescription.trim()) return 'Add a short description before publishing.';
+    if (linesToList(v.keyFeatures).length === 0) return 'Add at least one key benefit/feature.';
+    if (!v.description.trim()) return 'Add a detailed description before publishing.';
+  }
+  if (v.salePrice.trim()) {
+    const sp = Number(v.salePrice);
+    if (!Number.isFinite(sp) || sp < 0) return 'Enter a valid discounted price.';
+    if (sp >= numericPrice) return 'Discounted price must be lower than the retail price.';
+  }
+  return null;
+}
+
+function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | 'active') {
+  return {
+    product: {
+      title: v.title.trim(),
+      slug: v.slug.trim(),
+      brand: v.brand.trim(),
+      sku: v.sku.trim(),
+      category_id: v.categoryId || null,
+      status: targetStatus,
+      is_featured: v.isFeatured,
+      availability_status: v.availabilityStatus,
+      price: Number(v.price),
+      sale_price: v.salePrice.trim() ? Number(v.salePrice) : null,
+      stock_quantity: Math.max(0, Math.floor(Number(v.stock) || 0)),
+      track_inventory: v.trackInventory,
+      allow_backorders: v.allowBackorders,
+      short_description: v.shortDescription.trim(),
+      description: v.description.trim(),
+      key_features: linesToList(v.keyFeatures),
+      use_cases: linesToList(v.useCases),
+      compatibility: linesToList(v.compatibility),
+      package_contents: linesToList(v.packageContents),
+      specifications: textToSpecs(v.specifications),
+      warranty_info: v.warrantyInfo.trim(),
+      delivery_info: v.deliveryInfo.trim(),
+      supplier_note: v.supplierNote.trim(),
+      tags: v.tags,
+      meta_title: v.metaTitle.trim(),
+      meta_description: v.metaDescription.trim(),
+    },
+    images: v.images,
+    costPrice: v.costPrice.trim() === '' ? null : Number(v.costPrice),
+  };
+}
+
 interface ProductFormProps {
   productId?: string;
 }
 
 /** Unsaved new-product work is kept here so a page refresh never loses it. */
 const DRAFT_KEY = 'bg_new_product_draft';
+const productDraftKey = (productId: string) => `bg_draft_v1_product_${productId}`;
+
+const BLANK_PRODUCT_VALUES: ProductFormValues = {
+  title: '',
+  slug: '',
+  brand: '',
+  sku: '',
+  categoryId: '',
+  status: 'draft',
+  isFeatured: false,
+  availabilityStatus: 'in_stock',
+  price: '',
+  costPrice: '',
+  salePrice: '',
+  stock: '0',
+  trackInventory: true,
+  allowBackorders: false,
+  shortDescription: '',
+  description: '',
+  keyFeatures: '',
+  useCases: '',
+  compatibility: '',
+  packageContents: '',
+  specifications: '',
+  warrantyInfo: '',
+  deliveryInfo: '',
+  supplierNote: '',
+  tags: '',
+  metaTitle: '',
+  metaDescription: '',
+  images: [],
+};
+
+const DRAFT_STRING_KEYS = [
+  'title',
+  'slug',
+  'brand',
+  'sku',
+  'categoryId',
+  'price',
+  'costPrice',
+  'salePrice',
+  'stock',
+  'shortDescription',
+  'description',
+  'keyFeatures',
+  'useCases',
+  'compatibility',
+  'packageContents',
+  'specifications',
+  'warrantyInfo',
+  'deliveryInfo',
+  'supplierNote',
+  'tags',
+  'metaTitle',
+  'metaDescription',
+] as const;
+
+const DRAFT_BOOLEAN_KEYS = ['isFeatured', 'trackInventory', 'allowBackorders'] as const;
+
+/** Safely coerce a stored draft (any JSON shape) into partial form values. */
+function normalizeProductDraft(raw: unknown): Partial<ProductFormValues> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const d = raw as Record<string, unknown>;
+  const out: Partial<ProductFormValues> = {};
+  for (const key of DRAFT_STRING_KEYS) {
+    if (typeof d[key] === 'string') out[key] = d[key] as string;
+  }
+  for (const key of DRAFT_BOOLEAN_KEYS) {
+    if (typeof d[key] === 'boolean') out[key] = d[key] as boolean;
+  }
+  if (d.status === 'draft' || d.status === 'active') out.status = d.status;
+  if (
+    d.availabilityStatus === 'in_stock' ||
+    d.availabilityStatus === 'supplier_available' ||
+    d.availabilityStatus === 'out_of_stock'
+  ) {
+    out.availabilityStatus = d.availabilityStatus;
+  }
+  if (Array.isArray(d.images)) {
+    out.images = d.images.filter((item): item is string => typeof item === 'string');
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+async function patchProduct(
+  productId: string,
+  values: ProductFormValues,
+  targetStatus: 'draft' | 'active'
+): Promise<Response> {
+  return fetch(`/api/admin/products/${productId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(buildProductSaveRequest(values, targetStatus)),
+  });
+}
 
 export function ProductForm({ productId }: ProductFormProps) {
   const router = useRouter();
@@ -96,12 +285,105 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const draftHydratedRef = useRef(false);
 
   const primaryCategories = useMemo(
     () => categories.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order),
     [categories]
   );
+
+  const formValues = useMemo<ProductFormValues>(
+    () => ({
+      title,
+      slug,
+      brand,
+      sku,
+      categoryId,
+      status,
+      isFeatured,
+      availabilityStatus,
+      price,
+      costPrice,
+      salePrice,
+      stock,
+      trackInventory,
+      allowBackorders,
+      shortDescription,
+      description,
+      keyFeatures,
+      useCases,
+      compatibility,
+      packageContents,
+      specifications,
+      warrantyInfo,
+      deliveryInfo,
+      supplierNote,
+      tags,
+      metaTitle,
+      metaDescription,
+      images,
+    }),
+    [
+      title,
+      slug,
+      brand,
+      sku,
+      categoryId,
+      status,
+      isFeatured,
+      availabilityStatus,
+      price,
+      costPrice,
+      salePrice,
+      stock,
+      trackInventory,
+      allowBackorders,
+      shortDescription,
+      description,
+      keyFeatures,
+      useCases,
+      compatibility,
+      packageContents,
+      specifications,
+      warrantyInfo,
+      deliveryInfo,
+      supplierNote,
+      tags,
+      metaTitle,
+      metaDescription,
+      images,
+    ]
+  );
+
+  const applyValues = useCallback((values: Partial<ProductFormValues>) => {
+    if (values.title !== undefined) setTitle(values.title);
+    if (values.slug !== undefined) setSlug(values.slug);
+    if (values.brand !== undefined) setBrand(values.brand);
+    if (values.sku !== undefined) setSku(values.sku);
+    if (values.categoryId !== undefined) setCategoryId(values.categoryId);
+    if (values.status !== undefined) setStatus(values.status);
+    if (values.isFeatured !== undefined) setIsFeatured(values.isFeatured);
+    if (values.availabilityStatus !== undefined) setAvailabilityStatus(values.availabilityStatus);
+    if (values.price !== undefined) setPrice(values.price);
+    if (values.costPrice !== undefined) setCostPrice(values.costPrice);
+    if (values.salePrice !== undefined) setSalePrice(values.salePrice);
+    if (values.stock !== undefined) setStock(values.stock);
+    if (values.trackInventory !== undefined) setTrackInventory(values.trackInventory);
+    if (values.allowBackorders !== undefined) setAllowBackorders(values.allowBackorders);
+    if (values.shortDescription !== undefined) setShortDescription(values.shortDescription);
+    if (values.description !== undefined) setDescription(values.description);
+    if (values.keyFeatures !== undefined) setKeyFeatures(values.keyFeatures);
+    if (values.useCases !== undefined) setUseCases(values.useCases);
+    if (values.compatibility !== undefined) setCompatibility(values.compatibility);
+    if (values.packageContents !== undefined) setPackageContents(values.packageContents);
+    if (values.specifications !== undefined) setSpecifications(values.specifications);
+    if (values.warrantyInfo !== undefined) setWarrantyInfo(values.warrantyInfo);
+    if (values.deliveryInfo !== undefined) setDeliveryInfo(values.deliveryInfo);
+    if (values.supplierNote !== undefined) setSupplierNote(values.supplierNote);
+    if (values.tags !== undefined) setTags(values.tags);
+    if (values.metaTitle !== undefined) setMetaTitle(values.metaTitle);
+    if (values.metaDescription !== undefined) setMetaDescription(values.metaDescription);
+    if (values.images !== undefined) setImages(values.images);
+  }, []);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) {
@@ -110,55 +392,6 @@ export function ProductForm({ productId }: ProductFormProps) {
     }
     let active = true;
     const supabase = createClient();
-
-    // Restore an unsaved draft (new products only) before anything else.
-    if (!productId) {
-      try {
-        const raw = window.localStorage.getItem(DRAFT_KEY);
-        if (raw) {
-          const d = JSON.parse(raw) as Record<string, unknown>;
-          const s = (key: string): string => (typeof d[key] === 'string' ? (d[key] as string) : '');
-          const b = (key: string): boolean => d[key] === true;
-          setTitle(s('title'));
-          setSlug(s('slug'));
-          setBrand(s('brand'));
-          setSku(s('sku'));
-          setCategoryId(s('categoryId'));
-          setStatus(d['status'] === 'active' ? 'active' : 'draft');
-          setIsFeatured(b('isFeatured'));
-          setAvailabilityStatus(
-            (['in_stock', 'supplier_available', 'out_of_stock'].includes(s('availabilityStatus'))
-              ? s('availabilityStatus')
-              : 'in_stock') as AvailabilityStatus
-          );
-          setPrice(s('price'));
-          setCostPrice(s('costPrice'));
-          setSalePrice(s('salePrice'));
-          setStock(s('stock') || '0');
-          setTrackInventory(d['trackInventory'] !== false);
-          setAllowBackorders(b('allowBackorders'));
-          setShortDescription(s('shortDescription'));
-          setDescription(s('description'));
-          setKeyFeatures(s('keyFeatures'));
-          setUseCases(s('useCases'));
-          setCompatibility(s('compatibility'));
-          setPackageContents(s('packageContents'));
-          setSpecifications(s('specifications'));
-          setWarrantyInfo(s('warrantyInfo'));
-          setDeliveryInfo(s('deliveryInfo'));
-          setSupplierNote(s('supplierNote'));
-          setTags(s('tags'));
-          setMetaTitle(s('metaTitle'));
-          setMetaDescription(s('metaDescription'));
-          if (Array.isArray(d['images'])) {
-            setImages((d['images'] as unknown[]).filter((v): v is string => typeof v === 'string'));
-          }
-        }
-      } catch {
-        // Corrupt draft — ignore it.
-      }
-      draftHydratedRef.current = true;
-    }
 
     const load = async () => {
       const { data: catData } = await supabase
@@ -180,49 +413,61 @@ export function ProductForm({ productId }: ProductFormProps) {
           return;
         }
         const p = product as Product;
-        setTitle(p.title || '');
-        setSlug(p.slug || '');
-        setBrand(p.brand || '');
-        setSku(p.sku || '');
-        setCategoryId(p.category_id || '');
-        setStatus((p.status as 'draft' | 'active') === 'active' ? 'active' : 'draft');
-        setIsFeatured(Boolean(p.is_featured));
-        setAvailabilityStatus((p.availability_status as AvailabilityStatus) || 'in_stock');
-        setPrice(String(p.price ?? ''));
+        let costValue = '';
         {
           const { data: costRow } = await supabase
             .from('product_costs')
             .select('cost_price')
             .eq('product_id', productId)
             .maybeSingle();
-          setCostPrice(
+          if (!active) return;
+          costValue =
             costRow && costRow.cost_price !== null && costRow.cost_price !== undefined
               ? String(costRow.cost_price)
-              : ''
-          );
+              : '';
         }
-        setSalePrice(p.sale_price !== null && p.sale_price !== undefined ? String(p.sale_price) : '');
-        setStock(String(p.stock_quantity ?? 0));
-        setTrackInventory(p.track_inventory !== false);
-        setAllowBackorders(Boolean(p.allow_backorders));
-        setShortDescription(p.short_description || '');
-        setDescription(p.description || '');
-        setKeyFeatures(listToLines(p.key_features));
-        setUseCases(listToLines(p.use_cases));
-        setCompatibility(listToLines(p.compatibility));
-        setPackageContents(listToLines(p.package_contents));
-        setSpecifications(specsToText(p.specifications));
-        setWarrantyInfo(p.warranty_info || '');
-        setDeliveryInfo(p.delivery_info || '');
-        setSupplierNote(p.supplier_note || '');
-        setTags((p.tags ?? []).join(', '));
-        setMetaTitle(p.meta_title || '');
-        setMetaDescription(p.meta_description || '');
-        setImages(
-          [...(p.images ?? [])]
+        const loaded: ProductFormValues = {
+          title: p.title || '',
+          slug: p.slug || '',
+          brand: p.brand || '',
+          sku: p.sku || '',
+          categoryId: p.category_id || '',
+          status: (p.status as 'draft' | 'active') === 'active' ? 'active' : 'draft',
+          isFeatured: Boolean(p.is_featured),
+          availabilityStatus: (p.availability_status as AvailabilityStatus) || 'in_stock',
+          price: String(p.price ?? ''),
+          costPrice: costValue,
+          salePrice: p.sale_price !== null && p.sale_price !== undefined ? String(p.sale_price) : '',
+          stock: String(p.stock_quantity ?? 0),
+          trackInventory: p.track_inventory !== false,
+          allowBackorders: Boolean(p.allow_backorders),
+          shortDescription: p.short_description || '',
+          description: p.description || '',
+          keyFeatures: listToLines(p.key_features),
+          useCases: listToLines(p.use_cases),
+          compatibility: listToLines(p.compatibility),
+          packageContents: listToLines(p.package_contents),
+          specifications: specsToText(p.specifications),
+          warrantyInfo: p.warranty_info || '',
+          deliveryInfo: p.delivery_info || '',
+          supplierNote: p.supplier_note || '',
+          tags: (p.tags ?? []).join(', '),
+          metaTitle: p.meta_title || '',
+          metaDescription: p.meta_description || '',
+          images: [...(p.images ?? [])]
             .sort((a, b) => a.sort_order - b.sort_order)
-            .map((img) => img.image_url)
+            .map((img) => img.image_url),
+        };
+        // Unsaved local edits (from a refresh or accidental navigation) win
+        // over the server copy and are autosaved once the form is visible.
+        const draft = normalizeProductDraft(
+          readDraft<Partial<ProductFormValues>>(productDraftKey(productId))
         );
+        applyValues(draft ? { ...loaded, ...draft } : loaded);
+      } else {
+        // New-product drafts only exist on this device until first save.
+        const draft = normalizeProductDraft(readDraft<Partial<ProductFormValues>>(DRAFT_KEY));
+        if (draft) applyValues(draft);
       }
       if (active) setLoading(false);
     };
@@ -231,84 +476,39 @@ export function ProductForm({ productId }: ProductFormProps) {
     return () => {
       active = false;
     };
-  }, [productId, showToast]);
+  }, [applyValues, productId, showToast]);
 
-  // Persist unsaved new-product work to localStorage so an accidental reload
-  // or navigation never loses the form contents.
+  // New products: mirror every change to a local draft; nothing is written to
+  // the storefront database until the admin explicitly saves or publishes.
   useEffect(() => {
-    if (isEdit || loading || !draftHydratedRef.current) return;
+    if (isEdit || loading) return;
     const timer = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(
-          DRAFT_KEY,
-          JSON.stringify({
-            title,
-            slug,
-            brand,
-            sku,
-            categoryId,
-            status,
-            isFeatured,
-            availabilityStatus,
-            price,
-            costPrice,
-            salePrice,
-            stock,
-            trackInventory,
-            allowBackorders,
-            shortDescription,
-            description,
-            keyFeatures,
-            useCases,
-            compatibility,
-            packageContents,
-            specifications,
-            warrantyInfo,
-            deliveryInfo,
-            supplierNote,
-            tags,
-            metaTitle,
-            metaDescription,
-            images,
-          })
-        );
-      } catch {
-        // Storage may be unavailable (private mode) — saving still works.
+      if (JSON.stringify(formValues) === JSON.stringify(BLANK_PRODUCT_VALUES)) {
+        clearDraft(DRAFT_KEY);
+      } else {
+        writeDraft(DRAFT_KEY, formValues);
       }
-    }, 400);
+    }, 250);
     return () => window.clearTimeout(timer);
-  }, [
-    isEdit,
-    loading,
-    title,
-    slug,
-    brand,
-    sku,
-    categoryId,
-    status,
-    isFeatured,
-    availabilityStatus,
-    price,
-    costPrice,
-    salePrice,
-    stock,
-    trackInventory,
-    allowBackorders,
-    shortDescription,
-    description,
-    keyFeatures,
-    useCases,
-    compatibility,
-    packageContents,
-    specifications,
-    warrantyInfo,
-    deliveryInfo,
-    supplierNote,
-    tags,
-    metaTitle,
-    metaDescription,
-    images,
-  ]);
+  }, [formValues, isEdit, loading]);
+
+  // Existing products: autosave server-side (debounced) once the form is valid.
+  const auto = useAutoSave<ProductFormValues>({
+    storageKey: productId ? productDraftKey(productId) : 'bg_draft_v1_product',
+    value: formValues,
+    enabled: isEdit && !loading && Boolean(productId),
+    validate: (values) => validateProductValues(values, values.status),
+    save: async (values) => {
+      if (!productId) return;
+      const res = await patchProduct(productId, values, values.status);
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string }
+        | null;
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || 'Could not autosave product changes.');
+      }
+    },
+  });
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -342,29 +542,8 @@ export function ProductForm({ productId }: ProductFormProps) {
     }
   };
 
-  const validate = (targetStatus: 'draft' | 'active'): string | null => {
-    if (!title.trim()) return 'Product title is required.';
-    if (!slug.trim()) return 'URL slug is required.';
-    const numericPrice = Number(price);
-    if (!Number.isFinite(numericPrice) || numericPrice < 0) return 'Enter a valid retail price.';
-    if (costPrice.trim() !== '') {
-      const numericCost = Number(costPrice);
-      if (!Number.isFinite(numericCost) || numericCost < 0) {
-        return 'Enter a valid cost price (0 or more).';
-      }
-    }
-    if (targetStatus === 'active') {
-      if (!shortDescription.trim()) return 'Add a short description before publishing.';
-      if (linesToList(keyFeatures).length === 0) return 'Add at least one key benefit/feature.';
-      if (!description.trim()) return 'Add a detailed description before publishing.';
-    }
-    if (salePrice.trim()) {
-      const sp = Number(salePrice);
-      if (!Number.isFinite(sp) || sp < 0) return 'Enter a valid discounted price.';
-      if (sp >= numericPrice) return 'Discounted price must be lower than the retail price.';
-    }
-    return null;
-  };
+  const validate = (targetStatus: 'draft' | 'active'): string | null =>
+    validateProductValues(formValues, targetStatus);
 
   const handleSave = async (targetStatus: 'draft' | 'active') => {
     const validationError = validate(targetStatus);
@@ -378,45 +557,20 @@ export function ProductForm({ productId }: ProductFormProps) {
     }
     setSaving(true);
     try {
-      const payload = {
-        product: {
-          title: title.trim(),
-          slug: slug.trim(),
-          brand: brand.trim(),
-          sku: sku.trim(),
-          category_id: categoryId || null,
-          status: targetStatus,
-          is_featured: isFeatured,
-          availability_status: availabilityStatus,
-          price: Number(price),
-          sale_price: salePrice.trim() ? Number(salePrice) : null,
-          stock_quantity: Math.max(0, Math.floor(Number(stock) || 0)),
-          track_inventory: trackInventory,
-          allow_backorders: allowBackorders,
-          short_description: shortDescription.trim(),
-          description: description.trim(),
-          key_features: linesToList(keyFeatures),
-          use_cases: linesToList(useCases),
-          compatibility: linesToList(compatibility),
-          package_contents: linesToList(packageContents),
-          specifications: textToSpecs(specifications),
-          warranty_info: warrantyInfo.trim(),
-          delivery_info: deliveryInfo.trim(),
-          supplier_note: supplierNote.trim(),
-          tags,
-          meta_title: metaTitle.trim(),
-          meta_description: metaDescription.trim(),
-        },
-        images,
-        costPrice: costPrice.trim() === '' ? null : Number(costPrice),
-      };
+      if (isEdit) {
+        // A manual Save always wins: cancel any pending debounce, wait for an
+        // in-flight autosave to finish, and cancel anything it queued.
+        auto.cancelPending();
+        await auto.waitForIdle();
+        auto.cancelPending();
+      }
 
       const res = await fetch(
         isEdit ? `/api/admin/products/${productId}` : '/api/admin/products',
         {
           method: isEdit ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(buildProductSaveRequest(formValues, targetStatus)),
         }
       );
       const data = (await res.json().catch(() => null)) as {
@@ -436,13 +590,8 @@ export function ProductForm({ productId }: ProductFormProps) {
         return;
       }
 
-      if (!isEdit) {
-        try {
-          window.localStorage.removeItem(DRAFT_KEY);
-        } catch {
-          // Ignore storage errors.
-        }
-      }
+      clearDraft(isEdit && productId ? productDraftKey(productId) : DRAFT_KEY);
+      if (isEdit) auto.markSaved();
 
       showToast(
         targetStatus === 'active'
@@ -523,14 +672,27 @@ export function ProductForm({ productId }: ProductFormProps) {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
-          <Button type="button" variant="outline" isLoading={saving} onClick={() => handleSave('draft')}>
-            Save Draft
-          </Button>
-          <Button type="button" variant="primary" isLoading={saving} onClick={() => handleSave('active')}>
-            <Save className="w-4 h-4" />
-            {status === 'active' && isEdit ? 'Save & Keep Published' : 'Publish Product'}
-          </Button>
+        <div className="flex flex-col items-start gap-1.5 sm:items-end">
+          <div className="flex items-center gap-2.5">
+            <Button type="button" variant="outline" isLoading={saving} onClick={() => handleSave('draft')}>
+              Save Draft
+            </Button>
+            <Button type="button" variant="primary" isLoading={saving} onClick={() => handleSave('active')}>
+              <Save className="w-4 h-4" />
+              {status === 'active' && isEdit ? 'Save & Keep Published' : 'Publish Product'}
+            </Button>
+          </div>
+          {isEdit ? (
+            <AutoSaveStatus
+              status={auto.status}
+              error={auto.error}
+              onRetry={() => void auto.saveNow()}
+            />
+          ) : (
+            <span className="text-[12px] font-medium text-text-secondary">
+              Draft kept on this device until you publish
+            </span>
+          )}
         </div>
       </div>
 
@@ -575,7 +737,7 @@ export function ProductForm({ productId }: ProductFormProps) {
                   <option value={primary.id}>{primary.name}</option>
                   {children.map((child) => (
                     <option key={child.id} value={child.id}>
-                      {'\u00A0\u00A0'}— {child.name}
+                      {'\u00A0\u00A0'}Ã¢â‚¬â€ {child.name}
                     </option>
                   ))}
                 </React.Fragment>
@@ -620,7 +782,7 @@ export function ProductForm({ productId }: ProductFormProps) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Input
-            label="Retail Price (₦)"
+            label="Retail Price (Ã¢â€šÂ¦)"
             type="number"
             min="0"
             step="0.01"
@@ -628,7 +790,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             onChange={(e) => setPrice(e.target.value)}
           />
           <Input
-            label="Cost Price (₦)"
+            label="Cost Price (Ã¢â€šÂ¦)"
             type="number"
             min="0"
             step="0.01"
@@ -637,7 +799,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             hint="Admin-only cost used for profit."
           />
           <Input
-            label="Discounted Price (₦, optional)"
+            label="Discounted Price (Ã¢â€šÂ¦, optional)"
             type="number"
             min="0"
             step="0.01"
@@ -714,8 +876,8 @@ export function ProductForm({ productId }: ProductFormProps) {
               onChange={(e) => setStatus(e.target.value as 'draft' | 'active')}
               className="w-full h-11 px-3 rounded-xl border border-border-subtle bg-white text-[14px] text-text-primary focus:outline-none focus:border-royal_purple"
             >
-              <option value="draft">Draft — hidden from storefront</option>
-              <option value="active">Active — visible on storefront</option>
+              <option value="draft">Draft Ã¢â‚¬â€ hidden from storefront</option>
+              <option value="active">Active Ã¢â‚¬â€ visible on storefront</option>
             </select>
           </div>
         </div>
@@ -770,10 +932,10 @@ export function ProductForm({ productId }: ProductFormProps) {
         <label className="flex flex-col items-center justify-center border-2 border-dashed border-border-subtle rounded-xl p-8 cursor-pointer hover:border-royal_purple/50 transition-colors">
           <Upload className="w-7 h-7 text-royal_purple mb-2" />
           <span className="text-[14px] font-semibold text-text-primary">
-            {uploading ? 'Uploading…' : 'Click to upload product images'}
+            {uploading ? 'UploadingÃ¢â‚¬Â¦' : 'Click to upload product images'}
           </span>
           <span className="text-[12px] text-text-secondary mt-1">
-            PNG, JPG or WebP — the first image is the main image
+            PNG, JPG or WebP Ã¢â‚¬â€ the first image is the main image
           </span>
           <input
             type="file"
@@ -813,7 +975,7 @@ export function ProductForm({ productId }: ProductFormProps) {
         ) : (
           <div className="flex items-center gap-2 text-[13px] text-text-secondary">
             <ImageIcon className="w-4 h-4" /> No images uploaded yet. Upload the actual product
-            photo — never use random stock images that misrepresent the product.
+            photo Ã¢â‚¬â€ never use random stock images that misrepresent the product.
           </div>
         )}
       </div>
@@ -824,7 +986,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             Product Framework Details
           </h2>
           <p className={`${helperClass} mt-1`}>
-            Enter one item per line. Leave blank rather than guessing — never invent compatibility,
+            Enter one item per line. Leave blank rather than guessing Ã¢â‚¬â€ never invent compatibility,
             runtime, capacity or warranty claims.
           </p>
         </div>
@@ -928,7 +1090,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             rows={2}
             value={supplierNote}
             onChange={(e) => setSupplierNote(e.target.value)}
-            placeholder="e.g. Sourced from verified supplier — confirm availability before dispatch"
+            placeholder="e.g. Sourced from verified supplier Ã¢â‚¬â€ confirm availability before dispatch"
             className="w-full p-3 rounded-xl border border-border-subtle text-[13.5px] focus:outline-none focus:border-royal_purple"
           />
         </div>

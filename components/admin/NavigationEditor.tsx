@@ -1,16 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useToast } from '@/context/ToastContext';
+import { useAutoSave } from '@/hooks/useAutoSave';
+import { readDraft } from '@/lib/admin-drafts';
+import { saveStorefrontContent } from '@/lib/storefront-admin';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   DEFAULT_NAVIGATION_CONTENT,
   mergePageContent,
   type NavigationContent,
 } from '@/lib/storefront-content';
+
+const DRAFT_KEY = 'bg_draft_v1_storefront_navigation';
 
 export function NavigationEditor() {
   const { showToast } = useToast();
@@ -24,7 +30,12 @@ export function NavigationEditor() {
   useEffect(() => {
     let active = true;
     const load = async () => {
+      const draft = readDraft<NavigationContent>(DRAFT_KEY);
       if (!isSupabaseConfigured()) {
+        if (active && draft) {
+          setLinks(draft.links);
+          setUi(draft.ui);
+        }
         setLoading(false);
         return;
       }
@@ -36,10 +47,10 @@ export function NavigationEditor() {
           .eq('slug', 'navigation')
           .maybeSingle();
         if (error) throw error;
-        if (active && data?.content) {
+        if (active) {
           const merged = mergePageContent<NavigationContent>(
             DEFAULT_NAVIGATION_CONTENT,
-            data.content
+            draft ?? data?.content ?? null
           );
           setLinks(merged.links);
           setUi(merged.ui);
@@ -50,6 +61,10 @@ export function NavigationEditor() {
             err instanceof Error ? err.message : 'Could not load navigation',
             'error'
           );
+          if (draft) {
+            setLinks(draft.links);
+            setUi(draft.ui);
+          }
         }
       } finally {
         if (active) setLoading(false);
@@ -67,39 +82,23 @@ export function NavigationEditor() {
     );
   };
 
-  const saveNavigation = async () => {
-    const cleaned = links
-      .map((link) => ({ label: link.label.trim(), href: link.href.trim() }))
-      .filter((link) => link.label && link.href);
+  const navigationContent = useMemo<NavigationContent>(
+    () => ({ links, ui }),
+    [links, ui]
+  );
 
-    if (!isSupabaseConfigured()) {
-      showToast('Connect Supabase to save navigation', 'error');
-      return;
-    }
+  const auto = useAutoSave<NavigationContent>({
+    storageKey: DRAFT_KEY,
+    value: navigationContent,
+    enabled: !loading,
+    save: (value) => saveStorefrontContent('navigation', 'Navigation', value),
+  });
+
+  const saveNavigation = async () => {
     setSaving(true);
     try {
-      const supabase = createClient();
-      const cleanedUi = Object.fromEntries(
-        Object.entries(ui).map(([key, value]) => [key, String(value ?? '').trim()])
-      ) as unknown as NavigationContent['ui'];
-      const { error } = await supabase.from('page_content').upsert(
-        {
-          slug: 'navigation',
-          title: 'Navigation',
-          content: { links: cleaned, ui: cleanedUi },
-          is_published: true,
-        },
-        { onConflict: 'slug' }
-      );
-      if (error) throw error;
-      setLinks(cleaned);
-      setUi(cleanedUi);
-      showToast('Header navigation saved', 'success');
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Failed to save navigation',
-        'error'
-      );
+      const ok = await auto.saveNow();
+      if (ok) showToast('Header navigation saved', 'success');
     } finally {
       setSaving(false);
     }
@@ -124,15 +123,22 @@ export function NavigationEditor() {
             <code>/products?category=power-and-solar-solutions</code>.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="primary"
-          isLoading={saving}
-          onClick={() => void saveNavigation()}
-        >
-          <Save className="w-4 h-4" />
-          Save Navigation
-        </Button>
+        <div className="flex flex-col items-end gap-1.5">
+          <Button
+            type="button"
+            variant="primary"
+            isLoading={saving}
+            onClick={() => void saveNavigation()}
+          >
+            <Save className="w-4 h-4" />
+            Save Navigation
+          </Button>
+          <AutoSaveStatus
+            status={auto.status}
+            error={auto.error}
+            onRetry={() => void auto.saveNow()}
+          />
+        </div>
       </div>
 
       <div className="space-y-3">

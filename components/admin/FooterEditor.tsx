@@ -4,7 +4,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useToast } from '@/context/ToastContext';
+import { useAutoSave } from '@/hooks/useAutoSave';
+import { readDraft } from '@/lib/admin-drafts';
+import { saveStorefrontContent } from '@/lib/storefront-admin';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   DEFAULT_FOOTER_CONTENT,
@@ -12,6 +16,8 @@ import {
   type FooterContent,
   type NavLinkItem,
 } from '@/lib/storefront-content';
+
+const DRAFT_KEY = 'bg_draft_v1_storefront_footer';
 
 const textareaClass =
   'w-full p-3 rounded-lg border border-border-subtle text-[14px] bg-white text-text-primary focus:outline-none focus:border-royal_purple';
@@ -92,7 +98,9 @@ export function FooterEditor() {
   const [content, setContent] = useState<FooterContent>(DEFAULT_FOOTER_CONTENT);
 
   const load = useCallback(async () => {
+    const draft = readDraft<FooterContent>(DRAFT_KEY);
     if (!isSupabaseConfigured()) {
+      if (draft) setContent(mergePageContent<FooterContent>(DEFAULT_FOOTER_CONTENT, draft));
       setLoading(false);
       return;
     }
@@ -104,9 +112,15 @@ export function FooterEditor() {
         .eq('slug', 'footer')
         .maybeSingle();
       if (error) throw error;
-      setContent(mergePageContent<FooterContent>(DEFAULT_FOOTER_CONTENT, data?.content ?? null));
+      setContent(
+        mergePageContent<FooterContent>(
+          DEFAULT_FOOTER_CONTENT,
+          draft ?? data?.content ?? null
+        )
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not load footer content', 'error');
+      if (draft) setContent(mergePageContent<FooterContent>(DEFAULT_FOOTER_CONTENT, draft));
     } finally {
       setLoading(false);
     }
@@ -116,38 +130,18 @@ export function FooterEditor() {
     void load();
   }, [load]);
 
+  const auto = useAutoSave<FooterContent>({
+    storageKey: DRAFT_KEY,
+    value: content,
+    enabled: !loading,
+    save: (value) => saveStorefrontContent('footer', 'Footer', value),
+  });
+
   const save = async () => {
-    if (!isSupabaseConfigured()) {
-      showToast('Connect Supabase to save footer content', 'error');
-      return;
-    }
     setSaving(true);
     try {
-      const supabase = createClient();
-      const cleaned: FooterContent = {
-        ...content,
-        companyLinks: content.companyLinks
-          .map((l) => ({ label: l.label.trim(), href: l.href.trim() }))
-          .filter((l) => l.label && l.href),
-        helpLinks: content.helpLinks
-          .map((l) => ({ label: l.label.trim(), href: l.href.trim() }))
-          .filter((l) => l.label && l.href),
-        payments: content.payments.map((p) => p.trim()).filter(Boolean),
-      };
-      const { error } = await supabase.from('page_content').upsert(
-        {
-          slug: 'footer',
-          title: 'Footer',
-          content: cleaned,
-          is_published: true,
-        },
-        { onConflict: 'slug' }
-      );
-      if (error) throw error;
-      setContent(cleaned);
-      showToast('Footer saved', 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to save footer', 'error');
+      const ok = await auto.saveNow();
+      if (ok) showToast('Footer saved', 'success');
     } finally {
       setSaving(false);
     }
@@ -171,10 +165,17 @@ export function FooterEditor() {
             Shop categories in the footer come automatically from your live categories.
           </p>
         </div>
-        <Button type="button" variant="primary" isLoading={saving} onClick={() => void save()}>
-          <Save className="w-4 h-4" />
-          Save Footer
-        </Button>
+        <div className="flex flex-col items-end gap-1.5">
+          <Button type="button" variant="primary" isLoading={saving} onClick={() => void save()}>
+            <Save className="w-4 h-4" />
+            Save Footer
+          </Button>
+          <AutoSaveStatus
+            status={auto.status}
+            error={auto.error}
+            onRetry={() => void auto.saveNow()}
+          />
+        </div>
       </div>
 
       <div className="space-y-2">

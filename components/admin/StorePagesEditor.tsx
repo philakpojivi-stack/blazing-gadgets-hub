@@ -4,7 +4,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useToast } from '@/context/ToastContext';
+import { useAutoSave, type UseAutoSaveResult } from '@/hooks/useAutoSave';
+import { readDraft } from '@/lib/admin-drafts';
+import { saveStorefrontContent } from '@/lib/storefront-admin';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   DEFAULT_CART_CONTENT,
@@ -31,6 +35,16 @@ const iconBtnClass =
   'h-11 px-3 rounded-lg border border-border-subtle text-text-secondary hover:text-destructive hover:border-destructive/40 cursor-pointer inline-flex items-center justify-center shrink-0';
 
 type SectionKey = 'shop' | 'product' | 'cart' | 'checkout' | 'order';
+
+const DRAFT_KEYS: Record<SectionKey, string> = {
+  shop: 'bg_draft_v1_storefront_shop',
+  product: 'bg_draft_v1_storefront_product',
+  cart: 'bg_draft_v1_storefront_cart',
+  checkout: 'bg_draft_v1_storefront_checkout',
+  order: 'bg_draft_v1_storefront_order',
+};
+
+const savePageContent = saveStorefrontContent;
 
 const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: 'shop', label: 'Shop & Categories' },
@@ -92,7 +106,18 @@ export function StorePagesEditor() {
   const [order, setOrder] = useState<OrderContent>(DEFAULT_ORDER_CONTENT);
 
   const load = useCallback(async () => {
+    const draftShop = readDraft<ShopContent>(DRAFT_KEYS.shop);
+    const draftProduct = readDraft<ProductContent>(DRAFT_KEYS.product);
+    const draftCart = readDraft<CartContent>(DRAFT_KEYS.cart);
+    const draftCheckout = readDraft<CheckoutContent>(DRAFT_KEYS.checkout);
+    const draftOrder = readDraft<OrderContent>(DRAFT_KEYS.order);
+
     if (!isSupabaseConfigured()) {
+      if (draftShop) setShop(draftShop);
+      if (draftProduct) setProduct(draftProduct);
+      if (draftCart) setCart(draftCart);
+      if (draftCheckout) setCheckout(draftCheckout);
+      if (draftOrder) setOrder(draftOrder);
       setLoading(false);
       return;
     }
@@ -109,18 +134,28 @@ export function StorePagesEditor() {
           row.content,
         ])
       );
-      setShop(mergePageContent<ShopContent>(DEFAULT_SHOP_CONTENT, bySlug.get('shop') ?? null));
+      setShop(
+        draftShop ?? mergePageContent<ShopContent>(DEFAULT_SHOP_CONTENT, bySlug.get('shop') ?? null)
+      );
       setProduct(
-        mergePageContent<ProductContent>(DEFAULT_PRODUCT_CONTENT, bySlug.get('product') ?? null)
+        draftProduct ??
+          mergePageContent<ProductContent>(DEFAULT_PRODUCT_CONTENT, bySlug.get('product') ?? null)
       );
-      setCart(mergePageContent<CartContent>(DEFAULT_CART_CONTENT, bySlug.get('cart') ?? null));
+      setCart(
+        draftCart ??
+          mergePageContent<CartContent>(DEFAULT_CART_CONTENT, bySlug.get('cart') ?? null)
+      );
       setCheckout(
-        mergePageContent<CheckoutContent>(
-          DEFAULT_CHECKOUT_CONTENT,
-          bySlug.get('checkout') ?? null
-        )
+        draftCheckout ??
+          mergePageContent<CheckoutContent>(
+            DEFAULT_CHECKOUT_CONTENT,
+            bySlug.get('checkout') ?? null
+          )
       );
-      setOrder(mergePageContent<OrderContent>(DEFAULT_ORDER_CONTENT, bySlug.get('order') ?? null));
+      setOrder(
+        draftOrder ??
+          mergePageContent<OrderContent>(DEFAULT_ORDER_CONTENT, bySlug.get('order') ?? null)
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not load storefront copy', 'error');
     } finally {
@@ -132,52 +167,70 @@ export function StorePagesEditor() {
     void load();
   }, [load]);
 
+  const shopAuto = useAutoSave<ShopContent>({
+    storageKey: DRAFT_KEYS.shop,
+    value: shop,
+    enabled: !loading,
+    save: (value) => savePageContent('shop', 'Shop Pages', value),
+  });
+  const productAuto = useAutoSave<ProductContent>({
+    storageKey: DRAFT_KEYS.product,
+    value: product,
+    enabled: !loading,
+    save: (value) => savePageContent('product', 'Product Page', value),
+  });
+  const cartAuto = useAutoSave<CartContent>({
+    storageKey: DRAFT_KEYS.cart,
+    value: cart,
+    enabled: !loading,
+    save: (value) => savePageContent('cart', 'Cart Page', value),
+  });
+  const checkoutAuto = useAutoSave<CheckoutContent>({
+    storageKey: DRAFT_KEYS.checkout,
+    value: checkout,
+    enabled: !loading,
+    save: (value) => savePageContent('checkout', 'Checkout', value),
+  });
+  const orderAuto = useAutoSave<OrderContent>({
+    storageKey: DRAFT_KEYS.order,
+    value: order,
+    enabled: !loading,
+    save: (value) => savePageContent('order', 'Order Pages', value),
+  });
+
   const saveSection = async (
     key: SectionKey,
     title: string,
-    content: unknown
+    auto: UseAutoSaveResult
   ) => {
-    if (!isSupabaseConfigured()) {
-      showToast('Connect Supabase to save storefront copy', 'error');
-      return;
-    }
     setSaving(key);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from('page_content').upsert(
-        {
-          slug: key,
-          title,
-          content,
-          is_published: true,
-        },
-        { onConflict: 'slug' }
-      );
-      if (error) throw error;
-      showToast(`${title} saved`, 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : `Failed to save ${title}`, 'error');
+      const ok = await auto.saveNow();
+      if (ok) showToast(`${title} saved`, 'success');
     } finally {
       setSaving(null);
     }
   };
 
-  const saveButton = (key: SectionKey, title: string, content: unknown) => (
-    <Button
-      type="button"
-      variant="primary"
-      isLoading={saving === key}
-      onClick={() => void saveSection(key, title, content)}
-    >
-      <Save className="w-4 h-4" />
-      Save {title}
-    </Button>
+  const saveButton = (key: SectionKey, title: string, auto: UseAutoSaveResult) => (
+    <div className="flex flex-col items-end gap-1.5">
+      <Button
+        type="button"
+        variant="primary"
+        isLoading={saving === key}
+        onClick={() => void saveSection(key, title, auto)}
+      >
+        <Save className="w-4 h-4" />
+        Save {title}
+      </Button>
+      <AutoSaveStatus status={auto.status} error={auto.error} onRetry={() => void auto.saveNow()} />
+    </div>
   );
 
   if (loading) {
     return (
       <div className="bg-white rounded-xl border border-border-subtle shadow-card p-10 text-center text-[14px] text-text-secondary">
-        Loading storefront copy…
+        Loading storefront copyâ€¦
       </div>
     );
   }
@@ -223,7 +276,7 @@ export function StorePagesEditor() {
                 Headings, breadcrumbs, result counts and empty-state copy for product listings, search, deals and the categories page.
               </p>
             </div>
-            {saveButton('shop', 'Shop Pages', shop)}
+            {saveButton('shop', 'Shop Pages', shopAuto)}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="All Products Title" value={shop.allProductsTitle} onChange={(v) => setShopField('allProductsTitle', v)} />
@@ -265,7 +318,7 @@ export function StorePagesEditor() {
                 Section headings, buttons, notes and empty-state text on product detail pages. Product-specific data (title, description, specs, warranty) is edited per product.
               </p>
             </div>
-            {saveButton('product', 'Product Page', product)}
+            {saveButton('product', 'Product Page', productAuto)}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Breadcrumb Shop Label" value={product.breadcrumbShopLabel} onChange={(v) => setProductField('breadcrumbShopLabel', v)} />
@@ -360,7 +413,7 @@ export function StorePagesEditor() {
               <h2 className="font-display text-[22px] font-bold text-text-primary">Cart Page</h2>
               <p className="text-[13px] text-text-secondary">Shopping cart headings, empty state and summary copy.</p>
             </div>
-            {saveButton('cart', 'Cart Page', cart)}
+            {saveButton('cart', 'Cart Page', cartAuto)}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Page Title" value={cart.title} onChange={(v) => setCartField('title', v)} />
@@ -384,7 +437,7 @@ export function StorePagesEditor() {
                 Checkout headings, step labels, payment notices and summary notes. Bank details and payment keys are configured in Brand &amp; Settings.
               </p>
             </div>
-            {saveButton('checkout', 'Checkout', checkout)}
+            {saveButton('checkout', 'Checkout', checkoutAuto)}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Page Title" value={checkout.title} onChange={(v) => setCheckoutField('title', v)} />
@@ -421,7 +474,7 @@ export function StorePagesEditor() {
                 Copy for order lookup, access notices, payment status messages and confirmation sections.
               </p>
             </div>
-            {saveButton('order', 'Order Pages', order)}
+            {saveButton('order', 'Order Pages', orderAuto)}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Lookup Title" value={order.lookupTitle} onChange={(v) => setOrderField('lookupTitle', v)} />

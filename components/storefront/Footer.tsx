@@ -34,6 +34,10 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
         payments: content.payments ?? DEFAULT_FOOTER_CONTENT.payments,
       }
     : DEFAULT_FOOTER_CONTENT;
+  // Autosaved drafts may temporarily include blank rows; skip them when rendering.
+  const companyLinks = copy.companyLinks.filter((link) => link.label?.trim() && link.href?.trim());
+  const helpLinks = copy.helpLinks.filter((link) => link.label?.trim() && link.href?.trim());
+  const payments = copy.payments.filter((label) => label?.trim());
 
   const socialLinks = [
     { href: settings.social_instagram, label: 'Instagram', Icon: Instagram },
@@ -167,7 +171,7 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
               {copy.companyTitle}
             </h3>
             <ul className="space-y-2.5 text-[13.5px]">
-              {copy.companyLinks.map((link, idx) => (
+              {companyLinks.map((link, idx) => (
                 <li key={`${link.href}-${idx}`}>
                   <Link
                     href={link.href}
@@ -186,7 +190,7 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
               {copy.helpTitle}
             </h3>
             <ul className="space-y-2.5 text-[13.5px]">
-              {copy.helpLinks.map((link, idx) => (
+              {helpLinks.map((link, idx) => (
                 <li key={`${link.href}-${idx}`}>
                   <Link
                     href={link.href}
@@ -222,7 +226,7 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
             &copy; {year} {settings.site_name}. {copy.rightsText}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {copy.payments.map((label, idx) => (
+            {payments.map((label, idx) => (
               <span
                 key={`${label}-${idx}`}
                 className="rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/65"

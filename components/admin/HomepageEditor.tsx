@@ -1,10 +1,14 @@
 ﻿'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Edit2, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useToast } from '@/context/ToastContext';
+import { useAutoSave } from '@/hooks/useAutoSave';
+import { clearDraft, readDraft, writeDraft } from '@/lib/admin-drafts';
+import { saveStorefrontContent } from '@/lib/storefront-admin';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { ImageUrlInput } from '@/components/admin/ImageUrlInput';
 import { HomepageCopyEditor } from '@/components/admin/HomepageCopyEditor';
@@ -14,6 +18,12 @@ import {
   type HomepageContent,
 } from '@/lib/storefront-content';
 import type { HeroSlide, PromoBanner, SocialPost, Testimonial } from '@/types';
+
+const HOME_COPY_DRAFT_KEY = 'bg_draft_v1_storefront_home';
+const SLIDE_FORM_DRAFT_KEY = 'bg_draft_v1_home_slide_form';
+const BANNER_FORM_DRAFT_KEY = 'bg_draft_v1_home_banner_form';
+const TESTIMONIAL_FORM_DRAFT_KEY = 'bg_draft_v1_home_testimonial_form';
+const SOCIAL_FORM_DRAFT_KEY = 'bg_draft_v1_home_social_form';
 
 const textareaClass =
   'w-full p-3 rounded-lg border border-border-subtle text-[14px] bg-white text-text-primary focus:outline-none focus:border-royal_purple';
@@ -169,9 +179,51 @@ export function HomepageEditor() {
   const [homeCopy, setHomeCopy] = useState<HomepageContent>(DEFAULT_HOMEPAGE_CONTENT);
   const [savingCopy, setSavingCopy] = useState(false);
 
+  // Baselines let us tell whether a form was actually edited, so opening the
+  // editor never writes a pointless draft and saved values clear their draft.
+  const slideBaselineRef = useRef(JSON.stringify(emptySlideForm()));
+  const bannerBaselineRef = useRef(JSON.stringify(emptyBannerForm()));
+  const testimonialBaselineRef = useRef(JSON.stringify(emptyTestimonialForm()));
+  const socialBaselineRef = useRef(JSON.stringify(emptySocialForm()));
+
   const loadAll = useCallback(async () => {
+    const draftCopy = readDraft<HomepageContent>(HOME_COPY_DRAFT_KEY);
+    const draftSlide = readDraft<{ editingId: string | null; form: SlideForm }>(
+      SLIDE_FORM_DRAFT_KEY
+    );
+    const draftBanner = readDraft<{ form: BannerForm }>(BANNER_FORM_DRAFT_KEY);
+    const draftTestimonial = readDraft<{ editingId: string | null; form: TestimonialForm }>(
+      TESTIMONIAL_FORM_DRAFT_KEY
+    );
+    const draftSocial = readDraft<{ editingId: string | null; form: SocialForm }>(
+      SOCIAL_FORM_DRAFT_KEY
+    );
+
     if (!isSupabaseConfigured()) {
-      setHomeCopy(DEFAULT_HOMEPAGE_CONTENT);
+      setHomeCopy(draftCopy ?? DEFAULT_HOMEPAGE_CONTENT);
+      if (draftSlide?.form) {
+        setEditingSlideId(draftSlide.editingId);
+        const form = { ...emptySlideForm(), ...draftSlide.form };
+        slideBaselineRef.current = JSON.stringify(form);
+        setSlideForm(form);
+      }
+      if (draftBanner?.form) {
+        const form = { ...emptyBannerForm(), ...draftBanner.form };
+        bannerBaselineRef.current = JSON.stringify(form);
+        setBannerForm(form);
+      }
+      if (draftTestimonial?.form) {
+        setEditingTestimonialId(draftTestimonial.editingId);
+        const form = { ...emptyTestimonialForm(), ...draftTestimonial.form };
+        testimonialBaselineRef.current = JSON.stringify(form);
+        setTestimonialForm(form);
+      }
+      if (draftSocial?.form) {
+        setEditingSocialId(draftSocial.editingId);
+        const form = { ...emptySocialForm(), ...draftSocial.form };
+        socialBaselineRef.current = JSON.stringify(form);
+        setSocialForm(form);
+      }
       setLoading(false);
       return;
     }
@@ -190,17 +242,67 @@ export function HomepageEditor() {
           supabase.from('page_content').select('content').eq('slug', 'home').maybeSingle(),
         ]);
 
-      setSlides((slidesRes.data ?? []) as HeroSlide[]);
+      const loadedSlides = (slidesRes.data ?? []) as HeroSlide[];
       const loadedBanner = (bannerRes.data as PromoBanner | null) ?? null;
+      const loadedTestimonials = (testimonialsRes.data ?? []) as Testimonial[];
+      const loadedSocial = (socialRes.data ?? []) as SocialPost[];
+
+      setSlides(loadedSlides);
       setBanner(loadedBanner);
-      setBannerForm(loadedBanner ? bannerToForm(loadedBanner) : emptyBannerForm());
-      setTestimonials((testimonialsRes.data ?? []) as Testimonial[]);
-      setSocialPosts((socialRes.data ?? []) as SocialPost[]);
+      const nextBannerForm = draftBanner?.form
+        ? { ...emptyBannerForm(), ...draftBanner.form }
+        : loadedBanner
+          ? bannerToForm(loadedBanner)
+          : emptyBannerForm();
+      bannerBaselineRef.current = JSON.stringify(nextBannerForm);
+      setBannerForm(nextBannerForm);
+
+      setTestimonials(loadedTestimonials);
+      if (draftTestimonial?.form) {
+        const validEditingId =
+          draftTestimonial.editingId &&
+          loadedTestimonials.some((item) => item.id === draftTestimonial.editingId)
+            ? draftTestimonial.editingId
+            : null;
+        const form = { ...emptyTestimonialForm(), ...draftTestimonial.form };
+        setEditingTestimonialId(validEditingId);
+        testimonialBaselineRef.current = JSON.stringify(form);
+        setTestimonialForm(form);
+      }
+
+      setSocialPosts(loadedSocial);
+      if (draftSocial?.form) {
+        const validEditingId =
+          draftSocial.editingId && loadedSocial.some((item) => item.id === draftSocial.editingId)
+            ? draftSocial.editingId
+            : null;
+        const form = { ...emptySocialForm(), ...draftSocial.form };
+        setEditingSocialId(validEditingId);
+        socialBaselineRef.current = JSON.stringify(form);
+        setSocialForm(form);
+      }
+
+      if (draftSlide?.form) {
+        const validEditingId =
+          draftSlide.editingId && loadedSlides.some((item) => item.id === draftSlide.editingId)
+            ? draftSlide.editingId
+            : null;
+        const form = { ...emptySlideForm(loadedSlides.length), ...draftSlide.form };
+        setEditingSlideId(validEditingId);
+        slideBaselineRef.current = JSON.stringify(form);
+        setSlideForm(form);
+      } else {
+        const freshSlideForm = emptySlideForm(loadedSlides.length);
+        slideBaselineRef.current = JSON.stringify(freshSlideForm);
+        setSlideForm(freshSlideForm);
+      }
+
       setHomeCopy(
-        mergePageContent<HomepageContent>(
-          DEFAULT_HOMEPAGE_CONTENT,
-          contentRes.data?.content ?? null
-        )
+        draftCopy ??
+          mergePageContent<HomepageContent>(
+            DEFAULT_HOMEPAGE_CONTENT,
+            contentRes.data?.content ?? null
+          )
       );
     } catch (err) {
       showToast(
@@ -215,6 +317,59 @@ export function HomepageEditor() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // Backend autosave for Homepage Copy & Sections.
+  const copyAuto = useAutoSave<HomepageContent>({
+    storageKey: HOME_COPY_DRAFT_KEY,
+    value: homeCopy,
+    enabled: !loading,
+    save: (value) => saveStorefrontContent('home', 'Homepage', value),
+  });
+
+  // Local drafts for the add/edit forms (hero slides, banner, testimonials,
+  // social posts) so partially typed entries survive a refresh or tab switch.
+  useEffect(() => {
+    if (loading) return;
+    const serialized = JSON.stringify(slideForm);
+    if (serialized === slideBaselineRef.current) {
+      clearDraft(SLIDE_FORM_DRAFT_KEY);
+    } else {
+      writeDraft(SLIDE_FORM_DRAFT_KEY, { editingId: editingSlideId, form: slideForm });
+    }
+  }, [loading, editingSlideId, slideForm]);
+
+  useEffect(() => {
+    if (loading) return;
+    const serialized = JSON.stringify(bannerForm);
+    if (serialized === bannerBaselineRef.current) {
+      clearDraft(BANNER_FORM_DRAFT_KEY);
+    } else {
+      writeDraft(BANNER_FORM_DRAFT_KEY, { form: bannerForm });
+    }
+  }, [loading, bannerForm]);
+
+  useEffect(() => {
+    if (loading) return;
+    const serialized = JSON.stringify(testimonialForm);
+    if (serialized === testimonialBaselineRef.current) {
+      clearDraft(TESTIMONIAL_FORM_DRAFT_KEY);
+    } else {
+      writeDraft(TESTIMONIAL_FORM_DRAFT_KEY, {
+        editingId: editingTestimonialId,
+        form: testimonialForm,
+      });
+    }
+  }, [loading, editingTestimonialId, testimonialForm]);
+
+  useEffect(() => {
+    if (loading) return;
+    const serialized = JSON.stringify(socialForm);
+    if (serialized === socialBaselineRef.current) {
+      clearDraft(SOCIAL_FORM_DRAFT_KEY);
+    } else {
+      writeDraft(SOCIAL_FORM_DRAFT_KEY, { editingId: editingSocialId, form: socialForm });
+    }
+  }, [loading, editingSocialId, socialForm]);
 
   // --------------------------------------------------------------------------
   // Hero slides
@@ -274,8 +429,11 @@ export function HomepageEditor() {
         );
         showToast('Hero slide added', 'success');
       }
+      const freshForm = emptySlideForm(slides.length + 1);
+      slideBaselineRef.current = JSON.stringify(freshForm);
       setEditingSlideId(null);
-      setSlideForm(emptySlideForm(slides.length + 1));
+      setSlideForm(freshForm);
+      clearDraft(SLIDE_FORM_DRAFT_KEY);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save slide', 'error');
     } finally {
@@ -284,8 +442,7 @@ export function HomepageEditor() {
   };
 
   const editSlide = (slide: HeroSlide) => {
-    setEditingSlideId(slide.id);
-    setSlideForm({
+    const nextForm: SlideForm = {
       image_url: slide.image_url,
       image_alt: slide.image_alt || '',
       eyebrow: slide.eyebrow || '',
@@ -297,7 +454,19 @@ export function HomepageEditor() {
       secondary_cta_link: slide.secondary_cta_link || '',
       sort_order: String(slide.sort_order),
       is_active: slide.is_active,
-    });
+    };
+    setEditingSlideId(slide.id);
+    slideBaselineRef.current = JSON.stringify(nextForm);
+    setSlideForm(nextForm);
+    clearDraft(SLIDE_FORM_DRAFT_KEY);
+  };
+
+  const cancelSlideEdit = () => {
+    const freshForm = emptySlideForm(slides.length);
+    setEditingSlideId(null);
+    slideBaselineRef.current = JSON.stringify(freshForm);
+    setSlideForm(freshForm);
+    clearDraft(SLIDE_FORM_DRAFT_KEY);
   };
 
   const deleteSlide = async (slide: HeroSlide) => {
@@ -308,8 +477,11 @@ export function HomepageEditor() {
       if (error) throw error;
       setSlides((prev) => prev.filter((item) => item.id !== slide.id));
       if (editingSlideId === slide.id) {
+        const freshForm = emptySlideForm(slides.length);
+        slideBaselineRef.current = JSON.stringify(freshForm);
         setEditingSlideId(null);
-        setSlideForm(emptySlideForm(slides.length));
+        setSlideForm(freshForm);
+        clearDraft(SLIDE_FORM_DRAFT_KEY);
       }
       showToast('Hero slide deleted', 'info');
     } catch (err) {
@@ -352,8 +524,12 @@ export function HomepageEditor() {
           .select('*')
           .single();
         if (error) throw error;
-        setBanner(data as PromoBanner);
-        setBannerForm(bannerToForm(data as PromoBanner));
+        const savedBanner = data as PromoBanner;
+        const savedForm = bannerToForm(savedBanner);
+        setBanner(savedBanner);
+        bannerBaselineRef.current = JSON.stringify(savedForm);
+        setBannerForm(savedForm);
+        clearDraft(BANNER_FORM_DRAFT_KEY);
         showToast('Promo banner updated', 'success');
       } else {
         const { data, error } = await supabase
@@ -362,8 +538,12 @@ export function HomepageEditor() {
           .select('*')
           .single();
         if (error) throw error;
-        setBanner(data as PromoBanner);
-        setBannerForm(bannerToForm(data as PromoBanner));
+        const savedBanner = data as PromoBanner;
+        const savedForm = bannerToForm(savedBanner);
+        setBanner(savedBanner);
+        bannerBaselineRef.current = JSON.stringify(savedForm);
+        setBannerForm(savedForm);
+        clearDraft(BANNER_FORM_DRAFT_KEY);
         showToast('Promo banner created', 'success');
       }
     } catch (err) {
@@ -380,8 +560,11 @@ export function HomepageEditor() {
       const supabase = createClient();
       const { error } = await supabase.from('promo_banners').delete().eq('id', banner.id);
       if (error) throw error;
+      const emptyForm = emptyBannerForm();
+      bannerBaselineRef.current = JSON.stringify(emptyForm);
       setBanner(null);
-      setBannerForm(emptyBannerForm());
+      setBannerForm(emptyForm);
+      clearDraft(BANNER_FORM_DRAFT_KEY);
       showToast('Promo banner removed', 'info');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to remove banner', 'error');
@@ -435,8 +618,11 @@ export function HomepageEditor() {
         setTestimonials((prev) => [...prev, data as Testimonial]);
         showToast('Testimonial added', 'success');
       }
+      const freshForm = emptyTestimonialForm();
+      testimonialBaselineRef.current = JSON.stringify(freshForm);
       setEditingTestimonialId(null);
-      setTestimonialForm(emptyTestimonialForm());
+      setTestimonialForm(freshForm);
+      clearDraft(TESTIMONIAL_FORM_DRAFT_KEY);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save testimonial', 'error');
     } finally {
@@ -445,14 +631,25 @@ export function HomepageEditor() {
   };
 
   const editTestimonial = (item: Testimonial) => {
-    setEditingTestimonialId(item.id);
-    setTestimonialForm({
+    const nextForm: TestimonialForm = {
       author_name: item.author_name,
       author_role: item.author_role || '',
       quote: item.quote,
       rating: String(item.rating),
       is_active: item.is_active,
-    });
+    };
+    setEditingTestimonialId(item.id);
+    testimonialBaselineRef.current = JSON.stringify(nextForm);
+    setTestimonialForm(nextForm);
+    clearDraft(TESTIMONIAL_FORM_DRAFT_KEY);
+  };
+
+  const cancelTestimonialEdit = () => {
+    const freshForm = emptyTestimonialForm();
+    setEditingTestimonialId(null);
+    testimonialBaselineRef.current = JSON.stringify(freshForm);
+    setTestimonialForm(freshForm);
+    clearDraft(TESTIMONIAL_FORM_DRAFT_KEY);
   };
 
   const deleteTestimonial = async (item: Testimonial) => {
@@ -463,8 +660,11 @@ export function HomepageEditor() {
       if (error) throw error;
       setTestimonials((prev) => prev.filter((row) => row.id !== item.id));
       if (editingTestimonialId === item.id) {
+        const freshForm = emptyTestimonialForm();
+        testimonialBaselineRef.current = JSON.stringify(freshForm);
         setEditingTestimonialId(null);
-        setTestimonialForm(emptyTestimonialForm());
+        setTestimonialForm(freshForm);
+        clearDraft(TESTIMONIAL_FORM_DRAFT_KEY);
       }
       showToast('Testimonial deleted', 'info');
     } catch (err) {
@@ -524,8 +724,11 @@ export function HomepageEditor() {
         );
         showToast('Social post added', 'success');
       }
+      const freshForm = emptySocialForm(socialPosts.length + 1);
+      socialBaselineRef.current = JSON.stringify(freshForm);
       setEditingSocialId(null);
-      setSocialForm(emptySocialForm(socialPosts.length + 1));
+      setSocialForm(freshForm);
+      clearDraft(SOCIAL_FORM_DRAFT_KEY);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save social post', 'error');
     } finally {
@@ -534,14 +737,25 @@ export function HomepageEditor() {
   };
 
   const editSocial = (item: SocialPost) => {
-    setEditingSocialId(item.id);
-    setSocialForm({
+    const nextForm: SocialForm = {
       image_url: item.image_url,
       caption: item.caption || '',
       link_url: item.link_url || '',
       sort_order: String(item.sort_order),
       is_active: item.is_active,
-    });
+    };
+    setEditingSocialId(item.id);
+    socialBaselineRef.current = JSON.stringify(nextForm);
+    setSocialForm(nextForm);
+    clearDraft(SOCIAL_FORM_DRAFT_KEY);
+  };
+
+  const cancelSocialEdit = () => {
+    const freshForm = emptySocialForm(socialPosts.length);
+    setEditingSocialId(null);
+    socialBaselineRef.current = JSON.stringify(freshForm);
+    setSocialForm(freshForm);
+    clearDraft(SOCIAL_FORM_DRAFT_KEY);
   };
 
   const deleteSocial = async (item: SocialPost) => {
@@ -552,8 +766,11 @@ export function HomepageEditor() {
       if (error) throw error;
       setSocialPosts((prev) => prev.filter((row) => row.id !== item.id));
       if (editingSocialId === item.id) {
+        const freshForm = emptySocialForm(socialPosts.length);
+        socialBaselineRef.current = JSON.stringify(freshForm);
         setEditingSocialId(null);
-        setSocialForm(emptySocialForm(socialPosts.length));
+        setSocialForm(freshForm);
+        clearDraft(SOCIAL_FORM_DRAFT_KEY);
       }
       showToast('Social post deleted', 'info');
     } catch (err) {
@@ -571,20 +788,8 @@ export function HomepageEditor() {
     }
     setSavingCopy(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.from('page_content').upsert(
-        {
-          slug: 'home',
-          title: 'Homepage',
-          content: homeCopy,
-          is_published: true,
-        },
-        { onConflict: 'slug' }
-      );
-      if (error) throw error;
-      showToast('Homepage copy saved', 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to save homepage copy', 'error');
+      const ok = await copyAuto.saveNow();
+      if (ok) showToast('Homepage copy saved', 'success');
     } finally {
       setSavingCopy(false);
     }
@@ -665,10 +870,7 @@ export function HomepageEditor() {
             {editingSlideId && (
               <button
                 type="button"
-                onClick={() => {
-                  setEditingSlideId(null);
-                  setSlideForm(emptySlideForm(slides.length));
-                }}
+                onClick={cancelSlideEdit}
                 className="text-[13px] text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 Cancel edit
@@ -904,10 +1106,7 @@ export function HomepageEditor() {
             {editingTestimonialId && (
               <button
                 type="button"
-                onClick={() => {
-                  setEditingTestimonialId(null);
-                  setTestimonialForm(emptyTestimonialForm());
-                }}
+                onClick={cancelTestimonialEdit}
                 className="text-[13px] text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 Cancel edit
@@ -1034,10 +1233,7 @@ export function HomepageEditor() {
             {editingSocialId && (
               <button
                 type="button"
-                onClick={() => {
-                  setEditingSocialId(null);
-                  setSocialForm(emptySocialForm(socialPosts.length));
-                }}
+                onClick={cancelSocialEdit}
                 className="text-[13px] text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 Cancel edit
@@ -1097,9 +1293,21 @@ export function HomepageEditor() {
               Edit the headings, labels, newsletter copy, and trust badges across the homepage.
             </p>
           </div>
-          <Button type="button" variant="primary" isLoading={savingCopy} onClick={() => void saveHomeCopy()}>
-            Save Homepage Copy
-          </Button>
+          <div className="flex flex-col items-end gap-1.5">
+            <Button
+              type="button"
+              variant="primary"
+              isLoading={savingCopy}
+              onClick={() => void saveHomeCopy()}
+            >
+              Save Homepage Copy
+            </Button>
+            <AutoSaveStatus
+              status={copyAuto.status}
+              error={copyAuto.error}
+              onRetry={() => void copyAuto.saveNow()}
+            />
+          </div>
         </div>
         <HomepageCopyEditor value={homeCopy} onChange={setHomeCopy} />
         <div className="flex justify-end pt-2">
