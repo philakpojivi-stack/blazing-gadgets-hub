@@ -26,12 +26,12 @@ interface HeroSliderProps {
   highlights?: string[];
 }
 
-const AUTOPLAY_MS = 6000;
+const AUTOPLAY_MS = 10000;
 
 /**
  * "Featured" top carousel — mirrors Correct Gadgets' hero:
  * a horizontal flex track translated by -100% per slide (slide/scroll, not a
- * fade), autoplay every 6s, pause on hover, swipe / drag to move slides,
+ * fade), autoplay every 10s, pause on hover, swipe / drag to move slides,
  * round prev/next buttons bottom-left/right and pill dots bottom-centre
  * (active dot grows to w-8).
  */
@@ -176,7 +176,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                       </p>
 
                       <h1
-                        className={`mx-auto mt-4 max-w-[20ch] font-display text-[clamp(1.9rem,4.1vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink-900 lg:mx-0 lg:max-w-[15ch] ${
+                        className={`mx-auto mt-4 line-clamp-3 max-w-[24ch] font-display text-[clamp(1.6rem,3.4vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink-900 lg:mx-0 lg:max-w-[20ch] ${
                           active ? '' : 'lg:translate-x-2 lg:opacity-0'
                         } transition-all duration-500`}
                       >

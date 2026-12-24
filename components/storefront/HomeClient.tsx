@@ -188,8 +188,8 @@ function buildHeroItems(
       return {
         id: `product-${product.id}`,
         eyebrow: product.brand ? `Featured · ${product.brand}` : 'Featured',
-        heading: heroHook(product),
-        subheading: heroSubheading(product),
+        heading: product.title,
+        subheading: heroHook(product) || heroSubheading(product),
         image_url: product.images?.[0]?.image_url || null,
         image_alt: product.title,
         cta_text: 'Shop Now',
