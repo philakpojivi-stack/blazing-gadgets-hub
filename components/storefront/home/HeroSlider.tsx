@@ -8,6 +8,8 @@ import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Sparkles } from 'l
 export interface HeroItem {
   id: string;
   eyebrow?: string | null;
+  /** Product name shown as a small label above the headline. */
+  productName?: string | null;
   heading: string;
   subheading?: string | null;
   image_url?: string | null;
@@ -175,8 +177,14 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                         {slide.eyebrow || 'Featured'}
                       </p>
 
+                      {slide.productName && (
+                        <p className="mx-auto mt-3 line-clamp-2 max-w-[34ch] text-[12.5px] font-semibold leading-snug text-ink-700 sm:text-[13.5px] lg:mx-0 lg:max-w-[38ch]">
+                          {slide.productName}
+                        </p>
+                      )}
+
                       <h1
-                        className={`mx-auto mt-4 line-clamp-3 max-w-[24ch] font-display text-[clamp(1.6rem,3.4vw,2.75rem)] font-bold leading-[1.08] tracking-[-0.03em] text-ink-900 lg:mx-0 lg:max-w-[20ch] ${
+                        className={`mx-auto mt-4 line-clamp-3 max-w-[20ch] font-display text-[clamp(1.9rem,4.1vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink-900 lg:mx-0 lg:max-w-[15ch] ${
                           active ? '' : 'lg:translate-x-2 lg:opacity-0'
                         } transition-all duration-500`}
                       >
