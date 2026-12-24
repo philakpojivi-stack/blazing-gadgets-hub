@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   ChevronDown,
   ChevronRight,
@@ -114,6 +114,15 @@ function SearchTrigger({ onClick }: { onClick: () => void }) {
   );
 }
 
+function CategoryParamSync({ onChange }: { onChange: (slug: string | null) => void }) {
+  const searchParams = useSearchParams();
+  const category = searchParams.get('category');
+  useEffect(() => {
+    onChange(category);
+  }, [category, onChange]);
+  return null;
+}
+
 export function Header({ settings, navLinks = [], navUi, categories = [] }: HeaderProps) {
   const ui = {
     ...DEFAULT_NAVIGATION_CONTENT.ui,
@@ -124,6 +133,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const { itemCount, openCart, cartIconRef, cartBadgeControls, showPlusOne } = useCart();
   const { user } = useAuth();
@@ -138,6 +148,12 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
   const whatsappHref = settings.whatsapp_number
     ? `https://wa.me/${settings.whatsapp_number.replace(/\D/g, '').replace(/^0/, '234')}`
     : null;
+
+  const isCategorySelected = (cat: Category) =>
+    pathname.startsWith('/products') &&
+    Boolean(activeCategory) &&
+    (activeCategory === cat.slug ||
+      categories.some((child) => child.parent_id === cat.id && child.slug === activeCategory));
   const primaryLinks = [
     { label: 'Home', href: '/' },
     { label: 'Deals', href: '/deals' },
@@ -249,6 +265,10 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
           </div>
         </div>
       )}
+
+      <Suspense fallback={null}>
+        <CategoryParamSync onChange={setActiveCategory} />
+      </Suspense>
 
       {/* ============ Header ============ */}
       <header
@@ -464,20 +484,32 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   />
                 </button>
 
-                {topCategories.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    href={`/products?category=${cat.slug}`}
-                    onClick={() => setCategoriesOpen(false)}
-                    className="group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium text-ink-700 transition-colors hover:bg-brand-50 hover:text-brand-700"
-                  >
-                    <CategoryIcon
-                      slug={cat.slug}
-                      className="h-4 w-4 text-ink-400 transition-colors group-hover:text-brand-600"
-                    />
-                    {cat.name}
-                  </Link>
-                ))}
+                {topCategories.map((cat) => {
+                  const selected = isCategorySelected(cat);
+                  return (
+                    <Link
+                      key={cat.id}
+                      href={`/products?category=${cat.slug}`}
+                      onClick={() => setCategoriesOpen(false)}
+                      aria-current={selected ? 'page' : undefined}
+                      className={`group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] transition-colors ${
+                        selected
+                          ? 'bg-brand-600 font-semibold text-white shadow-sm ring-1 ring-brand-600'
+                          : 'font-medium text-ink-700 hover:bg-brand-50 hover:text-brand-700'
+                      }`}
+                    >
+                      <CategoryIcon
+                        slug={cat.slug}
+                        className={`h-4 w-4 transition-colors ${
+                          selected
+                            ? 'text-white'
+                            : 'text-ink-400 group-hover:text-brand-600'
+                        }`}
+                      />
+                      {cat.name}
+                    </Link>
+                  );
+                })}
 
               </div>
 
@@ -517,36 +549,60 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                           {topCategories.map((cat) => {
                             const children = categories.filter((c) => c.parent_id === cat.id);
+                            const selected = isCategorySelected(cat);
                             return (
                               <div
                                 key={cat.id}
-                                className="rounded-xl border border-ink-100 bg-ink-50/60 p-3.5 transition-colors hover:border-brand-200 hover:bg-brand-50/40"
+                                className={`rounded-xl border p-3.5 transition-colors ${
+                                  selected
+                                    ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600'
+                                    : 'border-ink-100 bg-ink-50/60 hover:border-brand-200 hover:bg-brand-50/40'
+                                }`}
                               >
                                 <Link
                                   href={`/products?category=${cat.slug}`}
                                   onClick={() => setCategoriesOpen(false)}
                                   className="group flex items-center gap-2.5"
                                 >
-                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-sm ring-1 ring-ink-100 transition-colors group-hover:bg-brand-600 group-hover:text-white">
+                                  <span
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg shadow-sm ring-1 transition-colors ${
+                                      selected
+                                        ? 'bg-brand-600 text-white ring-brand-600'
+                                        : 'bg-white text-brand-600 ring-ink-100 group-hover:bg-brand-600 group-hover:text-white'
+                                    }`}
+                                  >
                                     <CategoryIcon slug={cat.slug} className="h-[18px] w-[18px]" />
                                   </span>
-                                  <span className="font-display text-[13.5px] font-bold leading-snug text-ink-900 group-hover:text-brand-700">
+                                  <span
+                                    className={`font-display text-[13.5px] font-bold leading-snug ${
+                                      selected
+                                        ? 'text-brand-700'
+                                        : 'text-ink-900 group-hover:text-brand-700'
+                                    }`}
+                                  >
                                     {cat.name}
                                   </span>
                                 </Link>
                                 {children.length > 0 && (
                                   <ul className="mt-2.5 space-y-1.5 pl-[46px]">
-                                    {children.slice(0, 6).map((child) => (
-                                      <li key={child.id}>
-                                        <Link
-                                          href={`/products?category=${child.slug}`}
-                                          onClick={() => setCategoriesOpen(false)}
-                                          className="text-[12px] text-ink-500 transition-colors hover:text-brand-600"
-                                        >
-                                          {child.name}
-                                        </Link>
-                                      </li>
-                                    ))}
+                                    {children.slice(0, 6).map((child) => {
+                                      const childSelected = activeCategory === child.slug;
+                                      return (
+                                        <li key={child.id}>
+                                          <Link
+                                            href={`/products?category=${child.slug}`}
+                                            onClick={() => setCategoriesOpen(false)}
+                                            className={`text-[12px] transition-colors ${
+                                              childSelected
+                                                ? 'font-semibold text-brand-700 underline'
+                                                : 'text-ink-500 hover:text-brand-600'
+                                            }`}
+                                          >
+                                            {child.name}
+                                          </Link>
+                                        </li>
+                                      );
+                                    })}
                                   </ul>
                                 )}
                               </div>
@@ -633,21 +689,39 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                       </Link>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      {topCategories.map((cat) => (
-                        <Link
-                          key={cat.id}
-                          href={`/products?category=${cat.slug}`}
-                          onClick={closeMobileMenu}
-                          className="group flex min-h-[62px] items-center gap-2.5 rounded-xl border border-ink-100 bg-white p-2.5 transition-all hover:border-brand-200 hover:bg-brand-50/50"
-                        >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-50 text-brand-600 transition-colors group-hover:bg-brand-600 group-hover:text-white">
-                            <CategoryIcon slug={cat.slug} className="h-[18px] w-[18px]" />
-                          </span>
-                          <span className="text-[12px] font-semibold leading-snug text-ink-900">
-                            {cat.name}
-                          </span>
-                        </Link>
-                      ))}
+                      {topCategories.map((cat) => {
+                        const selected = isCategorySelected(cat);
+                        return (
+                          <Link
+                            key={cat.id}
+                            href={`/products?category=${cat.slug}`}
+                            onClick={closeMobileMenu}
+                            aria-current={selected ? 'page' : undefined}
+                            className={`group flex min-h-[62px] items-center gap-2.5 rounded-xl border p-2.5 transition-all ${
+                              selected
+                                ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
+                                : 'border-ink-100 bg-white hover:border-brand-200 hover:bg-brand-50/50'
+                            }`}
+                          >
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                                selected
+                                  ? 'bg-brand-600 text-white'
+                                  : 'bg-ink-50 text-brand-600 group-hover:bg-brand-600 group-hover:text-white'
+                              }`}
+                            >
+                              <CategoryIcon slug={cat.slug} className="h-[18px] w-[18px]" />
+                            </span>
+                            <span
+                              className={`text-[12px] font-semibold leading-snug ${
+                                selected ? 'text-brand-700' : 'text-ink-900'
+                              }`}
+                            >
+                              {cat.name}
+                            </span>
+                          </Link>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

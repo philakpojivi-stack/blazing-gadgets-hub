@@ -96,6 +96,32 @@ export async function sendOrderNotificationEmail(
     };
 
     const businessEmail = getBusinessEmail(settings.contact_email);
+    const adminRecipientSet = new Set<string>();
+    if (isDeliverableEmail(businessEmail)) {
+      adminRecipientSet.add(businessEmail.toLowerCase());
+    }
+
+    // Also include all admin account emails from profiles so every admin receives new orders.
+    try {
+      const { data: adminProfiles } = await admin
+        .from('profiles')
+        .select('email')
+        .eq('role', 'admin');
+      if (Array.isArray(adminProfiles)) {
+        for (const row of adminProfiles) {
+          const addr = String((row as { email?: string | null }).email || '')
+            .trim()
+            .toLowerCase();
+          if (addr && isDeliverableEmail(addr)) {
+            adminRecipientSet.add(addr);
+          }
+        }
+      }
+    } catch {
+      // Non-fatal: fall back to businessEmail only.
+    }
+
+    const adminRecipients = Array.from(adminRecipientSet);
     const shared = {
       order: emailOrder,
       items,
@@ -107,22 +133,25 @@ export async function sendOrderNotificationEmail(
     };
 
     const adminMessage = renderOrderEmail({ ...shared, forCustomer: false });
-    const adminResult = await sendEmail({
-      to: businessEmail,
-      replyTo: emailOrder.email || undefined,
-      subject: adminMessage.subject,
-      html: adminMessage.html,
-      text: adminMessage.text,
-    });
+    const adminResult =
+      adminRecipients.length > 0
+        ? await sendEmail({
+            to: adminRecipients,
+            replyTo: emailOrder.email || undefined,
+            subject: adminMessage.subject,
+            html: adminMessage.html,
+            text: adminMessage.text,
+          })
+        : { ok: false, skipped: true, error: 'No deliverable admin email configured.' };
 
-    // Best-effort customer receipt. Skip when the customer email is the same
-    // inbox that already received the admin notification.
+    // Best-effort customer receipt. Skip when the customer email is already
+    // an admin inbox that received the admin notification.
     let customerOk = false;
     const customerEmail = String(orderRow.email || '').trim().toLowerCase();
     if (
       customerEmail &&
       isDeliverableEmail(customerEmail) &&
-      customerEmail !== businessEmail.toLowerCase()
+      !adminRecipientSet.has(customerEmail)
     ) {
       const customerMessage = renderOrderEmail({ ...shared, forCustomer: true });
       const customerResult = await sendEmail({

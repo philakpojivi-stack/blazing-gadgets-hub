@@ -38,6 +38,14 @@ export function parsePlpParams(searchParams: RawSearchParams): PlpFilters {
   const category = resolveCategorySlug(first(searchParams.category));
   const q = first(searchParams.q);
   const brand = first(searchParams.brand);
+  const conditionRaw = first(searchParams.condition);
+  const condition = ['new', 'used', 'refurbished'].includes(conditionRaw || '')
+    ? (conditionRaw as 'new' | 'used' | 'refurbished')
+    : undefined;
+  const originRaw = first(searchParams.origin);
+  const origin = ['local', 'global'].includes(originRaw || '')
+    ? (originRaw as 'local' | 'global')
+    : undefined;
   const availabilityRaw = first(searchParams.availability);
   const availability = ['in_stock', 'supplier_available', 'out_of_stock'].includes(availabilityRaw || '')
     ? availabilityRaw
@@ -57,6 +65,8 @@ export function parsePlpParams(searchParams: RawSearchParams): PlpFilters {
     category: category || undefined,
     q: q?.trim() || undefined,
     brand: brand || undefined,
+    condition,
+    origin,
     availability,
     minPrice,
     maxPrice: maxPrice !== undefined ? maxPrice : undefined,
@@ -75,6 +85,8 @@ export function plpFiltersToQuery(filters: PlpFilters): Record<string, unknown> 
     q: filters.q,
     search: filters.q,
     brand: filters.brand,
+    condition: filters.condition,
+    origin: filters.origin,
     availability: filters.availability as 'in_stock' | 'supplier_available' | 'out_of_stock' | undefined,
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,

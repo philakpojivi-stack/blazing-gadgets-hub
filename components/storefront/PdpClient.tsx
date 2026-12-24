@@ -1,17 +1,20 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Check,
+  ChevronLeft,
   ChevronRight,
+  Globe,
   Heart,
   ImageIcon,
   MapPin,
   Minus,
   Package,
+  Play,
   Plus,
   ShieldCheck,
   ShoppingCart,
@@ -27,8 +30,13 @@ import { useToast } from '@/context/ToastContext';
 import { useWishlist } from '@/hooks/useWishlist';
 import { Button } from '@/components/ui/Button';
 import { ProductCard } from '@/components/storefront/ProductCard';
+import {
+  SolarInverterShowcase,
+  isSolarOrInverterProduct,
+} from '@/components/storefront/SolarInverterShowcase';
 import { WhatsAppButton } from '@/components/storefront/WhatsAppButton';
 import { getDeliveryZoneForState } from '@/lib/delivery-zones';
+import { parseVideoEmbed } from '@/lib/video-url';
 import {
   NIGERIAN_STATES,
   formatCurrency,
@@ -79,11 +87,26 @@ export function PdpClient({
   const { showToast } = useToast();
   const { isWishlisted, toggleWishlist } = useWishlist();
 
-  const images = product.images ?? [];
+  const images = useMemo(() => product.images ?? [], [product.images]);
   const [activeImage, setActiveImage] = useState(0);
+  const [galleryPaused, setGalleryPaused] = useState(false);
   const [zoom, setZoom] = useState(false);
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const imgWrapRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll product images when more than one image is available.
+  useEffect(() => {
+    if (images.length <= 1 || galleryPaused || zoom) return;
+    const timer = window.setInterval(() => {
+      setActiveImage((prev) => (prev + 1) % images.length);
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [images.length, galleryPaused, zoom]);
+
+  const videoEmbed = useMemo(
+    () => parseVideoEmbed(product.video_url || ''),
+    [product.video_url]
+  );
 
   const [quantity, setQuantity] = useState(1);
   const [deliveryState, setDeliveryState] = useState('Lagos');
@@ -209,8 +232,12 @@ export function PdpClient({
       </nav>
 
       <div className="grid lg:grid-cols-2 gap-8 lg:gap-12">
-        {/* GALLERY */}
-        <div>
+        {/* GALLERY & WALKTHROUGH VIDEO */}
+        <div
+          onMouseEnter={() => setGalleryPaused(true)}
+          onMouseLeave={() => setGalleryPaused(false)}
+          className="space-y-4"
+        >
           <div
             ref={imgWrapRef}
             onMouseEnter={() => setZoom(true)}
@@ -225,7 +252,7 @@ export function PdpClient({
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 priority
-                className="object-cover transition-transform duration-200 cursor-zoom-in"
+                className="object-cover transition-transform duration-300 cursor-zoom-in"
                 style={
                   zoom
                     ? { transform: 'scale(1.8)', transformOrigin: `${origin.x}% ${origin.y}%` }
@@ -243,10 +270,45 @@ export function PdpClient({
                 -{discount}%
               </span>
             )}
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveImage((prev) => (prev - 1 + images.length) % images.length)
+                  }
+                  aria-label="Previous image"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-text-primary shadow-sm flex items-center justify-center hover:bg-white transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveImage((prev) => (prev + 1) % images.length)}
+                  aria-label="Next image"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-text-primary shadow-sm flex items-center justify-center hover:bg-white transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-sm">
+                  {images.map((img, idx) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setActiveImage(idx)}
+                      aria-label={`Slide ${idx + 1}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        idx === activeImage ? 'w-5 bg-white' : 'w-1.5 bg-white/50'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
 
           {images.length > 1 && (
-            <div className="mt-3 grid grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-5 gap-2.5">
               {images.map((img, idx) => (
                 <button
                   key={img.id}
@@ -260,6 +322,39 @@ export function PdpClient({
                   <Image src={img.image_url} alt={img.alt_text || `${product.title} image ${idx + 1}`} fill sizes="100px" className="object-cover" />
                 </button>
               ))}
+            </div>
+          )}
+
+          {videoEmbed && (
+            <div className="rounded-2xl overflow-hidden border border-border-subtle bg-black">
+              <div className="flex items-center justify-between px-4 py-2.5 bg-[#16121F] text-white text-[12px] font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <Play className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+                  Product Video Walkthrough
+                </span>
+                <span className="text-white/60 text-[11px]">Autoplaying (muted)</span>
+              </div>
+              <div className="relative aspect-video w-full bg-black">
+                {videoEmbed.type === 'iframe' ? (
+                  <iframe
+                    src={videoEmbed.src}
+                    title={`${product.title} video walkthrough`}
+                    allow="autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                ) : (
+                  <video
+                    src={videoEmbed.src}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    className="w-full h-full object-cover"
+                  />
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -315,14 +410,55 @@ export function PdpClient({
             )}
           </div>
 
-          <div className="mt-4">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border ${AVAILABILITY_BADGE[availability.status]}`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-              {availability.label}
-            </span>
-            <p className="text-[13px] text-text-secondary mt-2 leading-relaxed">{availability.description}</p>
+          <div className="mt-4 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border ${AVAILABILITY_BADGE[availability.status]}`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                {availability.label}
+              </span>
+              {product.is_featured && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border border-champagne_gold/50 bg-champagne_gold/20 text-[#6B4E00]">
+                  <Star className="w-3.5 h-3.5 fill-champagne_gold text-champagne_gold" />
+                  Featured
+                </span>
+              )}
+              <span
+                className={`inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-semibold border ${
+                  product.condition === 'used'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : product.condition === 'refurbished'
+                    ? 'bg-teal-50 text-teal-800 border-teal-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                {product.condition === 'used'
+                  ? 'Used (Pre-owned)'
+                  : product.condition === 'refurbished'
+                  ? 'Refurbished'
+                  : 'Brand New'}
+              </span>
+              {product.is_international && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                  <Globe className="w-3.5 h-3.5" />
+                  Global · 7–14 Working Days
+                </span>
+              )}
+            </div>
+            <p className="text-[13px] text-text-secondary leading-relaxed">{availability.description}</p>
+            {product.is_international && (
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-[13px] text-sky-900 flex items-start gap-2.5">
+                <Globe className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">Global / International Dispatch (7–14 Working Days)</p>
+                  <p className="text-[12px] text-sky-800 mt-0.5">
+                    Sourced directly from our international partner warehouse upon order. Please
+                    allow 7–14 working days for international transit and local delivery.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {product.short_description && (
@@ -456,6 +592,10 @@ export function PdpClient({
                 ))}
               </ul>
             </section>
+          )}
+
+          {isSolarOrInverterProduct(product) && (
+            <SolarInverterShowcase product={product} settings={settings} />
           )}
 
           {product.specifications.length > 0 && (

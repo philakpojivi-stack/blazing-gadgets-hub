@@ -12,8 +12,15 @@ import { useToast } from '@/context/ToastContext';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import { clearDraft, readDraft, writeDraft } from '@/lib/admin-drafts';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { isValidVideoUrl } from '@/lib/video-url';
 import { formatCurrency, slugify } from '@/lib/utils';
-import type { AvailabilityStatus, Category, Product, ProductSpecification } from '@/types';
+import type {
+  AvailabilityStatus,
+  Category,
+  Product,
+  ProductCondition,
+  ProductSpecification,
+} from '@/types';
 
 const RichTextEditor = dynamic(
   () => import('@/components/admin/RichTextEditor').then((m) => m.RichTextEditor),
@@ -63,6 +70,8 @@ interface ProductFormValues {
   status: 'draft' | 'active';
   isFeatured: boolean;
   availabilityStatus: AvailabilityStatus;
+  condition: ProductCondition;
+  isInternational: boolean;
   price: string;
   costPrice: string;
   salePrice: string;
@@ -82,6 +91,7 @@ interface ProductFormValues {
   tags: string;
   metaTitle: string;
   metaDescription: string;
+  videoUrl: string;
   images: string[];
 }
 
@@ -106,6 +116,9 @@ function validateProductValues(v: ProductFormValues, targetStatus: 'draft' | 'ac
     if (!Number.isFinite(sp) || sp < 0) return 'Enter a valid discounted price.';
     if (sp >= numericPrice) return 'Discounted price must be lower than the retail price.';
   }
+  if (v.videoUrl.trim() && !isValidVideoUrl(v.videoUrl)) {
+    return 'Enter a valid video link (http/https), such as YouTube, Vimeo or a direct MP4 URL.';
+  }
   return null;
 }
 
@@ -118,8 +131,10 @@ function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | '
       sku: v.sku.trim(),
       category_id: v.categoryId || null,
       status: targetStatus,
-      is_featured: v.isFeatured,
+      is_featured: targetStatus === 'active' && v.isFeatured,
       availability_status: v.availabilityStatus,
+      condition: v.condition,
+      is_international: v.isInternational,
       price: Number(v.price),
       sale_price: v.salePrice.trim() ? Number(v.salePrice) : null,
       stock_quantity: Math.max(0, Math.floor(Number(v.stock) || 0)),
@@ -138,6 +153,7 @@ function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | '
       tags: v.tags,
       meta_title: v.metaTitle.trim(),
       meta_description: v.metaDescription.trim(),
+      video_url: v.videoUrl.trim() || null,
     },
     images: v.images,
     costPrice: v.costPrice.trim() === '' ? null : Number(v.costPrice),
@@ -161,6 +177,8 @@ const BLANK_PRODUCT_VALUES: ProductFormValues = {
   status: 'draft',
   isFeatured: false,
   availabilityStatus: 'in_stock',
+  condition: 'new',
+  isInternational: false,
   price: '',
   costPrice: '',
   salePrice: '',
@@ -180,6 +198,7 @@ const BLANK_PRODUCT_VALUES: ProductFormValues = {
   tags: '',
   metaTitle: '',
   metaDescription: '',
+  videoUrl: '',
   images: [],
 };
 
@@ -206,9 +225,15 @@ const DRAFT_STRING_KEYS = [
   'tags',
   'metaTitle',
   'metaDescription',
+  'videoUrl',
 ] as const;
 
-const DRAFT_BOOLEAN_KEYS = ['isFeatured', 'trackInventory', 'allowBackorders'] as const;
+const DRAFT_BOOLEAN_KEYS = [
+  'isFeatured',
+  'isInternational',
+  'trackInventory',
+  'allowBackorders',
+] as const;
 
 /** Safely coerce a stored draft (any JSON shape) into partial form values. */
 function normalizeProductDraft(raw: unknown): Partial<ProductFormValues> | null {
@@ -228,6 +253,9 @@ function normalizeProductDraft(raw: unknown): Partial<ProductFormValues> | null 
     d.availabilityStatus === 'out_of_stock'
   ) {
     out.availabilityStatus = d.availabilityStatus;
+  }
+  if (d.condition === 'new' || d.condition === 'used' || d.condition === 'refurbished') {
+    out.condition = d.condition;
   }
   if (Array.isArray(d.images)) {
     out.images = d.images.filter((item): item is string => typeof item === 'string');
@@ -264,6 +292,8 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [status, setStatus] = useState<'draft' | 'active'>('draft');
   const [isFeatured, setIsFeatured] = useState(false);
   const [availabilityStatus, setAvailabilityStatus] = useState<AvailabilityStatus>('in_stock');
+  const [condition, setCondition] = useState<ProductCondition>('new');
+  const [isInternational, setIsInternational] = useState(false);
   const [price, setPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [salePrice, setSalePrice] = useState('');
@@ -283,6 +313,7 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [tags, setTags] = useState('');
   const [metaTitle, setMetaTitle] = useState('');
   const [metaDescription, setMetaDescription] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -302,6 +333,8 @@ export function ProductForm({ productId }: ProductFormProps) {
       status,
       isFeatured,
       availabilityStatus,
+      condition,
+      isInternational,
       price,
       costPrice,
       salePrice,
@@ -321,6 +354,7 @@ export function ProductForm({ productId }: ProductFormProps) {
       tags,
       metaTitle,
       metaDescription,
+      videoUrl,
       images,
     }),
     [
@@ -332,6 +366,8 @@ export function ProductForm({ productId }: ProductFormProps) {
       status,
       isFeatured,
       availabilityStatus,
+      condition,
+      isInternational,
       price,
       costPrice,
       salePrice,
@@ -351,6 +387,7 @@ export function ProductForm({ productId }: ProductFormProps) {
       tags,
       metaTitle,
       metaDescription,
+      videoUrl,
       images,
     ]
   );
@@ -363,7 +400,10 @@ export function ProductForm({ productId }: ProductFormProps) {
     if (values.categoryId !== undefined) setCategoryId(values.categoryId);
     if (values.status !== undefined) setStatus(values.status);
     if (values.isFeatured !== undefined) setIsFeatured(values.isFeatured);
+    if (values.status === 'draft') setIsFeatured(false);
     if (values.availabilityStatus !== undefined) setAvailabilityStatus(values.availabilityStatus);
+    if (values.condition !== undefined) setCondition(values.condition);
+    if (values.isInternational !== undefined) setIsInternational(values.isInternational);
     if (values.price !== undefined) setPrice(values.price);
     if (values.costPrice !== undefined) setCostPrice(values.costPrice);
     if (values.salePrice !== undefined) setSalePrice(values.salePrice);
@@ -383,6 +423,7 @@ export function ProductForm({ productId }: ProductFormProps) {
     if (values.tags !== undefined) setTags(values.tags);
     if (values.metaTitle !== undefined) setMetaTitle(values.metaTitle);
     if (values.metaDescription !== undefined) setMetaDescription(values.metaDescription);
+    if (values.videoUrl !== undefined) setVideoUrl(values.videoUrl);
     if (values.images !== undefined) setImages(values.images);
   }, []);
 
@@ -436,6 +477,8 @@ export function ProductForm({ productId }: ProductFormProps) {
           status: (p.status as 'draft' | 'active') === 'active' ? 'active' : 'draft',
           isFeatured: Boolean(p.is_featured),
           availabilityStatus: (p.availability_status as AvailabilityStatus) || 'in_stock',
+          condition: (p.condition as ProductCondition) || 'new',
+          isInternational: Boolean(p.is_international),
           price: String(p.price ?? ''),
           costPrice: costValue,
           salePrice: p.sale_price !== null && p.sale_price !== undefined ? String(p.sale_price) : '',
@@ -455,6 +498,7 @@ export function ProductForm({ productId }: ProductFormProps) {
           tags: (p.tags ?? []).join(', '),
           metaTitle: p.meta_title || '',
           metaDescription: p.meta_description || '',
+          videoUrl: (p as { video_url?: string | null }).video_url || '',
           images: [...(p.images ?? [])]
             .sort((a, b) => a.sort_order - b.sort_order)
             .map((img) => img.image_url),
@@ -737,7 +781,7 @@ export function ProductForm({ productId }: ProductFormProps) {
                   <option value={primary.id}>{primary.name}</option>
                   {children.map((child) => (
                     <option key={child.id} value={child.id}>
-                      {'\u00A0\u00A0'}Ã¢â‚¬â€ {child.name}
+                      {'\u00A0\u00A0'}— {child.name}
                     </option>
                   ))}
                 </React.Fragment>
@@ -782,7 +826,7 @@ export function ProductForm({ productId }: ProductFormProps) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Input
-            label="Retail Price (Ã¢â€šÂ¦)"
+            label="Retail Price (₦)"
             type="number"
             min="0"
             step="0.01"
@@ -790,7 +834,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             onChange={(e) => setPrice(e.target.value)}
           />
           <Input
-            label="Cost Price (Ã¢â€šÂ¦)"
+            label="Cost Price (₦)"
             type="number"
             min="0"
             step="0.01"
@@ -799,7 +843,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             hint="Admin-only cost used for profit."
           />
           <Input
-            label="Discounted Price (Ã¢â€šÂ¦, optional)"
+            label="Discounted Price (₦, optional)"
             type="number"
             min="0"
             step="0.01"
@@ -850,6 +894,40 @@ export function ProductForm({ productId }: ProductFormProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
+            <label htmlFor="product-condition" className="block text-[13px] font-medium text-text-primary mb-1.5">
+              Product Condition
+            </label>
+            <select
+              id="product-condition"
+              value={condition}
+              onChange={(e) => setCondition(e.target.value as ProductCondition)}
+              className="w-full h-11 px-3 rounded-xl border border-border-subtle bg-white text-[14px] text-text-primary focus:outline-none focus:border-royal_purple"
+            >
+              <option value="new">Brand New</option>
+              <option value="used">Used (Pre-owned)</option>
+              <option value="refurbished">Refurbished</option>
+            </select>
+          </div>
+          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-sky-200 bg-sky-50/60 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isInternational}
+              onChange={(e) => setIsInternational(e.target.checked)}
+              className="mt-0.5 accent-sky-700"
+            />
+            <div>
+              <span className="block text-[13px] font-semibold text-text-primary">
+                Global / International (7–14 working days)
+              </span>
+              <span className="block text-[11.5px] text-text-secondary">
+                Dropshipped from international warehouse (like Jumia Global).
+              </span>
+            </div>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
             <label htmlFor="product-availability" className="block text-[13px] font-medium text-text-primary mb-1.5">
               Availability Status
             </label>
@@ -873,26 +951,35 @@ export function ProductForm({ productId }: ProductFormProps) {
             <select
               id="product-status"
               value={status}
-              onChange={(e) => setStatus(e.target.value as 'draft' | 'active')}
+              onChange={(e) => {
+                const nextStatus = e.target.value as 'draft' | 'active';
+                setStatus(nextStatus);
+                if (nextStatus !== 'active') setIsFeatured(false);
+              }}
               className="w-full h-11 px-3 rounded-xl border border-border-subtle bg-white text-[14px] text-text-primary focus:outline-none focus:border-royal_purple"
             >
-              <option value="draft">Draft Ã¢â‚¬â€ hidden from storefront</option>
-              <option value="active">Active Ã¢â‚¬â€ visible on storefront</option>
+              <option value="draft">Draft — hidden from storefront</option>
+              <option value="active">Active — visible on storefront</option>
             </select>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-border-subtle bg-background-lavender cursor-pointer">
+          <label className={`flex items-start gap-2.5 p-3.5 rounded-xl border border-border-subtle bg-background-lavender ${status === 'active' ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
             <input
               type="checkbox"
-              checked={isFeatured}
+              checked={isFeatured && status === 'active'}
+              disabled={status !== 'active'}
               onChange={(e) => setIsFeatured(e.target.checked)}
               className="mt-0.5 accent-[#5B2E91]"
             />
             <span>
               <span className="block text-[13px] font-semibold text-text-primary">Featured</span>
-              <span className="block text-[11px] text-text-secondary">Show in featured sections</span>
+              <span className="block text-[11px] text-text-secondary">
+                {status === 'active'
+                  ? 'Show in homepage featured sections'
+                  : 'Publish first to mark it Featured'}
+              </span>
             </span>
           </label>
           <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-border-subtle bg-background-lavender cursor-pointer">
@@ -932,10 +1019,10 @@ export function ProductForm({ productId }: ProductFormProps) {
         <label className="flex flex-col items-center justify-center border-2 border-dashed border-border-subtle rounded-xl p-8 cursor-pointer hover:border-royal_purple/50 transition-colors">
           <Upload className="w-7 h-7 text-royal_purple mb-2" />
           <span className="text-[14px] font-semibold text-text-primary">
-            {uploading ? 'UploadingÃ¢â‚¬Â¦' : 'Click to upload product images'}
+            {uploading ? 'Uploading…' : 'Click to upload product images'}
           </span>
           <span className="text-[12px] text-text-secondary mt-1">
-            PNG, JPG or WebP Ã¢â‚¬â€ the first image is the main image
+            PNG, JPG or WebP — the first image is the main image
           </span>
           <input
             type="file"
@@ -975,9 +1062,22 @@ export function ProductForm({ productId }: ProductFormProps) {
         ) : (
           <div className="flex items-center gap-2 text-[13px] text-text-secondary">
             <ImageIcon className="w-4 h-4" /> No images uploaded yet. Upload the actual product
-            photo Ã¢â‚¬â€ never use random stock images that misrepresent the product.
+            photo — never use random stock images that misrepresent the product.
           </div>
         )}
+
+        <div className="pt-4 border-t border-border-subtle space-y-2">
+          <Input
+            label="Walkthrough Video Link (Optional — YouTube, Vimeo, or MP4)"
+            type="url"
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+          />
+          <p className={helperClass}>
+            Paste a YouTube, Vimeo, or direct MP4 video link. When set, it autoplays (muted) on
+            the product page as a walkthrough.
+          </p>
+        </div>
       </div>
 
       <div className={sectionClass}>
@@ -986,7 +1086,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             Product Framework Details
           </h2>
           <p className={`${helperClass} mt-1`}>
-            Enter one item per line. Leave blank rather than guessing Ã¢â‚¬â€ never invent compatibility,
+            Enter one item per line. Leave blank rather than guessing — never invent compatibility,
             runtime, capacity or warranty claims.
           </p>
         </div>
@@ -1090,7 +1190,7 @@ export function ProductForm({ productId }: ProductFormProps) {
             rows={2}
             value={supplierNote}
             onChange={(e) => setSupplierNote(e.target.value)}
-            placeholder="e.g. Sourced from verified supplier Ã¢â‚¬â€ confirm availability before dispatch"
+            placeholder="e.g. Sourced from verified supplier — confirm availability before dispatch"
             className="w-full p-3 rounded-xl border border-border-subtle text-[13.5px] focus:outline-none focus:border-royal_purple"
           />
         </div>

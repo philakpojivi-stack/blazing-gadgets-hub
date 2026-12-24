@@ -1,5 +1,6 @@
 export type UserRole = 'customer' | 'admin';
 export type ProductStatus = 'draft' | 'active';
+export type ProductCondition = 'new' | 'used' | 'refurbished';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
 export type FulfillmentStatus =
   | 'pending'
@@ -169,6 +170,8 @@ export interface Product {
   track_inventory: boolean;
   allow_backorders: boolean;
   availability_status: AvailabilityStatus;
+  condition?: ProductCondition;
+  is_international?: boolean;
   is_featured: boolean;
   use_cases: string[];
   key_features: string[];
@@ -181,6 +184,7 @@ export interface Product {
   meta_title: string | null;
   meta_description: string | null;
   og_image_url: string | null;
+  video_url?: string | null;
   tags: string[];
   specifications: ProductSpecification[];
   total_orders: number;

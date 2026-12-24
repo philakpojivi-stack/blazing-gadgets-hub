@@ -31,9 +31,13 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: 'Product id is required.' }, { status: 400 });
   }
 
-  let body: Partial<SaveProductInput> & { status?: unknown };
+  type ProductPatchBody = Partial<SaveProductInput> & {
+    status?: unknown;
+    is_featured?: unknown;
+  };
+  let body: ProductPatchBody;
   try {
-    body = (await request.json()) as typeof body;
+    body = (await request.json()) as ProductPatchBody;
   } catch {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   }
@@ -41,18 +45,73 @@ export async function PATCH(request: Request, context: RouteContext) {
   const admin = createAdminClient();
 
   try {
-    // Status-only update (publish / unpublish from the products list).
-    if (body.status !== undefined && !body.product) {
-      const status = body.status === 'active' ? 'active' : 'draft';
+    // Featured-only update (toggle from the products list).
+    if (body.is_featured !== undefined && body.status === undefined && !body.product) {
+      const nextFeatured = body.is_featured === true;
+      const { data: current, error: readError } = await admin
+        .from('products')
+        .select('id, status')
+        .eq('id', productId)
+        .maybeSingle();
+      if (readError) {
+        return NextResponse.json({ error: readError.message }, { status: 500 });
+      }
+      if (!current) {
+        return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+      }
+      if (nextFeatured && current.status !== 'active') {
+        return NextResponse.json(
+          { error: 'Publish this product first, then mark it as Featured.' },
+          { status: 400 }
+        );
+      }
       const { error } = await admin
         .from('products')
-        .update({ status, updated_at: new Date().toISOString() })
+        .update({ is_featured: nextFeatured, updated_at: new Date().toISOString() })
         .eq('id', productId);
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
-      await logAdminActivity(auth.admin.userId, 'product.status', 'product', productId, { status });
-      return NextResponse.json({ ok: true, status });
+      await logAdminActivity(
+        auth.admin.userId,
+        nextFeatured ? 'product.feature' : 'product.unfeature',
+        'product',
+        productId,
+        { is_featured: nextFeatured }
+      );
+      return NextResponse.json({ ok: true, is_featured: nextFeatured });
+    }
+
+    // Status-only update (publish / unpublish from the products list).
+    if (body.status !== undefined && !body.product) {
+      const status = body.status === 'active' ? 'active' : 'draft';
+      const update: Record<string, unknown> = {
+        status,
+        updated_at: new Date().toISOString(),
+      };
+      // A draft can never remain Featured; republishing requires re-selecting it.
+      if (status !== 'active') update.is_featured = false;
+      const { data: updated, error } = await admin
+        .from('products')
+        .update(update)
+        .eq('id', productId)
+        .select('id, status, is_featured')
+        .maybeSingle();
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+      if (!updated) {
+        return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+      }
+      await logAdminActivity(auth.admin.userId, 'product.status', 'product', productId, {
+        status,
+        is_featured: updated.is_featured,
+      });
+      return NextResponse.json({
+        ok: true,
+        status: updated.status,
+        is_featured: updated.is_featured,
+      });
     }
 
     const input = body.product || {};

@@ -240,7 +240,7 @@ export function HomeClient({
       .reduce((sum, child) => sum + (categoryProductCounts[child.id] || 0), 0);
 
   const bentoProducts = featured.slice(0, 2);
-  const featuredRail = featured.slice(0, 12);
+  const featuredRail = featured;
   const hasAnyProducts =
     featured.length + newArrivals.length + realBestSellers.length + deals.length > 0;
 

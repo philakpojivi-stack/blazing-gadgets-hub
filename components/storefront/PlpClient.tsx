@@ -13,6 +13,8 @@ export interface PlpFilters {
   category?: string;
   q?: string;
   brand?: string;
+  condition?: 'new' | 'used' | 'refurbished';
+  origin?: 'local' | 'global';
   availability?: string;
   minPrice?: number;
   maxPrice?: number;
@@ -86,6 +88,8 @@ export function PlpClient({
     initialFilters.category,
     initialFilters.q,
     initialFilters.brand,
+    initialFilters.condition,
+    initialFilters.origin,
     initialFilters.availability,
     initialFilters.minPrice,
     initialFilters.maxPrice,
@@ -107,6 +111,8 @@ export function PlpClient({
     if (next.category) params.set('category', next.category);
     if (next.q) params.set('q', next.q);
     if (next.brand) params.set('brand', next.brand);
+    if (next.condition) params.set('condition', next.condition);
+    if (next.origin) params.set('origin', next.origin);
     if (next.availability) params.set('availability', next.availability);
     if (next.minPrice !== undefined) params.set('minPrice', String(next.minPrice));
     if (next.maxPrice !== undefined) params.set('maxPrice', String(next.maxPrice));
@@ -142,6 +148,8 @@ export function PlpClient({
     filters.category,
     filters.q,
     filters.brand,
+    filters.condition,
+    filters.origin,
     filters.availability,
     filters.minPrice !== undefined,
     filters.maxPrice !== undefined,
@@ -240,6 +248,69 @@ export function PlpClient({
           </select>
         </div>
       )}
+
+      {/* Condition */}
+      <div>
+        <h3 className="font-display font-bold text-[14px] uppercase tracking-wide text-text-primary mb-3">
+          Condition
+        </h3>
+        <div className="space-y-2">
+          {[
+            { value: 'all', label: 'All Conditions' },
+            { value: 'new', label: 'Brand New' },
+            { value: 'used', label: 'Used (Pre-owned)' },
+            { value: 'refurbished', label: 'Refurbished' },
+          ].map((opt) => (
+            <label key={opt.value} className="flex items-center gap-2.5 text-[13px] text-text-secondary cursor-pointer">
+              <input
+                type="radio"
+                name="condition"
+                checked={(filters.condition || 'all') === opt.value}
+                onChange={() =>
+                  updateFilter({
+                    condition:
+                      opt.value === 'all'
+                        ? undefined
+                        : (opt.value as PlpFilters['condition']),
+                  })
+                }
+                className="accent-[#5B2E91] cursor-pointer"
+              />
+              {opt.label}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Shipping Origin */}
+      <div>
+        <h3 className="font-display font-bold text-[14px] uppercase tracking-wide text-text-primary mb-3">
+          Shipping Origin
+        </h3>
+        <div className="space-y-2">
+          {[
+            { value: 'all', label: 'All Origins' },
+            { value: 'local', label: 'Local Dispatch' },
+            { value: 'global', label: 'Global / International (7–14d)' },
+          ].map((opt) => (
+            <label key={opt.value} className="flex items-center gap-2.5 text-[13px] text-text-secondary cursor-pointer">
+              <input
+                type="radio"
+                name="origin"
+                checked={(filters.origin || 'all') === opt.value}
+                onChange={() =>
+                  updateFilter({
+                    origin:
+                      opt.value === 'all' ? undefined : (opt.value as PlpFilters['origin']),
+                  })
+                }
+                className="accent-[#5B2E91] cursor-pointer"
+              />
+              {opt.label}
+            </label>
+          ))}
+        </div>
+      </div>
 
       {/* Availability */}
       <div>
@@ -453,6 +524,28 @@ export function PlpClient({
               )}
               {filters.brand && (
                 <FilterChip label={filters.brand} onRemove={() => updateFilter({ brand: undefined })} />
+              )}
+              {filters.condition && (
+                <FilterChip
+                  label={
+                    filters.condition === 'new'
+                      ? 'Brand New'
+                      : filters.condition === 'used'
+                        ? 'Used (Pre-owned)'
+                        : 'Refurbished'
+                  }
+                  onRemove={() => updateFilter({ condition: undefined })}
+                />
+              )}
+              {filters.origin && (
+                <FilterChip
+                  label={
+                    filters.origin === 'global'
+                      ? 'Global / International'
+                      : 'Local Dispatch'
+                  }
+                  onRemove={() => updateFilter({ origin: undefined })}
+                />
               )}
               {filters.availability && (
                 <FilterChip

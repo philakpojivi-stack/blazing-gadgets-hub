@@ -11,6 +11,7 @@ import {
   Printer,
   RefreshCcw,
   Search,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -119,6 +120,8 @@ export default function AdminOrdersPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -304,6 +307,28 @@ export default function AdminOrdersPage() {
       'Could not update order status.'
     );
     if (data) orderDraft.clearStoredDraft();
+  };
+
+  const isDeletableOrder = (order: Order) =>
+    order.payment_status !== 'paid' || order.fulfillment_status === 'cancelled';
+
+  const handleDeleteOrder = async (order: Order) => {
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not delete order.');
+      }
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      if (activeOrderId === order.id) closeOrder();
+      setDeleteTarget(null);
+      showToast(`Deleted order ${order.order_number}.`, 'info');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not delete order.', 'error');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleExportCsv = () => {
@@ -559,9 +584,22 @@ export default function AdminOrdersPage() {
                       </span>
                     </td>
                     <td className="p-4 text-right">
-                      <Button size="sm" variant="outline" onClick={() => openOrder(order)}>
-                        Inspect
-                      </Button>
+                      <div className="inline-flex items-center gap-2">
+                        <Button size="sm" variant="outline" onClick={() => openOrder(order)}>
+                          Inspect
+                        </Button>
+                        {isDeletableOrder(order) && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(order)}
+                            title="Delete unsuccessful or test order"
+                            aria-label={`Delete order ${order.order_number}`}
+                            className="p-2 rounded-lg text-text-secondary hover:text-destructive hover:bg-red-50 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -1007,15 +1045,50 @@ export default function AdminOrdersPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border-subtle">
-              <Button variant="outline" size="sm" onClick={() => printInvoice(activeOrder)}>
-                <Printer className="w-4 h-4" /> Print Invoice
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => printInvoice(activeOrder)}>
+                  <Printer className="w-4 h-4" /> Print Invoice
+                </Button>
+                {isDeletableOrder(activeOrder) && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeleteTarget(activeOrder)}
+                  >
+                    <Trash2 className="w-4 h-4" /> Delete Order
+                  </Button>
+                )}
+              </div>
               <Button variant="ghost" size="sm" onClick={closeOrder}>
                 Close
               </Button>
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete Order"
+      >
+        <p className="text-[14px] text-text-secondary mb-6 leading-relaxed">
+          Are you sure you want to permanently delete{' '}
+          <strong className="text-text-primary">{deleteTarget?.order_number}</strong>? This
+          removes the unsuccessful or test order and its payment/timeline records.
+        </p>
+        <div className="flex justify-end gap-3">
+          <Button variant="outline" disabled={deleting} onClick={() => setDeleteTarget(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            isLoading={deleting}
+            onClick={() => deleteTarget && void handleDeleteOrder(deleteTarget)}
+          >
+            Delete Permanently
+          </Button>
+        </div>
       </Modal>
     </div>
   );

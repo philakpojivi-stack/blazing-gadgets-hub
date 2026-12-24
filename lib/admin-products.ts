@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { slugify } from '@/lib/utils';
+import { normalizeVideoUrl } from '@/lib/video-url';
 import type { AvailabilityStatus, ProductSpecification } from '@/types';
 
 /**
@@ -18,6 +19,8 @@ export interface ProductInput {
   status?: unknown;
   is_featured?: unknown;
   availability_status?: unknown;
+  condition?: unknown;
+  is_international?: unknown;
   price?: unknown;
   sale_price?: unknown;
   stock_quantity?: unknown;
@@ -36,6 +39,7 @@ export interface ProductInput {
   tags?: unknown;
   meta_title?: unknown;
   meta_description?: unknown;
+  video_url?: unknown;
 }
 
 export interface SaveProductInput {
@@ -86,6 +90,22 @@ export function imageUrlList(value: unknown): string[] {
 export function validateProductInput(input: ProductInput): string | null {
   const title = str(input.title, 200);
   if (!title) return 'Product title is required.';
+
+  if (input.is_featured === true && input.status !== 'active') {
+    return 'Featured products must be published. Publish the product or uncheck Featured.';
+  }
+
+  const rawVideoUrl = typeof input.video_url === 'string' ? input.video_url.trim() : '';
+  if (rawVideoUrl) {
+    if (rawVideoUrl.length > 2048) {
+      return 'Video link is too long. Use a link under 2,048 characters.';
+    }
+    try {
+      normalizeVideoUrl(rawVideoUrl);
+    } catch {
+      return 'Enter a valid video link (http/https), such as YouTube, Vimeo or a direct MP4 URL.';
+    }
+  }
 
   const price = Number(input.price);
   if (!Number.isFinite(price) || price < 0) return 'Enter a valid retail price.';
@@ -142,6 +162,19 @@ export function buildProductPayload(
     ? (input.availability_status as AvailabilityStatus)
     : 'in_stock';
 
+  const condition = ['new', 'used', 'refurbished'].includes(String(input.condition))
+    ? (String(input.condition) as 'new' | 'used' | 'refurbished')
+    : 'new';
+
+  let videoUrl: string | null = null;
+  if (typeof input.video_url === 'string' && input.video_url.trim()) {
+    try {
+      videoUrl = normalizeVideoUrl(input.video_url);
+    } catch {
+      videoUrl = null;
+    }
+  }
+
   return {
     title: str(input.title, 200),
     slug,
@@ -149,8 +182,10 @@ export function buildProductPayload(
     sku: str(input.sku, 120),
     category_id: typeof input.category_id === 'string' && input.category_id ? input.category_id : null,
     status,
-    is_featured: input.is_featured === true,
+    is_featured: status === 'active' && input.is_featured === true,
     availability_status: availability,
+    condition,
+    is_international: input.is_international === true,
     price: Number(input.price),
     sale_price:
       input.sale_price === null || input.sale_price === undefined || input.sale_price === ''
@@ -172,6 +207,7 @@ export function buildProductPayload(
     tags: strList(input.tags),
     meta_title: str(input.meta_title, 200),
     meta_description: str(input.meta_description, 500),
+    video_url: videoUrl,
     updated_at: new Date().toISOString(),
   };
 }

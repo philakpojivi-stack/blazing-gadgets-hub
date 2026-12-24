@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ShoppingCart } from 'lucide-react';
+import { ArrowRight, ShoppingCart, Star } from 'lucide-react';
 import type { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { getCategoryIcon } from '@/components/storefront/CategoryIcon';
@@ -113,8 +113,12 @@ function BentoTile({
         {/* Copy */}
         <div className="flex min-w-0 flex-1 flex-col justify-center">
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-md bg-champagne_gold px-1.5 py-1 text-[10px] font-bold uppercase leading-none tracking-wide text-ink-900">
+              <Star className="h-2.5 w-2.5 fill-ink-900" />
+              Featured
+            </span>
             <span className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">
-              {product.category?.name || product.brand || 'Featured'}
+              {product.category?.name || product.brand || 'Product'}
             </span>
             {discount > 0 && (
               <span className="rounded-md bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">

@@ -57,6 +57,8 @@ function normalizeProduct(row: ProductRow): Product {
 export interface ProductQueryOptions {
   categorySlug?: string;
   brand?: string;
+  condition?: 'new' | 'used' | 'refurbished';
+  origin?: 'local' | 'global';
   sort?: string;
   search?: string;
   minPrice?: number;
@@ -218,6 +220,16 @@ export async function getProducts(
 
     if (options?.featuredOnly) {
       products = products.filter((p) => p.is_featured);
+    }
+
+    if (options?.condition) {
+      products = products.filter((p) => (p.condition || 'new') === options.condition);
+    }
+    if (options?.origin === 'local') {
+      products = products.filter((p) => !p.is_international);
+    }
+    if (options?.origin === 'global') {
+      products = products.filter((p) => p.is_international === true);
     }
 
     if (options?.minPrice !== undefined) {

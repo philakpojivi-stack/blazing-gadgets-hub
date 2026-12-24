@@ -139,14 +139,35 @@ export function ProductCard({
 
         {/* Badges (top-left) */}
         <div className="pointer-events-none absolute left-2 top-2 z-[2] flex flex-col items-start gap-1">
+          {product.is_featured && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-champagne_gold px-1.5 py-1 text-[10px] font-bold uppercase leading-none tracking-wide text-ink-900 shadow-sm">
+              <Star className="h-2.5 w-2.5 fill-ink-900" />
+              Featured
+            </span>
+          )}
           {discount > 0 && (
             <span className="rounded-md bg-brand-600 px-1.5 py-1 text-[10.5px] font-bold leading-none text-white shadow-sm">
               -{discount}%
             </span>
           )}
-          {isNew && (
+          {isNew && (!product.condition || product.condition === 'new') && (
             <span className="rounded-md bg-ink-900 px-1.5 py-1 text-[10px] font-bold uppercase leading-none tracking-wide text-white">
               New
+            </span>
+          )}
+          {product.condition === 'used' && (
+            <span className="rounded-md bg-amber-600 px-1.5 py-1 text-[10px] font-bold uppercase leading-none tracking-wide text-white shadow-sm">
+              Used
+            </span>
+          )}
+          {product.condition === 'refurbished' && (
+            <span className="rounded-md bg-teal-700 px-1.5 py-1 text-[10px] font-bold uppercase leading-none tracking-wide text-white shadow-sm">
+              Refurbished
+            </span>
+          )}
+          {product.is_international && (
+            <span className="rounded-md bg-sky-700 px-1.5 py-1 text-[10px] font-bold uppercase leading-none tracking-wide text-white shadow-sm">
+              Global · 7–14d
             </span>
           )}
           {availability.status !== 'in_stock' && (

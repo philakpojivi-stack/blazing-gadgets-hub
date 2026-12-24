@@ -35,6 +35,7 @@ export default async function HomePage() {
     slides,
     categories,
     catalogRes,
+    featuredRes,
     promoBanner,
     testimonials,
     socialPosts,
@@ -44,9 +45,12 @@ export default async function HomePage() {
     getSiteSettings(),
     getHeroSlides(),
     getCategories(),
-    // One catalogue read powers every homepage shelf, so the page can never
+    // One catalogue read powers the homepage shelves, so the page can never
     // show "Products coming soon" while active products exist in the store.
     getProducts({ sort: 'newest', limit: 60 }),
+    // Read every published Featured product directly, independent of the
+    // newest-60 window, so older featured items and edits are never missed.
+    getProducts({ featuredOnly: true, limit: 500 }),
     getActivePromoBanner(),
     getTestimonials(),
     getSocialPosts(),
@@ -55,21 +59,15 @@ export default async function HomePage() {
   ]);
 
   const catalog = catalogRes.products;
-  const sellable = catalog.filter((p) => p.availability_status !== 'out_of_stock');
-  const flaggedFeatured = catalog.filter((p) => p.is_featured);
 
-  // Featured shelf falls back to the newest sellable products when nothing is
-  // flagged as featured in the admin yet. Within the featured set, the higher
-  // value items lead the hero + bento tiles.
-  const featuredSource = (flaggedFeatured.length > 0 ? flaggedFeatured : sellable.length > 0 ? sellable : catalog)
-    .slice()
+  // Only real, active products explicitly marked Featured in the admin can
+  // appear in the Featured shelf, bento tiles or product-backed hero slides.
+  // Nothing is padded or substituted from the rest of the catalogue.
+  const featured = featuredRes.products
+    .filter((p) => p.is_featured && p.status === 'active')
     .sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
-  // Pad the featured rail with the newest remaining products so the horizontal
-  // "Featured" rail at the top always has enough cards to scroll.
-  const featuredIds = new Set(featuredSource.map((p) => p.id));
-  const featured = [...featuredSource, ...catalog.filter((p) => !featuredIds.has(p.id))].slice(0, 10);
 
-  const heroProducts = featuredSource
+  const heroProducts = featured
     .filter((p) => p.images?.[0]?.image_url)
     .slice(0, 5);
 

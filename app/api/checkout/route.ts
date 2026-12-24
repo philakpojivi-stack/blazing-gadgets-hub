@@ -340,6 +340,7 @@ export async function POST(request: Request) {
             order_number: order.order_number,
           },
         });
+        await sendOrderNotificationEmail(order.id, 'placed');
         return NextResponse.json({
           success: true,
           orderNumber: order.order_number,
@@ -360,6 +361,7 @@ export async function POST(request: Request) {
         callbackUrl: confirmationUrl,
         metadata: { order_id: order.id },
       });
+      await sendOrderNotificationEmail(order.id, 'placed');
       return NextResponse.json({
         success: true,
         orderNumber: order.order_number,

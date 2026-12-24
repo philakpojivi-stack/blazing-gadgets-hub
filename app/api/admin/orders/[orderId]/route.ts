@@ -272,3 +272,63 @@ export async function POST(
     );
   }
 }
+
+export async function DELETE(
+  _request: Request,
+  { params }: { params: { orderId: string } }
+) {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
+
+  const orderId = (params.orderId || '').trim();
+  if (!orderId) {
+    return NextResponse.json({ error: 'Order is required.' }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { data: order } = await admin
+    .from('orders')
+    .select('id, order_number, payment_status, fulfillment_status, total')
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (!order) {
+    return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+  }
+
+  const isDeletable =
+    order.payment_status !== 'paid' || order.fulfillment_status === 'cancelled';
+
+  if (!isDeletable) {
+    return NextResponse.json(
+      {
+        error:
+          'Paid orders cannot be deleted directly. Mark the order as cancelled or refunded first.',
+      },
+      { status: 409 }
+    );
+  }
+
+  // Clean up child tables that may not cascade before removing the order row.
+  await admin.from('delivery_records').delete().eq('order_id', orderId);
+  await admin.from('payments').delete().eq('order_id', orderId);
+  await admin.from('order_timeline').delete().eq('order_id', orderId);
+  await admin.from('order_items').delete().eq('order_id', orderId);
+
+  const { error } = await admin.from('orders').delete().eq('id', orderId);
+  if (error) {
+    return NextResponse.json(
+      { error: error.message || 'Could not delete order.' },
+      { status: 500 }
+    );
+  }
+
+  await logAdminActivity(auth.admin.userId, 'order.deleted', 'order', orderId, {
+    order_number: order.order_number,
+    payment_status: order.payment_status,
+    fulfillment_status: order.fulfillment_status,
+    total: Number(order.total),
+  });
+
+  return NextResponse.json({ success: true });
+}
