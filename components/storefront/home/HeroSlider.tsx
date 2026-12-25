@@ -171,7 +171,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                 >
                   <div className="grid min-h-[440px] items-center gap-2 px-5 pb-16 pt-8 sm:min-h-[460px] sm:px-8 sm:pb-16 sm:pt-10 lg:min-h-[500px] lg:grid-cols-[minmax(0,44%)_minmax(0,1fr)] lg:gap-6 lg:px-14 lg:pb-16 lg:pt-12">
                     {/* ---- Text column ---- */}
-                    <div className="relative z-10 flex flex-col items-center text-center lg:items-start lg:text-left">
+                    <div className="relative z-10 order-2 flex flex-col items-center text-center lg:order-1 lg:items-start lg:text-left">
                       <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-700 ring-1 ring-brand-100 sm:text-[11px]">
                         <Sparkles className="h-3 w-3" />
                         {slide.eyebrow || 'Featured'}
@@ -229,7 +229,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                     </div>
 
                     {/* ---- Media column ---- */}
-                    <div className="relative z-0 mx-auto flex h-full min-h-[200px] w-full max-w-[420px] flex-col items-center justify-center sm:min-h-[260px] lg:max-w-none">
+                    <div className="relative z-0 order-1 mx-auto flex h-full min-h-[200px] w-full max-w-[420px] flex-col items-center justify-center sm:min-h-[260px] lg:order-2 lg:max-w-none">
                       {slide.productName && (
                         <p className="relative z-10 mb-2 line-clamp-2 max-w-[92%] text-center text-[11px] font-semibold leading-snug text-ink-600 sm:mb-2.5 sm:text-[12px]">
                           {slide.productName}
