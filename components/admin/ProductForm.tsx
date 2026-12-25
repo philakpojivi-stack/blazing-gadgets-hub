@@ -15,15 +15,16 @@ import { clearDraft, readDraft, writeDraft } from '@/lib/admin-drafts';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { isValidVideoUrl } from '@/lib/video-url';
 import {
+  getVariationSavePayload,
+  hasSkippedVariationDrafts,
   normalizeOptionDrafts,
   normalizeVariantDrafts,
-  parseVariationsInput,
   reconcileVariantDrafts,
-  variationDraftToPayload,
   type OptionDraft,
   type VariantDraft,
 } from '@/lib/product-variations';
 import { formatCurrency, slugify } from '@/lib/utils';
+import { flattenCategoryOptions } from '@/lib/categories';
 import type {
   AvailabilityStatus,
   Category,
@@ -133,14 +134,13 @@ function validateProductValues(v: ProductFormValues, targetStatus: 'draft' | 'ac
   if (v.videoUrl.trim() && !isValidVideoUrl(v.videoUrl)) {
     return 'Enter a valid video link (http/https), such as YouTube, Vimeo or a direct MP4 URL.';
   }
-  const variationPayload = variationDraftToPayload(v.options, v.variants);
-  const parsedVariations = parseVariationsInput(variationPayload.options, variationPayload.variants);
-  if (!parsedVariations.ok) return parsedVariations.error;
   return null;
 }
 
 function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | 'active') {
-  const variationPayload = variationDraftToPayload(v.options, v.variants);
+  // Variations are optional: incomplete drafts are left out so the product
+  // can still be listed with its base price and stock.
+  const variationPayload = getVariationSavePayload(v.options, v.variants);
   return {
     product: {
       title: v.title.trim(),
@@ -172,8 +172,7 @@ function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | '
       meta_title: v.metaTitle.trim(),
       meta_description: v.metaDescription.trim(),
       video_url: v.videoUrl.trim() || null,
-      options: variationPayload.options,
-      variants: variationPayload.variants,
+      ...(variationPayload ?? {}),
     },
     images: v.images,
     costPrice: v.costPrice.trim() === '' ? null : Number(v.costPrice),
@@ -350,10 +349,7 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const primaryCategories = useMemo(
-    () => categories.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order),
-    [categories]
-  );
+  const categoryOptions = useMemo(() => flattenCategoryOptions(categories), [categories]);
 
   const selectedCategory = useMemo(
     () => categories.find((category) => category.id === categoryId) ?? null,
@@ -696,6 +692,7 @@ export function ProductForm({ productId }: ProductFormProps) {
       showToast(validationError, 'error');
       return;
     }
+    const skippedVariations = hasSkippedVariationDrafts(formValues.options, formValues.variants);
     if (!isSupabaseConfigured()) {
       showToast('Supabase is not configured.', 'error');
       return;
@@ -738,12 +735,16 @@ export function ProductForm({ productId }: ProductFormProps) {
       clearDraft(isEdit && productId ? productDraftKey(productId) : DRAFT_KEY);
       if (isEdit) auto.markSaved();
 
-      showToast(
+      const baseMessage =
         targetStatus === 'active'
           ? isEdit
             ? 'Product updated and published'
             : 'Product published to storefront'
-          : 'Saved as draft',
+          : 'Saved as draft';
+      showToast(
+        skippedVariations
+          ? `${baseMessage}. Incomplete variation options were skipped — finish them and save again to add variations.`
+          : baseMessage,
         'success'
       );
       router.push('/admin/products');
@@ -873,23 +874,14 @@ export function ProductForm({ productId }: ProductFormProps) {
             className="w-full h-11 px-3 rounded-xl border border-border-subtle bg-white text-[14px] text-text-primary focus:outline-none focus:border-royal_purple focus:ring-2 focus:ring-royal_purple/15"
           >
             <option value="">No category</option>
-            {primaryCategories.map((primary) => {
-              const children = categories
-                .filter((c) => c.parent_id === primary.id)
-                .sort((a, b) => a.sort_order - b.sort_order);
-              return (
-                <React.Fragment key={primary.id}>
-                  <option value={primary.id}>{primary.name}</option>
-                  {children.map((child) => (
-                    <option key={child.id} value={child.id}>
-                      {'\u00A0\u00A0'}— {child.name}
-                    </option>
-                  ))}
-                </React.Fragment>
-              );
-            })}
+            {categoryOptions.map(({ category: option, depth }) => (
+              <option key={option.id} value={option.id}>
+                {'\u00A0\u00A0'.repeat(depth)}
+                {depth > 0 ? `— ${option.name}` : option.name}
+              </option>
+            ))}
           </select>
-          {primaryCategories.length === 0 && (
+          {categories.length === 0 && (
             <p className={`${helperClass} mt-1`}>
               No categories found.{' '}
               <Link href="/admin/categories" className="text-royal_purple hover:underline">

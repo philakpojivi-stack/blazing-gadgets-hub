@@ -27,6 +27,7 @@ import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { SearchModal } from '@/components/storefront/SearchModal';
 import { CategoryIcon } from '@/components/storefront/CategoryIcon';
 import { NoticeMarquee } from '@/components/storefront/NoticeMarquee';
+import { getCategoryDescendantIds } from '@/lib/categories';
 import type { Category, SiteSettings } from '@/types';
 import {
   DEFAULT_DELIVERY_NOTICES,
@@ -149,11 +150,13 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
     ? `https://wa.me/${settings.whatsapp_number.replace(/\D/g, '').replace(/^0/, '234')}`
     : null;
 
-  const isCategorySelected = (cat: Category) =>
-    pathname.startsWith('/products') &&
-    Boolean(activeCategory) &&
-    (activeCategory === cat.slug ||
-      categories.some((child) => child.parent_id === cat.id && child.slug === activeCategory));
+  const isCategorySelected = (cat: Category) => {
+    if (!pathname.startsWith('/products') || !activeCategory) return false;
+    const active = categories.find((item) => item.slug === activeCategory);
+    return active
+      ? getCategoryDescendantIds(categories, cat.id).includes(active.id)
+      : activeCategory === cat.slug;
+  };
   const primaryLinks = [
     { label: 'Home', href: '/' },
     { label: 'Deals', href: '/deals' },
@@ -529,7 +532,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                             Browse all categories
                           </p>
                           <p className="text-[12px] text-ink-500">
-                            Find the right tech by what you need it for.
+                            Find the right product by what you need it for.
                           </p>
                         </div>
                         <Link

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, SlidersHorizontal, Star, X } from 'lucide-re
 import type { Category, Product, SiteSettings } from '@/types';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { Button } from '@/components/ui/Button';
+import { getCategoryDescendantIds } from '@/lib/categories';
 import { formatCurrency } from '@/lib/utils';
 import type { ShopContent } from '@/lib/storefront-content';
 
@@ -104,6 +105,10 @@ export function PlpClient({
   const subCategories = selectedCategory
     ? categories.filter((c) => c.parent_id === selectedCategory.id)
     : [];
+  const isTopCategoryActive = (category: Category) =>
+    selectedCategory
+      ? getCategoryDescendantIds(categories, category.id).includes(selectedCategory.id)
+      : false;
 
   const navigate = (next: PlpFilters) => {
     setFilters(next);
@@ -196,7 +201,7 @@ export function PlpClient({
               type="button"
               onClick={() => updateFilter({ category: cat.slug })}
               className={`w-full text-left px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
-                filters.category === cat.slug
+                isTopCategoryActive(cat)
                   ? 'bg-royal_purple text-white'
                   : 'text-text-secondary hover:bg-soft_lavender_grey hover:text-text-primary'
               }`}

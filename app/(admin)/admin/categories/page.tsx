@@ -8,6 +8,7 @@ import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
 import { ImageUrlInput } from '@/components/admin/ImageUrlInput';
+import { flattenCategoryOptions, getCategoryDescendantIds } from '@/lib/categories';
 import { slugify } from '@/lib/utils';
 import type { Category } from '@/types';
 
@@ -208,6 +209,12 @@ export default function AdminCategoriesPage() {
   const parentName = (id: string | null) =>
     id ? categories.find((cat) => cat.id === id)?.name || 'Unknown' : null;
 
+  const categoryOptions = useMemo(() => flattenCategoryOptions(categories), [categories]);
+  const blockedParentIds = useMemo(
+    () => new Set(editingId ? getCategoryDescendantIds(categories, editingId) : []),
+    [categories, editingId]
+  );
+
   return (
     <div className="space-y-8">
       <div>
@@ -281,13 +288,12 @@ export default function AdminCategoriesPage() {
               className="w-full h-11 px-3 rounded-lg border border-border-subtle text-[14px] bg-white"
             >
               <option value="">No Parent (Top Level)</option>
-              {categories
-                .filter((cat) => cat.id !== editingId)
-                .map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    Parent: {cat.name}
-                  </option>
-                ))}
+              {categoryOptions.map(({ category: cat, depth }) => (
+                <option key={cat.id} value={cat.id} disabled={blockedParentIds.has(cat.id)}>
+                  {'\u00A0\u00A0'.repeat(depth)}
+                  {depth > 0 ? `— ${cat.name}` : cat.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -313,8 +319,12 @@ export default function AdminCategoriesPage() {
               No categories yet. Create one to feature it on the storefront.
             </div>
           ) : (
-            categories.map((cat) => (
-              <div key={cat.id} className="p-5 flex items-center justify-between gap-4">
+            categoryOptions.map(({ category: cat, depth }) => (
+              <div
+                key={cat.id}
+                className="p-5 pr-5 flex items-center justify-between gap-4"
+                style={{ paddingLeft: `${1.25 + depth * 1.35}rem` }}
+              >
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-14 h-14 rounded-lg overflow-hidden bg-background-secondary border border-border-subtle shrink-0 flex items-center justify-center">
                     {cat.image_url ? (

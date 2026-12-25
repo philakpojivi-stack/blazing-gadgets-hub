@@ -5,6 +5,7 @@ import { Layers, Palette, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import {
   getVariationOptionSuggestions,
+  hasSkippedVariationDrafts,
   isColorOptionName,
   normalizeKey,
   reconcileVariantDrafts,
@@ -226,6 +227,7 @@ export function ProductVariationsEditor({
 
   const optionSuggestionsFor = (name: string): VariationOptionSuggestion | undefined =>
     suggestions.find((suggestion) => normalizeKey(suggestion.name) === normalizeKey(name));
+  const hasSkippedDrafts = hasSkippedVariationDrafts(options, variants);
 
   return (
     <div className="space-y-5">
@@ -235,11 +237,19 @@ export function ProductVariationsEditor({
           Variations &amp; Options
         </h2>
         <p className="text-[12px] text-text-secondary leading-relaxed mt-1">
-          Add real, verified choices for this product — colour, size, capacity, configuration or
-          any other variation that genuinely exists. Combinations are generated automatically;
-          leave a variation&rsquo;s price blank to use the product price and its stock blank to
-          share the product stock pool. Never invent options or stock you cannot fulfil.
+          Optional. Add real, verified choices only when this product genuinely has them — and you
+          can publish the product now, then add variations later. Colour, size, capacity,
+          configuration or any other variation can be used; combinations are generated
+          automatically. Leave a variation&rsquo;s price blank to use the product price and its
+          stock blank to share the product stock pool. Never invent options or stock you cannot
+          fulfil.
         </p>
+        {hasSkippedDrafts && (
+          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
+            Some variation options are incomplete or invalid. You can still save or publish — those
+            drafts will be skipped until they are fixed.
+          </p>
+        )}
       </div>
 
       <div className="rounded-xl border border-border-subtle bg-background-lavender/50 p-3.5 space-y-2.5">

@@ -417,7 +417,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
   shopLinkLabel: 'Explore the whole shop',
   categories: {
     eyebrow: 'Shop by Category',
-    title: 'Find the Tech That Fits Your Day',
+    title: 'Find What Fits Your Home, Work & Day',
     linkLabel: 'View All Categories',
     emptyText: 'Categories will appear here once they are added.',
   },
@@ -829,7 +829,7 @@ export const DEFAULT_SHOP_CONTENT: ShopContent = {
   categoriesPage: {
     eyebrow: 'Browse the Store',
     title: 'Shop by Category',
-    intro: 'Find the right technology for how you live, work and unwind.',
+    intro: 'Find the right electronics, household and office items for how you live, work and unwind.',
     emptyText: 'Categories will appear here once they are added.',
     productSingular: 'product',
     productPlural: 'products',

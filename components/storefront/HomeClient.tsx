@@ -41,6 +41,7 @@ import { CategoryIcon } from '@/components/storefront/CategoryIcon';
 import { HeroSlider, type HeroItem } from '@/components/storefront/home/HeroSlider';
 import { SectionHeading } from '@/components/storefront/home/SectionHeading';
 import { FEATURED_PREVIEW_LIMIT } from '@/lib/featured';
+import { getCategoryDescendantIds } from '@/lib/categories';
 import { formatCurrency, getDiscountPercentage, isSaleActive } from '@/lib/utils';
 
 interface HomeClientProps {
@@ -247,10 +248,10 @@ export function HomeClient({
   );
 
   const categoryCount = (category: Category) =>
-    (categoryProductCounts[category.id] || 0) +
-    categories
-      .filter((child) => child.parent_id === category.id)
-      .reduce((sum, child) => sum + (categoryProductCounts[child.id] || 0), 0);
+    getCategoryDescendantIds(categories, category.id).reduce(
+      (sum, id) => sum + (categoryProductCounts[id] || 0),
+      0
+    );
 
   const featuredPreview = featured.slice(0, FEATURED_PREVIEW_LIMIT);
   const hasAnyProducts =
@@ -353,7 +354,7 @@ export function HomeClient({
             <SectionHeading
               eyebrow={content.categories.eyebrow}
               title={content.categories.title}
-              subtitle="Six categories, one goal — getting the right tech into your hands without the guesswork."
+              subtitle="Explore our departments — practical electronics and household or office essentials without the guesswork."
               linkLabel={content.categories.linkLabel}
               linkHref="/categories"
             />

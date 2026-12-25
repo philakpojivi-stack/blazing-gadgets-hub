@@ -21,6 +21,7 @@ import type {
   Testimonial,
 } from '@/types';
 import { mergePageContent } from '@/lib/storefront-content';
+import { getCategoryDescendantIds } from '@/lib/categories';
 import { getAvailabilityInfo, getEffectivePrice, isSaleActive } from '@/lib/utils';
 
 type ProductRow = Product & {
@@ -177,11 +178,19 @@ export async function getProducts(
     }
 
     if (options?.categorySlug) {
-      const { data: categories } = await supabase.from('categories').select('id, slug, parent_id');
-      const all = (categories ?? []) as Pick<Category, 'id' | 'slug' | 'parent_id'>[];
+      const { data: categories } = await supabase
+        .from('categories')
+        .select('id, slug, parent_id, name, sort_order');
+      const all = (categories ?? []) as Array<{
+        id: string;
+        slug: string;
+        parent_id: string | null;
+        name: string;
+        sort_order: number;
+      }>;
       const match = all.find((c) => c.slug === options.categorySlug);
       if (!match) return { products: [], total: 0 };
-      const ids = [match.id, ...all.filter((c) => c.parent_id === match.id).map((c) => c.id)];
+      const ids = getCategoryDescendantIds(all, match.id);
       query = query.in('category_id', ids);
     }
 

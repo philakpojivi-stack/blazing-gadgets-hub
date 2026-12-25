@@ -436,6 +436,44 @@ export function validateVariationDrafts(
   return parsed.ok ? null : parsed.error;
 }
 
+interface VariationDraftSaveState {
+  payload: ReturnType<typeof variationDraftToPayload> | null;
+  skipped: boolean;
+}
+
+/**
+ * Variations are optional. Empty drafts are sent as-is so an existing
+ * product's variations can be cleared, while incomplete drafts are skipped
+ * so the base product can still be saved or published (preserving any
+ * previously saved variations when editing).
+ */
+function evaluateVariationDraftSave(
+  options: OptionDraft[],
+  variants: VariantDraft[]
+): VariationDraftSaveState {
+  const payload = variationDraftToPayload(options, variants);
+  const blank = payload.options.length === 0 && payload.variants.length === 0;
+  if (blank) return { payload, skipped: false };
+  const parsed = parseVariationsInput(payload.options, payload.variants);
+  return parsed.ok
+    ? { payload, skipped: false }
+    : { payload: null, skipped: true };
+}
+
+export function getVariationSavePayload(
+  options: OptionDraft[],
+  variants: VariantDraft[]
+): ReturnType<typeof variationDraftToPayload> | null {
+  return evaluateVariationDraftSave(options, variants).payload;
+}
+
+export function hasSkippedVariationDrafts(
+  options: OptionDraft[],
+  variants: VariantDraft[]
+): boolean {
+  return evaluateVariationDraftSave(options, variants).skipped;
+}
+
 function cartesianCombinations(
   options: { name: string; values: string[] }[]
 ): { option_name: string; value: string }[][] {

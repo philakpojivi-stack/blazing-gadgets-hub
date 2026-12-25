@@ -1,26 +1,49 @@
 import React from 'react';
 import {
+  Armchair,
   BatteryCharging,
+  Briefcase,
   Cable,
+  Cpu,
+  FileText,
   Gamepad2,
   Headphones,
+  Home,
   Laptop,
+  Lamp,
   Monitor,
+  Plug,
+  Printer,
   Projector,
   Router,
+  Shirt,
   Smartphone,
   Sparkles,
   Tablet,
   Tv,
+  UtensilsCrossed,
   Watch,
 } from 'lucide-react';
 
 /**
  * Maps a category slug to a consistent line icon used across the header
- * category rail and the homepage category tiles.
+ * category rail, homepage category tiles and category directory.
  */
 export function getCategoryIcon(slug: string) {
   const s = (slug || '').toLowerCase();
+
+  // Top-level departments and household/office groups.
+  if (s === 'electronics') return Cpu;
+  if (s === 'household-and-office') return Home;
+  if (/kitchen|dining/.test(s)) return UtensilsCrossed;
+  if (/home-appliances|appliance/.test(s)) return Plug;
+  if (/cleaning|laundry/.test(s)) return Shirt;
+  if (/home-essentials/.test(s)) return Lamp;
+  if (/office-supplies|stationery/.test(s)) return FileText;
+  if (/office-equipment|office-furniture/.test(s)) return Armchair;
+  if (/office/.test(s)) return Briefcase;
+  if (/printer/.test(s)) return Printer;
+
   if (/laptop|computer|computing/.test(s)) return Laptop;
   if (/desktop|monitor/.test(s)) return Monitor;
   if (/tablet/.test(s)) return Tablet;
