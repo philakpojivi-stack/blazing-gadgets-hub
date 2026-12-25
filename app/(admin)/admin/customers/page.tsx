@@ -8,6 +8,10 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
+import {
+  isActualRevenueStatus,
+  normalizeRevenueStatus,
+} from '@/lib/order-revenue';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { Profile } from '@/types';
 
@@ -71,18 +75,23 @@ export default function AdminCustomersPage() {
     const supabase = createClient();
     const [profileRes, orderRes] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-      supabase.from('orders').select('email, total, payment_status'),
+      supabase.from('orders').select('email, total, payment_status, revenue_status'),
     ]);
     if (profileRes.data) setCustomers(profileRes.data as Profile[]);
     const map: Record<string, CustomerOrderSummary> = {};
-    ((orderRes.data ?? []) as Array<{ email: string; total: number; payment_status: string }>).forEach((o) => {
-      const key = (o.email || '').toLowerCase();
-      if (!key) return;
-      const entry = map[key] || { email: key, orders: 0, paidValue: 0 };
-      entry.orders += 1;
-      if (o.payment_status === 'paid') entry.paidValue += Number(o.total || 0);
-      map[key] = entry;
-    });
+    ((
+      orderRes.data ?? []
+    ) as Array<{ email: string; total: number; payment_status: string; revenue_status: string }>).forEach(
+      (o) => {
+        const key = (o.email || '').toLowerCase();
+        if (!key) return;
+        if (normalizeRevenueStatus(o.revenue_status) === 'test') return;
+        const entry = map[key] || { email: key, orders: 0, paidValue: 0 };
+        entry.orders += 1;
+        if (isActualRevenueStatus(o.revenue_status)) entry.paidValue += Number(o.total || 0);
+        map[key] = entry;
+      }
+    );
     setOrderSummary(map);
     setLoading(false);
   }, []);
@@ -290,8 +299,8 @@ export default function AdminCustomersPage() {
               <th className="p-4">Name</th>
               <th className="p-4">Email</th>
               <th className="p-4">Role</th>
-              <th className="p-4">Orders</th>
-              <th className="p-4">Paid Spend</th>
+              <th className="p-4">Orders (non-test)</th>
+              <th className="p-4">Actual Revenue</th>
               <th className="p-4">Joined</th>
             </tr>
           </thead>

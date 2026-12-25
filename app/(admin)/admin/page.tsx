@@ -19,16 +19,29 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
-  RefreshCcw,
   ShoppingBag,
+  Trash2,
   TrendingUp,
   Users,
   Wallet,
 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { RevenueStatusSelect } from '@/components/admin/RevenueStatusSelect';
 import { useToast } from '@/context/ToastContext';
+import {
+  FULFILLMENT_STATUS_BADGE,
+  FULFILLMENT_STATUS_LABEL,
+  isActualRevenueStatus,
+  isOrderDeletable,
+  isPendingRevenueStatus,
+  normalizeRevenueStatus,
+  PAYMENT_PROVIDER_LABEL,
+  PAYMENT_STATUS_BADGE,
+  REVENUE_STATUS_META,
+  REVENUE_STATUSES,
+} from '@/lib/order-revenue';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import type { RevenueStatus } from '@/types';
 
 type RangeKey = '7d' | '30d' | '90d' | '1y';
 
@@ -41,6 +54,7 @@ interface DashboardOrder {
   discount_amount: number;
   payment_status: string;
   fulfillment_status: string;
+  revenue_status: RevenueStatus;
   payment_provider: string | null;
   payment_reference: string | null;
   shipping_address: { full_name?: string; phone?: string } | null;
@@ -94,14 +108,6 @@ const RANGE_DAYS: Record<RangeKey, number> = {
   '1y': 365,
 };
 
-const PROVIDER_LABEL: Record<string, string> = {
-  paystack: 'Paystack',
-  flutterwave: 'Flutterwave',
-  bank_transfer: 'Bank Transfer',
-  pay_on_delivery: 'Pay on Delivery',
-  manual: 'Manual',
-};
-
 function getRangeStart(range: RangeKey, reference: Date): Date {
   if (range === '1y') {
     return new Date(reference.getFullYear(), reference.getMonth() - 11, 1);
@@ -132,7 +138,7 @@ function localDateKey(date: Date): string {
 function buildRevenueSeries(range: RangeKey, orders: DashboardOrder[]): RevenuePoint[] {
   const now = new Date();
   const start = getRangeStart(range, now);
-  const paidOrders = orders.filter((o) => o.payment_status === 'paid');
+  const actualOrders = orders.filter((o) => isActualRevenueStatus(o.revenue_status));
 
   if (range === '1y') {
     const buckets = new Map<string, RevenuePoint>();
@@ -145,7 +151,7 @@ function buildRevenueSeries(range: RangeKey, orders: DashboardOrder[]): RevenueP
       });
     }
 
-    paidOrders.forEach((order) => {
+    actualOrders.forEach((order) => {
       const date = new Date(order.created_at);
       if (date < start || date > now) return;
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -168,7 +174,7 @@ function buildRevenueSeries(range: RangeKey, orders: DashboardOrder[]): RevenueP
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  paidOrders.forEach((order) => {
+  actualOrders.forEach((order) => {
     const date = new Date(order.created_at);
     const bucket = buckets.get(localDateKey(date));
     if (bucket) bucket.revenue += order.total;
@@ -234,9 +240,10 @@ export default function AdminDashboardPage() {
   const [customerCount, setCustomerCount] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [actionOrderId, setActionOrderId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [revenueBusyId, setRevenueBusyId] = useState<string | null>(null);
+  const [deleteBusyId, setDeleteBusyId] = useState<string | null>(null);
+  const [revenueFilter, setRevenueFilter] = useState<'all' | RevenueStatus>('all');
 
   useEffect(() => {
     if (!isSupabaseConfigured()) {
@@ -260,7 +267,7 @@ export default function AdminDashboardPage() {
         supabase
           .from('orders')
           .select(
-            'id, order_number, email, total, subtotal, discount_amount, payment_status, fulfillment_status, payment_provider, payment_reference, shipping_address, created_at'
+            'id, order_number, email, total, subtotal, discount_amount, payment_status, fulfillment_status, revenue_status, payment_provider, payment_reference, shipping_address, created_at'
           )
           .order('created_at', { ascending: false }),
         supabase
@@ -303,6 +310,7 @@ export default function AdminDashboardPage() {
           discount_amount: Number(row.discount_amount) || 0,
           payment_status: String(row.payment_status || 'pending'),
           fulfillment_status: String(row.fulfillment_status || 'pending'),
+          revenue_status: normalizeRevenueStatus(row.revenue_status),
           payment_provider: row.payment_provider ? String(row.payment_provider) : null,
           payment_reference: row.payment_reference ? String(row.payment_reference) : null,
           shipping_address: (row.shipping_address ?? null) as DashboardOrder['shipping_address'],
@@ -363,12 +371,14 @@ export default function AdminDashboardPage() {
     return () => {
       active = false;
     };
-  }, [refreshKey]);
+    // Dashboard data is loaded once on mount; revenue/order changes update local state directly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pendingOrders = useMemo(
     () =>
       orders
-        .filter((order) => order.payment_status === 'pending')
+        .filter((order) => isPendingRevenueStatus(order.revenue_status))
         .sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
     [orders]
   );
@@ -378,6 +388,30 @@ export default function AdminDashboardPage() {
     [pendingOrders]
   );
 
+  const filteredRevenueOrders = useMemo(
+    () =>
+      orders.filter(
+        (order) =>
+          revenueFilter === 'all' ||
+          normalizeRevenueStatus(order.revenue_status) === revenueFilter
+      ),
+    [orders, revenueFilter]
+  );
+
+  const revenueCounts = useMemo(() => {
+    const counts: Record<RevenueStatus, number> = {
+      test: 0,
+      in_progress: 0,
+      confirmed_revenue: 0,
+      returned: 0,
+      successful: 0,
+    };
+    orders.forEach((order) => {
+      counts[normalizeRevenueStatus(order.revenue_status)] += 1;
+    });
+    return counts;
+  }, [orders]);
+
   const dashboard = useMemo(() => {
     const now = new Date();
     const start = getRangeStart(range, now);
@@ -385,27 +419,34 @@ export default function AdminDashboardPage() {
     end.setHours(23, 59, 59, 999);
     const previous = getPreviousRange(range, start);
 
-    const currentOrders = orders.filter((order) => {
+    const nonTestOrders = orders.filter(
+      (order) => normalizeRevenueStatus(order.revenue_status) !== 'test'
+    );
+    const currentOrders = nonTestOrders.filter((order) => {
       const date = new Date(order.created_at);
       return date >= start && date <= end;
     });
-    const previousOrders = orders.filter((order) => {
+    const previousOrders = nonTestOrders.filter((order) => {
       const date = new Date(order.created_at);
       return date >= previous.start && date < previous.end;
     });
 
-    const paidCurrent = currentOrders.filter((order) => order.payment_status === 'paid');
-    const paidPrevious = previousOrders.filter((order) => order.payment_status === 'paid');
+    const actualCurrent = currentOrders.filter((order) =>
+      isActualRevenueStatus(order.revenue_status)
+    );
+    const actualPrevious = previousOrders.filter((order) =>
+      isActualRevenueStatus(order.revenue_status)
+    );
 
-    const confirmedRevenue = paidCurrent.reduce((sum, order) => sum + order.total, 0);
-    const previousConfirmedRevenue = paidPrevious.reduce((sum, order) => sum + order.total, 0);
+    const actualRevenue = actualCurrent.reduce((sum, order) => sum + order.total, 0);
+    const previousActualRevenue = actualPrevious.reduce((sum, order) => sum + order.total, 0);
     const orderCount = currentOrders.length;
     const previousOrderCount = previousOrders.length;
-    const avgOrderValue = paidCurrent.length > 0 ? confirmedRevenue / paidCurrent.length : 0;
+    const avgOrderValue = actualCurrent.length > 0 ? actualRevenue / actualCurrent.length : 0;
     const previousAvgOrderValue =
-      paidPrevious.length > 0 ? previousConfirmedRevenue / paidPrevious.length : 0;
+      actualPrevious.length > 0 ? previousActualRevenue / actualPrevious.length : 0;
 
-    const paidCurrentIds = new Set(paidCurrent.map((order) => order.id));
+    const actualCurrentIds = new Set(actualCurrent.map((order) => order.id));
     const productCostById = new Map(products.map((product) => [product.id, product.cost_price]));
     const unitsByProduct = new Map<string, number>();
     let cogs = 0;
@@ -413,7 +454,7 @@ export default function AdminDashboardPage() {
     const missingCostTitles = new Set<string>();
 
     orderItems.forEach((item) => {
-      if (!paidCurrentIds.has(item.order_id)) return;
+      if (!actualCurrentIds.has(item.order_id)) return;
       const qty = Math.max(0, Number(item.quantity) || 0);
       if (qty === 0) return;
 
@@ -435,7 +476,7 @@ export default function AdminDashboardPage() {
       }
     });
 
-    const productRevenue = paidCurrent.reduce(
+    const productRevenue = actualCurrent.reduce(
       (sum, order) => sum + Math.max(0, order.subtotal - order.discount_amount),
       0
     );
@@ -461,8 +502,8 @@ export default function AdminDashboardPage() {
     );
 
     return {
-      confirmedRevenue,
-      previousConfirmedRevenue,
+      actualRevenue,
+      previousActualRevenue,
       productRevenue,
       cogs,
       profit,
@@ -481,57 +522,61 @@ export default function AdminDashboardPage() {
     };
   }, [orders, products, orderItems, orderItemCosts, range]);
 
-  const handleConfirmPayment = async (order: DashboardOrder) => {
-    const isGateway =
-      order.payment_provider === 'paystack' || order.payment_provider === 'flutterwave';
-
-    if (!isGateway) {
-      const ok = window.confirm(
-        `Confirm that ${formatCurrency(order.total)} has been received for ${order.order_number}? This moves it from pending to confirmed revenue.`
-      );
-      if (!ok) return;
-    }
-
-    setActionOrderId(order.id);
+  const handleRevenueStatusChange = async (order: DashboardOrder, nextStatus: RevenueStatus) => {
+    if (normalizeRevenueStatus(order.revenue_status) === nextStatus) return;
     setActionError(null);
+    setRevenueBusyId(order.id);
     try {
       const res = await fetch(`/api/admin/orders/${order.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: isGateway ? 'verify_gateway' : 'confirm_payment' }),
+        body: JSON.stringify({ action: 'set_revenue_status', revenueStatus: nextStatus }),
       });
-      let data: Record<string, unknown> = {};
-      try {
-        data = (await res.json()) as Record<string, unknown>;
-      } catch {
-        data = {};
-      }
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(
-          typeof data.error === 'string' ? data.error : 'Could not confirm payment.'
+          typeof data.error === 'string' ? data.error : 'Could not update revenue category.'
         );
       }
-      const status = typeof data.status === 'string' ? data.status : '';
-      if (isGateway && status !== 'paid' && status !== 'already_paid') {
-        throw new Error(
-          typeof data.message === 'string'
-            ? data.message
-            : 'The payment gateway did not confirm this payment yet.'
-        );
-      }
+      setOrders((prev) =>
+        prev.map((row) =>
+          row.id === order.id ? { ...row, revenue_status: nextStatus } : row
+        )
+      );
       showToast(
-        status === 'already_paid'
-          ? 'Payment was already confirmed.'
-          : 'Payment confirmed and added to confirmed revenue.',
+        `${order.order_number} marked as ${REVENUE_STATUS_META[nextStatus].label} (${REVENUE_STATUS_META[nextStatus].bucketLabel}).`,
         'success'
       );
-      setRefreshKey((key) => key + 1);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Could not confirm payment.';
+      const message = err instanceof Error ? err.message : 'Could not update revenue category.';
       setActionError(message);
       showToast(message, 'error');
     } finally {
-      setActionOrderId(null);
+      setRevenueBusyId(null);
+    }
+  };
+
+  const handleDeleteRevenueOrder = async (order: DashboardOrder) => {
+    const ok = window.confirm(
+      `Delete ${order.order_number} (${formatCurrency(order.total)}) permanently? This removes the order, its payment records and timeline. Use this for prospect/test orders that never became a closed sale.`
+    );
+    if (!ok) return;
+    setActionError(null);
+    setDeleteBusyId(order.id);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'Could not delete order.');
+      }
+      setOrders((prev) => prev.filter((row) => row.id !== order.id));
+      showToast(`Deleted order ${order.order_number}.`, 'info');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not delete order.';
+      setActionError(message);
+      showToast(message, 'error');
+    } finally {
+      setDeleteBusyId(null);
     }
   };
 
@@ -539,7 +584,7 @@ export default function AdminDashboardPage() {
     dashboard.missingCostUnits > 0
       ? { label: 'Costs incomplete', className: 'text-amber-800 bg-amber-50' }
       : dashboard.productRevenue <= 0
-        ? { label: 'No paid sales', className: 'text-text-secondary bg-background-secondary' }
+        ? { label: 'No actual revenue', className: 'text-text-secondary bg-background-secondary' }
         : {
             label: `${dashboard.margin.toFixed(1)}% margin`,
             className:
@@ -563,16 +608,16 @@ export default function AdminDashboardPage() {
           ? `Set cost prices for ${dashboard.missingCostProducts} product${
               dashboard.missingCostProducts === 1 ? '' : 's'
             } to track profit on future sales.`
-          : 'Profit is calculated from paid orders in this range.';
+          : 'Profit is calculated from actual revenue orders in this range.';
 
   const kpis: KpiCard[] = [
     {
-      label: 'Confirmed Revenue',
-      value: dashboard.confirmedRevenue,
+      label: 'Actual Revenue',
+      value: dashboard.actualRevenue,
       prefix: '\u20A6',
       icon: BadgeCheck,
-      badge: formatChange(dashboard.confirmedRevenue, dashboard.previousConfirmedRevenue),
-      note: 'Paid orders in the selected range.',
+      badge: formatChange(dashboard.actualRevenue, dashboard.previousActualRevenue),
+      note: 'Confirmed Revenue and Successful orders in the selected range.',
     },
     {
       label: 'Pending Revenue',
@@ -588,9 +633,9 @@ export default function AdminDashboardPage() {
           : { label: 'All clear', className: 'text-success bg-success/10' },
       note:
         pendingOrders.length > 0
-          ? 'Awaiting payment confirmation. Confirm below to recognise the revenue.'
-          : 'No payments waiting to be confirmed.',
-      href: pendingOrders.length > 0 ? '#pending-payments' : undefined,
+          ? 'In Progress and Returned orders waiting to close or be re-confirmed.'
+          : 'No orders waiting in the pending revenue pipeline.',
+      href: '#revenue-pipeline',
     },
     {
       label: 'Gross Profit',
@@ -606,7 +651,7 @@ export default function AdminDashboardPage() {
       prefix: '',
       icon: ShoppingBag,
       badge: formatChange(dashboard.orderCount, dashboard.previousOrderCount),
-      note: 'All orders placed in the selected range.',
+      note: 'Non-test orders placed in the selected range.',
     },
     {
       label: 'Avg Order Value',
@@ -614,7 +659,7 @@ export default function AdminDashboardPage() {
       prefix: '\u20A6',
       icon: Wallet,
       badge: formatChange(dashboard.avgOrderValue, dashboard.previousAvgOrderValue),
-      note: 'Confirmed paid orders only.',
+      note: 'Actual revenue orders only.',
     },
     {
       label: 'Total Customers',
@@ -700,30 +745,31 @@ export default function AdminDashboardPage() {
         })}
       </div>
 
-      {/* Pending Payments */}
+      {/* Revenue Pipeline */}
       <div
-        id="pending-payments"
+        id="revenue-pipeline"
         className="scroll-mt-24 bg-white rounded-xl border border-border-subtle shadow-card p-6"
       >
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-5">
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 mb-5">
           <div>
             <h2 className="font-display text-[20px] text-text-primary flex items-center gap-2">
               <Clock className="w-5 h-5 text-amber-600" />
-              Pending Payments
+              Revenue Follow-up
             </h2>
-            <p className="text-[13px] text-text-secondary mt-1">
-              Confirm a payment only after you have verified it. Confirmed orders move into
-              confirmed revenue and profit.
+            <p className="text-[13px] text-text-secondary mt-1 max-w-3xl leading-relaxed">
+              Classify every order here. <strong>Confirmed Revenue</strong> and{' '}
+              <strong>Successful</strong> count as actual revenue. <strong>In Progress</strong> and{' '}
+              <strong>Returned</strong> stay in pending revenue, and <strong>Test</strong> is
+              excluded. This is the same record used in Orders &amp; Payments, so changes flow
+              across every admin view.
             </p>
           </div>
-          {pendingOrders.length > 0 && (
-            <Link
-              href="/admin/orders"
-              className="text-[13px] font-semibold text-royal_purple hover:underline whitespace-nowrap"
-            >
-              All orders &rarr;
-            </Link>
-          )}
+          <Link
+            href="/admin/orders"
+            className="text-[13px] font-semibold text-royal_purple hover:underline whitespace-nowrap shrink-0"
+          >
+            Orders &amp; Payments &rarr;
+          </Link>
         </div>
 
         {actionError && (
@@ -736,102 +782,167 @@ export default function AdminDashboardPage() {
         )}
 
         {loading ? (
-          <p className="text-[14px] text-text-secondary">Loading payment records...</p>
-        ) : pendingOrders.length === 0 ? (
+          <p className="text-[14px] text-text-secondary">Loading revenue records...</p>
+        ) : orders.length === 0 ? (
           <div className="rounded-xl bg-background-lavender/70 border border-border-subtle p-5 flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
             <div>
-              <p className="font-semibold text-[14px] text-text-primary">No pending payments</p>
+              <p className="font-semibold text-[14px] text-text-primary">No orders yet</p>
               <p className="text-[13px] text-text-secondary">
-                New orders will appear here until their payment is confirmed.
+                New orders will appear here as pending revenue until you classify them.
               </p>
             </div>
           </div>
         ) : (
-          <div className="divide-y divide-border-subtle border border-border-subtle rounded-xl overflow-hidden">
-            {pendingOrders.map((order) => {
-              const isGateway =
-                order.payment_provider === 'paystack' ||
-                order.payment_provider === 'flutterwave';
-              const customerName = order.shipping_address?.full_name || 'Customer';
-              const isBusy = actionOrderId === order.id;
-              const providerName = order.payment_provider
-                ? PROVIDER_LABEL[order.payment_provider] || order.payment_provider
-                : 'Manual';
-              return (
-                <div
-                  key={order.id}
-                  className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[14px] text-text-primary">
-                        {order.order_number}
-                      </span>
-                      <span className="inline-flex px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">
-                        Pending payment
-                      </span>
-                      <span className="text-[12px] text-text-secondary">
-                        {formatDate(order.created_at)}
-                      </span>
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div className="flex flex-wrap gap-2">
+                {REVENUE_STATUSES.map((status) => (
+                  <span
+                    key={status}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${REVENUE_STATUS_META[status].badgeClassName}`}
+                  >
+                    {REVENUE_STATUS_META[status].label}: {revenueCounts[status]}
+                  </span>
+                ))}
+              </div>
+              <select
+                value={revenueFilter}
+                onChange={(e) => setRevenueFilter(e.target.value as 'all' | RevenueStatus)}
+                aria-label="Filter revenue records by category"
+                className="h-9 px-3 rounded-lg border border-border-subtle text-[12.5px] bg-white text-text-primary"
+              >
+                <option value="all">All categories ({orders.length})</option>
+                {REVENUE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {REVENUE_STATUS_META[status].label} ({revenueCounts[status]})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {filteredRevenueOrders.length === 0 ? (
+              <div className="rounded-xl bg-background-lavender/70 border border-border-subtle p-5 text-[13px] text-text-secondary">
+                No orders in this category.
+              </div>
+            ) : (
+              <div className="divide-y divide-border-subtle border border-border-subtle rounded-xl overflow-hidden">
+                {filteredRevenueOrders.map((order) => {
+                  const currentStatus = normalizeRevenueStatus(order.revenue_status);
+                  const meta = REVENUE_STATUS_META[currentStatus];
+                  const payBadge = PAYMENT_STATUS_BADGE[order.payment_status] || PAYMENT_STATUS_BADGE.pending;
+                  const fulfillBadgeClass =
+                    FULFILLMENT_STATUS_BADGE[order.fulfillment_status] ||
+                    'bg-white text-text-secondary border-border-subtle';
+                  const customerName = order.shipping_address?.full_name || 'Customer';
+                  const providerName = order.payment_provider
+                    ? PAYMENT_PROVIDER_LABEL[order.payment_provider] || order.payment_provider
+                    : 'Manual';
+                  const rowBusy = revenueBusyId === order.id;
+                  const deleting = deleteBusyId === order.id;
+                  const canDelete = isOrderDeletable(order);
+                  return (
+                    <div
+                      key={order.id}
+                      className="p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[14px] text-text-primary">
+                            {order.order_number}
+                          </span>
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full border text-[11px] font-semibold ${payBadge.className}`}
+                          >
+                            {payBadge.label}
+                          </span>
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full border text-[11px] font-semibold ${fulfillBadgeClass}`}
+                          >
+                            {FULFILLMENT_STATUS_LABEL[order.fulfillment_status] || order.fulfillment_status}
+                          </span>
+                          <span className="text-[12px] text-text-secondary">
+                            {formatDate(order.created_at)}
+                          </span>
+                        </div>
+                        <p className="text-[13px] text-text-primary break-words">
+                          {customerName}{' '}
+                          <span className="text-text-secondary">&middot; {order.email}</span>
+                        </p>
+                        <p className="text-[12px] text-text-secondary break-words">
+                          {providerName}
+                          {order.payment_reference ? ` \u00B7 Ref ${order.payment_reference}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-3 xl:justify-end shrink-0">
+                        <span className="font-display text-[18px] font-bold text-text-primary whitespace-nowrap">
+                          {formatCurrency(order.total)}
+                        </span>
+                        <div className="flex flex-col gap-1">
+                          <label
+                            htmlFor={`revenue-status-${order.id}`}
+                            className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-text-secondary"
+                          >
+                            Revenue category
+                          </label>
+                          <RevenueStatusSelect
+                            id={`revenue-status-${order.id}`}
+                            value={currentStatus}
+                            onChange={(status) => void handleRevenueStatusChange(order, status)}
+                            disabled={revenueBusyId !== null || deleteBusyId !== null}
+                            ariaLabel={`Revenue category for ${order.order_number}`}
+                          />
+                          <span
+                            className={`inline-flex self-start px-2 py-0.5 rounded-full border text-[10.5px] font-semibold ${meta.badgeClassName}`}
+                          >
+                            {meta.bucketLabel}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/admin/orders?order=${order.id}`}
+                            className="inline-flex items-center h-9 px-3 rounded-lg border border-border-subtle bg-white text-[13px] font-semibold text-text-primary hover:border-royal_purple/40"
+                          >
+                            Review
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={!canDelete || revenueBusyId !== null || deleteBusyId !== null}
+                            onClick={() => void handleDeleteRevenueOrder(order)}
+                            title={
+                              canDelete
+                                ? `Delete order ${order.order_number}`
+                                : 'Paid active orders must be marked Returned or Cancelled before they can be deleted.'
+                            }
+                            aria-label={`Delete order ${order.order_number}`}
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-red-200 bg-white text-[13px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          >
+                            {deleting ? (
+                              <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                            Delete
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-[13px] text-text-primary break-words">
-                      {customerName}{' '}
-                      <span className="text-text-secondary">&middot; {order.email}</span>
-                    </p>
-                    <p className="text-[12px] text-text-secondary break-words">
-                      {providerName}
-                      {order.payment_reference ? ` \u00B7 Ref ${order.payment_reference}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 lg:justify-end shrink-0">
-                    <span className="font-display text-[18px] font-bold text-text-primary mr-1 whitespace-nowrap">
-                      {formatCurrency(order.total)}
-                    </span>
-                    <Link
-                      href={`/admin/orders?order=${order.id}`}
-                      className="inline-flex items-center h-9 px-3 rounded-lg border border-border-subtle bg-white text-[13px] font-semibold text-text-primary hover:border-royal_purple/40"
-                    >
-                      Review
-                    </Link>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={actionOrderId !== null}
-                      aria-label={`${isGateway ? 'Verify' : 'Confirm'} payment for ${order.order_number}`}
-                      onClick={() => void handleConfirmPayment(order)}
-                    >
-                      {isBusy ? (
-                        <>
-                          <Loader2 className="w-4 h-4 motion-safe:animate-spin" />
-                          Checking...
-                        </>
-                      ) : isGateway ? (
-                        <>
-                          <RefreshCcw className="w-4 h-4" />
-                          Verify Payment
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4" />
-                          Confirm Payment
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white rounded-xl border border-border-subtle shadow-card p-6">
-          <h2 className="font-display text-[20px] text-text-primary">Confirmed Revenue ({range})</h2>
+          <h2 className="font-display text-[20px] text-text-primary">Actual Revenue ({range})</h2>
           <p className="text-[12px] text-text-secondary mb-6 mt-1">
-            Paid orders only. Pending payments are tracked separately above.
+            Confirmed Revenue and Successful orders only. Pending revenue is tracked separately
+            above.
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -861,7 +972,7 @@ export default function AdminDashboardPage() {
 
         <div className="lg:col-span-5 bg-white rounded-xl border border-border-subtle shadow-card p-6">
           <h2 className="font-display text-[20px] text-text-primary">Top Selling Products</h2>
-          <p className="text-[12px] text-text-secondary mb-6 mt-1">Units from paid orders.</p>
+          <p className="text-[12px] text-text-secondary mb-6 mt-1">Units from actual revenue orders.</p>
           {dashboard.topProducts.length === 0 ? (
             <div className="h-72 flex items-center justify-center text-[14px] text-text-secondary">
               No sales yet.

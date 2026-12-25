@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3,
   Boxes,
-  CreditCard,
   FolderTree,
   Globe,
   Image as ImageIcon,
@@ -41,8 +40,7 @@ const ADMIN_NAV: Array<{
   {
     section: 'Sales',
     items: [
-      { label: 'Orders', href: '/admin/orders', icon: ShoppingCart },
-      { label: 'Payments', href: '/admin/payments', icon: CreditCard },
+      { label: 'Orders & Payments', href: '/admin/orders', icon: ShoppingCart },
       { label: 'Customers', href: '/admin/customers', icon: Users },
       { label: 'Messages', href: '/admin/messages', icon: Mail },
       { label: 'Coupons', href: '/admin/coupons', icon: Tag },

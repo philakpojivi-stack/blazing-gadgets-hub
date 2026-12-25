@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import {
   BadgeCheck,
+  CreditCard,
   Download,
   ExternalLink,
   ImageIcon,
@@ -12,14 +13,28 @@ import {
   RefreshCcw,
   Search,
   Trash2,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { RevenueStatusBadge, RevenueStatusSelect } from '@/components/admin/RevenueStatusSelect';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { clearSession, readSession, writeSession } from '@/lib/admin-drafts';
 import { useLocalFormDraft } from '@/hooks/useLocalFormDraft';
+import {
+  FULFILLMENT_STATUS_BADGE as FULFILLMENT_BADGE,
+  FULFILLMENT_STATUS_LABEL as FULFILLMENT_LABEL,
+  FULFILLMENT_STATUS_OPTIONS as STATUS_OPTIONS,
+  PAYMENT_PROVIDER_LABEL as PROVIDER_LABEL,
+  PAYMENT_STATUS_BADGE as PAYMENT_BADGE,
+  REVENUE_STATUSES,
+  REVENUE_STATUS_META,
+  isGatewayProvider,
+  isOrderDeletable,
+  normalizeRevenueStatus,
+} from '@/lib/order-revenue';
 import { formatCurrency, formatDate, formatDateTime, getBankTransferDetails } from '@/lib/utils';
 import type {
   DeliveryRecord,
@@ -28,6 +43,7 @@ import type {
   OrderItem,
   OrderTimelineEntry,
   Payment,
+  RevenueStatus,
 } from '@/types';
 
 const ORDER_OPEN_KEY = 'bg_session_admin_order_open';
@@ -52,51 +68,6 @@ function orderFulfillmentBaseline(order: Order): OrderFulfillmentDraft {
   };
 }
 
-const PAYMENT_BADGE: Record<string, { label: string; className: string }> = {
-  paid: { label: 'Paid', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  pending: { label: 'Awaiting Payment', className: 'bg-amber-50 text-amber-800 border-amber-200' },
-  failed: { label: 'Failed', className: 'bg-red-50 text-red-700 border-red-200' },
-  refunded: { label: 'Refunded', className: 'bg-neutral-100 text-neutral-700 border-neutral-200' },
-};
-
-const FULFILLMENT_LABEL: Record<string, string> = {
-  pending: 'Order Placed',
-  confirmed: 'Confirmed',
-  processing: 'Processing',
-  dispatched: 'Dispatched',
-  delivered: 'Delivered',
-  cancelled: 'Cancelled',
-  returned: 'Returned',
-};
-
-const FULFILLMENT_BADGE: Record<string, string> = {
-  pending: 'bg-white text-text-secondary border-border-subtle',
-  confirmed: 'bg-royal_purple-soft text-royal_purple border-royal_purple/20',
-  processing: 'bg-royal_purple-soft text-royal_purple border-royal_purple/20',
-  dispatched: 'bg-amber-50 text-amber-800 border-amber-200',
-  delivered: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  cancelled: 'bg-red-50 text-red-700 border-red-200',
-  returned: 'bg-neutral-100 text-neutral-700 border-neutral-200',
-};
-
-const PROVIDER_LABEL: Record<string, string> = {
-  paystack: 'Paystack',
-  flutterwave: 'Flutterwave',
-  bank_transfer: 'Bank Transfer',
-  pay_on_delivery: 'Pay on Delivery',
-  manual: 'Manual',
-};
-
-const STATUS_OPTIONS: FulfillmentStatus[] = [
-  'pending',
-  'confirmed',
-  'processing',
-  'dispatched',
-  'delivered',
-  'cancelled',
-  'returned',
-];
-
 function csvCell(value: unknown): string {
   const s = String(value ?? '');
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -114,11 +85,16 @@ export default function AdminOrdersPage() {
   const { showToast } = useToast();
   const searchParams = useSearchParams();
   const focusOrderId = searchParams.get('order');
+  const initialTab: 'orders' | 'payments' =
+    searchParams.get('tab') === 'payments' ? 'payments' : 'orders';
+  const [activeTab, setActiveTab] = useState<'orders' | 'payments'>(initialTab);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<string>('all');
+  const [providerFilter, setProviderFilter] = useState<string>('all');
+  const [revenueFilter, setRevenueFilter] = useState<'all' | RevenueStatus>('all');
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -227,6 +203,9 @@ export default function AdminOrdersPage() {
     return orders.filter((o) => {
       if (statusFilter !== 'all' && o.fulfillment_status !== statusFilter) return false;
       if (paymentFilter !== 'all' && o.payment_status !== paymentFilter) return false;
+      if (revenueFilter !== 'all' && normalizeRevenueStatus(o.revenue_status) !== revenueFilter) {
+        return false;
+      }
       if (search.trim()) {
         const q = search.toLowerCase();
         const haystack = [
@@ -244,7 +223,53 @@ export default function AdminOrdersPage() {
       }
       return true;
     });
-  }, [orders, search, statusFilter, paymentFilter]);
+  }, [orders, search, statusFilter, paymentFilter, revenueFilter]);
+
+  // Payment records are nested on the same orders loaded above, so the Payments
+  // tab and Orders tab always show the exact same live state.
+  const paymentRows = useMemo(
+    () =>
+      orders
+        .flatMap((order) =>
+          ((order.payments ?? []) as Payment[]).map((payment) => ({ payment, order }))
+        )
+        .sort((a, b) => (a.payment.created_at < b.payment.created_at ? 1 : -1)),
+    [orders]
+  );
+
+  const paymentStats = useMemo(() => {
+    const paid = paymentRows.filter((row) => row.payment.status === 'paid');
+    const pending = paymentRows.filter((row) => row.payment.status === 'pending');
+    const failed = paymentRows.filter((row) => row.payment.status === 'failed');
+    return {
+      paidValue: paid.reduce((sum, row) => sum + Number(row.payment.amount || 0), 0),
+      paidCount: paid.length,
+      pendingCount: pending.length,
+      failedCount: failed.length,
+    };
+  }, [paymentRows]);
+
+  const filteredPayments = useMemo(() => {
+    return paymentRows.filter(({ payment, order }) => {
+      if (paymentFilter !== 'all' && payment.status !== paymentFilter) return false;
+      if (providerFilter !== 'all' && payment.provider !== providerFilter) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const haystack = [
+          payment.reference,
+          payment.gateway_reference,
+          payment.payer_name,
+          order.order_number,
+          order.email,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [paymentRows, paymentFilter, providerFilter, search]);
 
   const runAction = async (
     order: Order,
@@ -309,8 +334,15 @@ export default function AdminOrdersPage() {
     if (data) orderDraft.clearStoredDraft();
   };
 
-  const isDeletableOrder = (order: Order) =>
-    order.payment_status !== 'paid' || order.fulfillment_status === 'cancelled';
+  const handleRevenueStatusChange = async (order: Order, nextStatus: RevenueStatus) => {
+    if (normalizeRevenueStatus(order.revenue_status) === nextStatus) return;
+    await runAction(
+      order,
+      { action: 'set_revenue_status', revenueStatus: nextStatus },
+      `${order.order_number} marked as ${REVENUE_STATUS_META[nextStatus].label} (${REVENUE_STATUS_META[nextStatus].bucketLabel}).`,
+      'Could not update revenue category.'
+    );
+  };
 
   const handleDeleteOrder = async (order: Order) => {
     setDeleting(true);
@@ -345,6 +377,7 @@ export default function AdminOrdersPage() {
       'Delivery',
       'Total',
       'Payment Status',
+      'Revenue Category',
       'Payment Provider',
       'Payment Reference',
       'Fulfillment Status',
@@ -368,6 +401,7 @@ export default function AdminOrdersPage() {
         o.shipping_cost,
         o.total,
         o.payment_status,
+        normalizeRevenueStatus(o.revenue_status),
         o.payment_provider || '',
         o.payment_reference || '',
         o.fulfillment_status,
@@ -465,16 +499,68 @@ export default function AdminOrdersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="font-display font-extrabold text-[30px] sm:text-[34px] tracking-tight text-text-primary">
-            Orders
+            Orders &amp; Payments
           </h1>
           <p className="text-[14px] text-text-secondary mt-1">
-            Verify payments, manage fulfilment, tracking, cancellations, refunds and invoices.
+            One connected workflow: inspect orders, verify payments, manage fulfilment and
+            classify revenue without switching between duplicate screens.
           </p>
         </div>
-        <Button variant="outline" onClick={handleExportCsv} disabled={filtered.length === 0}>
-          <Download className="w-4 h-4" />
-          Export CSV ({filtered.length})
-        </Button>
+        {activeTab === 'orders' && (
+          <Button variant="outline" onClick={handleExportCsv} disabled={filtered.length === 0}>
+            <Download className="w-4 h-4" />
+            Export CSV ({filtered.length})
+          </Button>
+        )}
+      </div>
+
+      {actionError && !activeOrder && (
+        <div
+          role="alert"
+          className="rounded-xl bg-red-50 border border-red-200 p-3 text-[13px] text-red-700"
+        >
+          {actionError}
+        </div>
+      )}
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border-subtle">
+        <div role="tablist" aria-label="Orders and payments" className="flex gap-1">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'orders'}
+            onClick={() => {
+              setActiveTab('orders');
+              setActionError(null);
+            }}
+            className={`px-4 py-2.5 text-[13.5px] font-semibold border-b-2 -mb-px transition-colors cursor-pointer ${
+              activeTab === 'orders'
+                ? 'border-royal_purple text-royal_purple'
+                : 'border-transparent text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            Orders ({orders.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'payments'}
+            onClick={() => {
+              setActiveTab('payments');
+              setActionError(null);
+            }}
+            className={`px-4 py-2.5 text-[13.5px] font-semibold border-b-2 -mb-px transition-colors cursor-pointer ${
+              activeTab === 'payments'
+                ? 'border-royal_purple text-royal_purple'
+                : 'border-transparent text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            Payment records ({paymentRows.length})
+          </button>
+        </div>
+        <p className="text-[12px] text-text-secondary hidden sm:block">
+          Both tabs read the same orders and stay synced with the dashboard revenue pipeline.
+        </p>
       </div>
 
       <div className="flex flex-wrap gap-3 bg-white p-4 rounded-2xl border border-border-subtle shadow-card">
@@ -484,23 +570,14 @@ export default function AdminOrdersPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search order #, customer, email, phone, reference…"
+            placeholder={
+              activeTab === 'orders'
+                ? 'Search order #, customer, email, phone, reference…'
+                : 'Search reference, order #, customer…'
+            }
             className="w-full h-10 pl-9 pr-3 text-[14px] border border-border-subtle rounded-xl focus:outline-none focus:border-royal_purple"
           />
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by fulfilment status"
-          className="h-10 px-3 rounded-xl border border-border-subtle text-[14px] bg-white"
-        >
-          <option value="all">All Fulfilment Statuses</option>
-          {STATUS_OPTIONS.map((st) => (
-            <option key={st} value={st}>
-              {FULFILLMENT_LABEL[st]}
-            </option>
-          ))}
-        </select>
         <select
           value={paymentFilter}
           onChange={(e) => setPaymentFilter(e.target.value)}
@@ -513,101 +590,394 @@ export default function AdminOrdersPage() {
           <option value="failed">Failed</option>
           <option value="refunded">Refunded</option>
         </select>
+        {activeTab === 'orders' ? (
+          <>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by fulfilment status"
+              className="h-10 px-3 rounded-xl border border-border-subtle text-[14px] bg-white"
+            >
+              <option value="all">All Fulfilment Statuses</option>
+              {STATUS_OPTIONS.map((st) => (
+                <option key={st} value={st}>
+                  {FULFILLMENT_LABEL[st]}
+                </option>
+              ))}
+            </select>
+            <select
+              value={revenueFilter}
+              onChange={(e) => setRevenueFilter(e.target.value as 'all' | RevenueStatus)}
+              aria-label="Filter by revenue category"
+              className="h-10 px-3 rounded-xl border border-border-subtle text-[14px] bg-white"
+            >
+              <option value="all">All Revenue Categories</option>
+              {REVENUE_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {REVENUE_STATUS_META[status].label}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : (
+          <select
+            value={providerFilter}
+            onChange={(e) => setProviderFilter(e.target.value)}
+            aria-label="Filter by provider"
+            className="h-10 px-3 rounded-xl border border-border-subtle text-[14px] bg-white"
+          >
+            <option value="all">All Providers</option>
+            <option value="paystack">Paystack</option>
+            <option value="flutterwave">Flutterwave</option>
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="pay_on_delivery">Pay on Delivery</option>
+            <option value="manual">Manual</option>
+          </select>
+        )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-border-subtle shadow-card overflow-x-auto">
-        <table className="w-full text-left text-[14px] min-w-[860px]">
-          <thead className="bg-background-lavender border-b border-border-subtle text-[11px] uppercase tracking-[0.08em] text-text-secondary">
-            <tr>
-              <th className="p-4">Order #</th>
-              <th className="p-4">Date</th>
-              <th className="p-4">Customer</th>
-              <th className="p-4">Total</th>
-              <th className="p-4">Payment</th>
-              <th className="p-4">Fulfilment</th>
-              <th className="p-4 text-right">Manage</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
-            {loading ? (
+      {activeTab === 'orders' ? (
+        <div className="bg-white rounded-2xl border border-border-subtle shadow-card overflow-x-auto">
+          <table className="w-full text-left text-[14px] min-w-[1080px]">
+            <thead className="bg-background-lavender border-b border-border-subtle text-[11px] uppercase tracking-[0.08em] text-text-secondary">
               <tr>
-                <td colSpan={7} className="p-8 text-center text-text-secondary">
-                  Loading orders…
-                </td>
+                <th className="p-4">Order #</th>
+                <th className="p-4">Date</th>
+                <th className="p-4">Customer</th>
+                <th className="p-4">Total</th>
+                <th className="p-4">Payment</th>
+                <th className="p-4">Revenue</th>
+                <th className="p-4">Fulfilment</th>
+                <th className="p-4 text-right">Manage</th>
               </tr>
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="p-10 text-center text-text-secondary">
-                  {orders.length === 0
-                    ? 'No orders yet. New orders will appear here as soon as customers check out.'
-                    : 'No orders match your filters.'}
-                </td>
-              </tr>
-            ) : (
-              filtered.map((order) => {
-                const payBadge = PAYMENT_BADGE[order.payment_status] || PAYMENT_BADGE.pending;
-                const addr = order.shipping_address || ({} as Order['shipping_address']);
-                return (
-                  <tr key={order.id} className="hover:bg-background-lavender/60">
-                    <td className="p-4">
-                      <button
-                        type="button"
-                        onClick={() => openOrder(order)}
-                        className="font-semibold text-royal_purple hover:underline cursor-pointer"
-                      >
-                        {order.order_number}
-                      </button>
-                    </td>
-                    <td className="p-4 text-text-secondary whitespace-nowrap">
-                      {formatDate(order.created_at)}
-                    </td>
-                    <td className="p-4">
-                      <p className="font-medium text-text-primary">{addr.full_name || 'Guest'}</p>
-                      <p className="text-[12px] text-text-secondary">{order.email}</p>
-                    </td>
-                    <td className="p-4 font-semibold">{formatCurrency(Number(order.total))}</td>
-                    <td className="p-4">
-                      <span
-                        className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap ${payBadge.className}`}
-                      >
-                        {payBadge.label}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <span
-                        className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap ${
-                          FULFILLMENT_BADGE[order.fulfillment_status] ||
-                          'bg-white text-text-secondary border-border-subtle'
-                        }`}
-                      >
-                        {FULFILLMENT_LABEL[order.fulfillment_status] || order.fulfillment_status}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <Button size="sm" variant="outline" onClick={() => openOrder(order)}>
-                          Inspect
-                        </Button>
-                        {isDeletableOrder(order) && (
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(order)}
-                            title="Delete unsuccessful or test order"
-                            aria-label={`Delete order ${order.order_number}`}
-                            className="p-2 rounded-lg text-text-secondary hover:text-destructive hover:bg-red-50 transition-colors cursor-pointer"
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="p-8 text-center text-text-secondary">
+                    Loading orders…
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-10 text-center text-text-secondary">
+                    {orders.length === 0
+                      ? 'No orders yet. New orders will appear here as soon as customers check out.'
+                      : 'No orders match your filters.'}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((order) => {
+                  const payBadge = PAYMENT_BADGE[order.payment_status] || PAYMENT_BADGE.pending;
+                  const revenueMeta =
+                    REVENUE_STATUS_META[normalizeRevenueStatus(order.revenue_status)];
+                  const addr = order.shipping_address || ({} as Order['shipping_address']);
+                  return (
+                    <tr key={order.id} className="hover:bg-background-lavender/60">
+                      <td className="p-4">
+                        <button
+                          type="button"
+                          onClick={() => openOrder(order)}
+                          className="font-semibold text-royal_purple hover:underline cursor-pointer"
+                        >
+                          {order.order_number}
+                        </button>
+                      </td>
+                      <td className="p-4 text-text-secondary whitespace-nowrap">
+                        {formatDate(order.created_at)}
+                      </td>
+                      <td className="p-4">
+                        <p className="font-medium text-text-primary">{addr.full_name || 'Guest'}</p>
+                        <p className="text-[12px] text-text-secondary">{order.email}</p>
+                      </td>
+                      <td className="p-4 font-semibold">{formatCurrency(Number(order.total))}</td>
+                      <td className="p-4">
+                        <span
+                          className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap ${payBadge.className}`}
+                        >
+                          {payBadge.label}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        <div className="flex flex-col items-start gap-1">
+                          <RevenueStatusSelect
+                            value={order.revenue_status}
+                            onChange={(status) => void handleRevenueStatusChange(order, status)}
+                            disabled={actionLoading !== null}
+                            ariaLabel={`Revenue category for ${order.order_number}`}
+                            className="h-8 text-[12px]"
+                          />
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full border text-[10.5px] font-semibold whitespace-nowrap ${revenueMeta.badgeClassName}`}
                           >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
+                            {revenueMeta.bucketLabel}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <span
+                          className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap ${
+                            FULFILLMENT_BADGE[order.fulfillment_status] ||
+                            'bg-white text-text-secondary border-border-subtle'
+                          }`}
+                        >
+                          {FULFILLMENT_LABEL[order.fulfillment_status] || order.fulfillment_status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <Button size="sm" variant="outline" onClick={() => openOrder(order)}>
+                            Inspect
+                          </Button>
+                          {isOrderDeletable(order) && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(order)}
+                              title="Delete prospect or test order"
+                              aria-label={`Delete order ${order.order_number}`}
+                              className="p-2 rounded-lg text-text-secondary hover:text-destructive hover:bg-red-50 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {[
+              {
+                label: 'Verified Payment Value',
+                value: formatCurrency(paymentStats.paidValue),
+                sub: `${paymentStats.paidCount} paid record${paymentStats.paidCount === 1 ? '' : 's'}`,
+                icon: Wallet,
+              },
+              {
+                label: 'Awaiting Verification',
+                value: String(paymentStats.pendingCount),
+                sub: 'Pending gateway / transfer checks',
+                icon: CreditCard,
+              },
+              {
+                label: 'Failed Payments',
+                value: String(paymentStats.failedCount),
+                sub: 'Recorded failed attempts',
+                icon: XCircle,
+              },
+            ].map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.label}
+                  className="bg-white rounded-2xl border border-border-subtle shadow-card p-5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-text-secondary">
+                      {card.label}
+                    </p>
+                    <span className="w-9 h-9 rounded-xl bg-royal_purple-soft text-royal_purple flex items-center justify-center">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                  </div>
+                  <p className="font-display font-extrabold text-[26px] text-text-primary mt-2">
+                    {card.value}
+                  </p>
+                  <p className="text-[12px] text-text-secondary mt-0.5">{card.sub}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bg-white rounded-2xl border border-border-subtle shadow-card overflow-x-auto">
+            <table className="w-full text-left text-[14px] min-w-[980px]">
+              <thead className="bg-background-lavender border-b border-border-subtle text-[11px] uppercase tracking-[0.08em] text-text-secondary">
+                <tr>
+                  <th className="p-4">Date</th>
+                  <th className="p-4">Order</th>
+                  <th className="p-4">Provider / Reference</th>
+                  <th className="p-4">Amount</th>
+                  <th className="p-4">Status</th>
+                  <th className="p-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {loading ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-text-secondary">
+                      Loading payments…
                     </td>
                   </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                ) : filteredPayments.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-10 text-center text-text-secondary">
+                      {paymentRows.length === 0
+                        ? 'No payment records yet. They are created automatically when customers check out.'
+                        : 'No payments match your filters.'}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPayments.map(({ payment, order }) => {
+                    const badge = PAYMENT_BADGE[payment.status] || PAYMENT_BADGE.pending;
+                    const transfer = getBankTransferDetails(payment.metadata);
+                    const transferRef = transfer.transferReference;
+                    const transferPayer = transfer.payerName;
+                    const proofUrl = transfer.proofUrl;
+                    const gateway = isGatewayProvider(payment.provider);
+                    return (
+                      <tr key={payment.id} className="align-top hover:bg-background-lavender/60">
+                        <td className="p-4 text-text-secondary whitespace-nowrap">
+                          {formatDateTime(payment.created_at)}
+                        </td>
+                        <td className="p-4">
+                          <button
+                            type="button"
+                            onClick={() => openOrder(order)}
+                            className="font-semibold text-royal_purple hover:underline cursor-pointer"
+                          >
+                            {order.order_number || '—'}
+                          </button>
+                          <p className="text-[12px] text-text-secondary">{order.email || '—'}</p>
+                        </td>
+                        <td className="p-4">
+                          <p className="font-medium text-text-primary">
+                            {PROVIDER_LABEL[payment.provider] || payment.provider}
+                          </p>
+                          <p className="text-[12px] text-text-secondary break-all">
+                            {payment.reference}
+                          </p>
+                          {transferPayer && (
+                            <p className="text-[12px] text-text-secondary">Payer: {transferPayer}</p>
+                          )}
+                          {transferRef && (
+                            <p className="text-[12px] text-text-secondary">
+                              Transfer ref: {transferRef}
+                            </p>
+                          )}
+                          {transfer.note && (
+                            <p className="text-[12px] text-text-secondary">Note: {transfer.note}</p>
+                          )}
+                          {proofUrl && /^https?:\/\//i.test(proofUrl) && (
+                            <a
+                              href={proofUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[12px] font-semibold text-royal_purple hover:underline"
+                            >
+                              View receipt <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </td>
+                        <td className="p-4 font-semibold whitespace-nowrap">
+                          {formatCurrency(Number(payment.amount))}
+                          <span className="block text-[11px] text-text-secondary font-normal">
+                            {payment.currency || 'NGN'}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <span
+                            className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-semibold ${badge.className}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {payment.status === 'pending' && gateway && (
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                disabled={actionLoading !== null || order.payment_status === 'paid'}
+                                onClick={() =>
+                                  void runAction(
+                                    order,
+                                    { action: 'verify_gateway' },
+                                    'Payment verified with gateway.',
+                                    'Gateway verification did not confirm payment.'
+                                  )
+                                }
+                              >
+                                <RefreshCcw className="w-3.5 h-3.5" /> Verify
+                              </Button>
+                            )}
+                            {payment.status === 'pending' && !gateway && (
+                              <Button
+                                size="sm"
+                                variant="primary"
+                                disabled={actionLoading !== null || order.payment_status === 'paid'}
+                                onClick={() => {
+                                  if (
+                                    !window.confirm(
+                                      `Confirm that ${formatCurrency(Number(payment.amount))} has been received for ${order.order_number || 'this order'}? This finalises the order, reduces tracked stock and marks actual revenue.`
+                                    )
+                                  ) {
+                                    return;
+                                  }
+                                  void runAction(
+                                    order,
+                                    {
+                                      action: 'confirm_payment',
+                                      payerName: transferPayer || payment.payer_name || undefined,
+                                    },
+                                    'Payment confirmed and order finalised.',
+                                    'Could not confirm payment.'
+                                  );
+                                }}
+                              >
+                                <BadgeCheck className="w-3.5 h-3.5" /> Confirm Received
+                              </Button>
+                            )}
+                            {payment.status === 'pending' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={actionLoading !== null}
+                                onClick={() => {
+                                  if (
+                                    !window.confirm(
+                                      `Mark the pending payment for ${order.order_number || 'this order'} as failed?`
+                                    )
+                                  ) {
+                                    return;
+                                  }
+                                  void runAction(
+                                    order,
+                                    { action: 'mark_failed', reason: 'Marked as failed by admin' },
+                                    'Payment marked as failed.',
+                                    'Could not mark payment as failed.'
+                                  );
+                                }}
+                              >
+                                Mark Failed
+                              </Button>
+                            )}
+                            <Button size="sm" variant="outline" onClick={() => openOrder(order)}>
+                              Inspect
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="text-[12.5px] text-text-secondary leading-relaxed">
+            Never confirm a payment just because a customer uploaded a receipt or says they paid.
+            Verify the actual bank credit or gateway status first. Confirming payment moves the
+            same order into Confirmed Revenue on the dashboard; marking it Returned moves it back
+            to Pending Revenue.
+          </p>
+        </>
+      )}
 
       <Modal
         isOpen={Boolean(activeOrder)}
@@ -635,6 +1005,7 @@ export default function AdminOrdersPage() {
                 {FULFILLMENT_LABEL[activeOrder.fulfillment_status] ||
                   activeOrder.fulfillment_status}
               </span>
+              <RevenueStatusBadge value={activeOrder.revenue_status} showBucket />
               <span className="text-[12px] text-text-secondary">
                 Placed {formatDateTime(activeOrder.created_at)}
               </span>
@@ -816,6 +1187,43 @@ export default function AdminOrdersPage() {
                       Submitted {formatDateTime(transfer.submittedAt)}
                     </p>
                   )}
+                </div>
+              );
+            })()}
+
+            {/* Revenue classification */}
+            {(() => {
+              const currentRevenue = normalizeRevenueStatus(activeOrder.revenue_status);
+              const revenueMeta = REVENUE_STATUS_META[currentRevenue];
+              return (
+                <div className="rounded-xl border border-border-subtle p-4 space-y-3">
+                  <h3 className="font-display font-bold text-[16px] text-text-primary">
+                    Revenue Category
+                  </h3>
+                  <p className="text-[12.5px] text-text-secondary leading-relaxed">
+                    This is the same revenue category shown on the dashboard. Confirmed Revenue and
+                    Successful count as actual revenue; In Progress and Returned stay in pending
+                    revenue; Test is excluded.
+                  </p>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <label
+                      htmlFor="order-revenue-status"
+                      className="text-[12px] font-semibold text-text-primary"
+                    >
+                      Category
+                    </label>
+                    <RevenueStatusSelect
+                      id="order-revenue-status"
+                      value={activeOrder.revenue_status}
+                      onChange={(status) => void handleRevenueStatusChange(activeOrder, status)}
+                      disabled={actionLoading !== null}
+                      ariaLabel={`Revenue category for ${activeOrder.order_number}`}
+                    />
+                    <RevenueStatusBadge value={activeOrder.revenue_status} showBucket />
+                  </div>
+                  <p className="text-[12px] text-text-secondary leading-relaxed">
+                    {revenueMeta.description}
+                  </p>
                 </div>
               );
             })()}
@@ -1049,7 +1457,7 @@ export default function AdminOrdersPage() {
                 <Button variant="outline" size="sm" onClick={() => printInvoice(activeOrder)}>
                   <Printer className="w-4 h-4" /> Print Invoice
                 </Button>
-                {isDeletableOrder(activeOrder) && (
+                {isOrderDeletable(activeOrder) && (
                   <Button
                     variant="destructive"
                     size="sm"

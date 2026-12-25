@@ -2,25 +2,23 @@ import { NextResponse } from 'next/server';
 import { requireAdmin, logAdminActivity } from '@/lib/admin-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { finalizePaidOrder } from '@/lib/commerce';
+import {
+  FULFILLMENT_STATUS_OPTIONS,
+  isOrderDeletable,
+  isRevenueStatus,
+  normalizeRevenueStatus,
+  REVENUE_STATUS_META,
+} from '@/lib/order-revenue';
 import { verifyGatewayReference } from '@/lib/payment-service';
 import { getBankTransferDetails } from '@/lib/utils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const FULFILLMENT_STATUSES = [
-  'pending',
-  'confirmed',
-  'processing',
-  'dispatched',
-  'delivered',
-  'cancelled',
-  'returned',
-] as const;
-
 interface Body {
   action?: string;
   status?: string;
+  revenueStatus?: string;
   note?: string;
   carrier?: string;
   tracking?: string;
@@ -68,7 +66,7 @@ export async function POST(
   try {
     if (action === 'update_fulfillment') {
       const status = clean(body.status, 30);
-      if (!(FULFILLMENT_STATUSES as readonly string[]).includes(status)) {
+      if (!(FULFILLMENT_STATUS_OPTIONS as readonly string[]).includes(status)) {
         return NextResponse.json({ error: 'Invalid fulfilment status.' }, { status: 400 });
       }
       if (status === 'dispatched' && order.fulfillment_status === 'pending') {
@@ -95,6 +93,43 @@ export async function POST(
       }
 
       return NextResponse.json({ success: true, status });
+    }
+
+    if (action === 'set_revenue_status') {
+      const nextStatus = clean(body.revenueStatus, 40);
+      if (!isRevenueStatus(nextStatus)) {
+        return NextResponse.json({ error: 'Invalid revenue category.' }, { status: 400 });
+      }
+      const previousStatus = normalizeRevenueStatus(order.revenue_status);
+      if (previousStatus === nextStatus) {
+        return NextResponse.json({
+          success: true,
+          revenue_status: nextStatus,
+          unchanged: true,
+        });
+      }
+      const { error } = await admin
+        .from('orders')
+        .update({ revenue_status: nextStatus, updated_at: new Date().toISOString() })
+        .eq('id', orderId);
+      if (error) {
+        return NextResponse.json(
+          { error: error.message || 'Could not update revenue category.' },
+          { status: 500 }
+        );
+      }
+      await logAdminActivity(auth.admin.userId, 'order.revenue_status_updated', 'order', orderId, {
+        order_number: order.order_number,
+        from: previousStatus,
+        to: nextStatus,
+        bucket: REVENUE_STATUS_META[nextStatus].bucket,
+        total: Number(order.total),
+      });
+      return NextResponse.json({
+        success: true,
+        status: 'updated',
+        revenue_status: nextStatus,
+      });
     }
 
     if (action === 'confirm_payment') {
@@ -242,7 +277,11 @@ export async function POST(
       }
       const { error: orderErr } = await admin
         .from('orders')
-        .update({ payment_status: 'refunded', updated_at: new Date().toISOString() })
+        .update({
+          payment_status: 'refunded',
+          revenue_status: 'returned',
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', orderId);
       if (orderErr) {
         return NextResponse.json({ error: orderErr.message }, { status: 500 });
@@ -288,7 +327,7 @@ export async function DELETE(
   const admin = createAdminClient();
   const { data: order } = await admin
     .from('orders')
-    .select('id, order_number, payment_status, fulfillment_status, total')
+    .select('id, order_number, payment_status, fulfillment_status, revenue_status, total')
     .eq('id', orderId)
     .maybeSingle();
 
@@ -296,14 +335,11 @@ export async function DELETE(
     return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
   }
 
-  const isDeletable =
-    order.payment_status !== 'paid' || order.fulfillment_status === 'cancelled';
-
-  if (!isDeletable) {
+  if (!isOrderDeletable(order)) {
     return NextResponse.json(
       {
         error:
-          'Paid orders cannot be deleted directly. Mark the order as cancelled or refunded first.',
+          'Paid orders cannot be deleted while active. Mark the order as returned or cancelled first.',
       },
       { status: 409 }
     );
@@ -327,6 +363,7 @@ export async function DELETE(
     order_number: order.order_number,
     payment_status: order.payment_status,
     fulfillment_status: order.fulfillment_status,
+    revenue_status: order.revenue_status,
     total: Number(order.total),
   });
 

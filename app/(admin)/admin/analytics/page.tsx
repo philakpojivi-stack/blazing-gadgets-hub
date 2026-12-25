@@ -16,6 +16,7 @@ import { Download, Receipt, ShoppingBag, TrendingUp, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { isActualRevenueStatus, normalizeRevenueStatus } from '@/lib/order-revenue';
 import { formatCurrency } from '@/lib/utils';
 
 interface AnalyticsOrder {
@@ -25,6 +26,7 @@ interface AnalyticsOrder {
   total: number;
   payment_status: string;
   fulfillment_status: string;
+  revenue_status: string;
   payment_provider: string | null;
   created_at: string;
 }
@@ -38,6 +40,7 @@ interface AnalyticsProfile {
 }
 
 interface AnalyticsItem {
+  order_id: string;
   title: string;
   quantity: number;
   line_total: number;
@@ -92,10 +95,10 @@ export default function AdminAnalyticsPage() {
     void Promise.all([
       supabase
         .from('orders')
-        .select('id, order_number, email, total, payment_status, fulfillment_status, payment_provider, created_at')
+        .select('id, order_number, email, total, payment_status, fulfillment_status, revenue_status, payment_provider, created_at')
         .order('created_at', { ascending: false }),
       supabase.from('profiles').select('id, email, full_name, role, created_at').order('created_at', { ascending: false }),
-      supabase.from('order_items').select('title, quantity, line_total'),
+      supabase.from('order_items').select('order_id, title, quantity, line_total'),
       supabase.from('products').select('id, title, price, stock_quantity, availability_status, status'),
     ]).then(([ordersRes, profilesRes, itemsRes, productsRes]) => {
       if (!active) return;
@@ -112,16 +115,19 @@ export default function AdminAnalyticsPage() {
   }, [showToast]);
 
   const summary = useMemo(() => {
-    const paid = orders.filter((o) => o.payment_status === 'paid');
-    const revenue = paid.reduce((sum, o) => sum + Number(o.total || 0), 0);
+    const nonTestOrders = orders.filter(
+      (o) => normalizeRevenueStatus(o.revenue_status) !== 'test'
+    );
+    const actual = orders.filter((o) => isActualRevenueStatus(o.revenue_status));
+    const revenue = actual.reduce((sum, o) => sum + Number(o.total || 0), 0);
     const customers = profiles.filter((p) => p.role !== 'admin');
     return {
       revenue,
-      paidOrders: paid.length,
-      totalOrders: orders.length,
-      avgOrderValue: paid.length > 0 ? revenue / paid.length : 0,
+      actualOrders: actual.length,
+      totalOrders: nonTestOrders.length,
+      avgOrderValue: actual.length > 0 ? revenue / actual.length : 0,
       customers: customers.length,
-      paidRate: orders.length > 0 ? Math.round((paid.length / orders.length) * 100) : 0,
+      actualRate: nonTestOrders.length > 0 ? Math.round((actual.length / nonTestOrders.length) * 100) : 0,
     };
   }, [orders, profiles]);
 
@@ -134,13 +140,14 @@ export default function AdminAnalyticsPage() {
       buckets.set(key, { month: month.toLocaleDateString('en-NG', { month: 'short' }), revenue: 0, orders: 0 });
     }
     orders.forEach((order) => {
+      if (normalizeRevenueStatus(order.revenue_status) === 'test') return;
       const date = new Date(order.created_at);
       if (Number.isNaN(date.getTime())) return;
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       const bucket = buckets.get(key);
       if (!bucket) return;
       bucket.orders += 1;
-      if (order.payment_status === 'paid') bucket.revenue += Number(order.total || 0);
+      if (isActualRevenueStatus(order.revenue_status)) bucket.revenue += Number(order.total || 0);
     });
     return Array.from(buckets.values());
   }, [orders]);
@@ -148,34 +155,40 @@ export default function AdminAnalyticsPage() {
   const providerBreakdown = useMemo(() => {
     const map = new Map<string, { provider: string; orders: number; revenue: number }>();
     orders.forEach((o) => {
+      if (normalizeRevenueStatus(o.revenue_status) === 'test') return;
       const key = o.payment_provider || 'unassigned';
       const entry = map.get(key) || { provider: key, orders: 0, revenue: 0 };
       entry.orders += 1;
-      if (o.payment_status === 'paid') entry.revenue += Number(o.total || 0);
+      if (isActualRevenueStatus(o.revenue_status)) entry.revenue += Number(o.total || 0);
       map.set(key, entry);
     });
     return Array.from(map.values()).sort((a, b) => b.orders - a.orders);
   }, [orders]);
 
   const topProducts = useMemo(() => {
+    const actualOrderIds = new Set(
+      orders.filter((o) => isActualRevenueStatus(o.revenue_status)).map((o) => o.id)
+    );
     const map = new Map<string, { title: string; units: number; revenue: number }>();
     items.forEach((item) => {
+      if (!actualOrderIds.has(item.order_id)) return;
       const entry = map.get(item.title) || { title: item.title, units: 0, revenue: 0 };
       entry.units += Number(item.quantity || 0);
       entry.revenue += Number(item.line_total || 0);
       map.set(item.title, entry);
     });
     return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue).slice(0, 8);
-  }, [items]);
+  }, [items, orders]);
 
   const exportOrders = () => {
-    const header = ['Order Number', 'Date', 'Email', 'Total', 'Payment Status', 'Fulfillment Status', 'Provider'];
+    const header = ['Order Number', 'Date', 'Email', 'Total', 'Payment Status', 'Revenue Category', 'Fulfillment Status', 'Provider'];
     const rows = orders.map((o) => [
       o.order_number,
       new Date(o.created_at).toISOString(),
       o.email,
       o.total,
       o.payment_status,
+      normalizeRevenueStatus(o.revenue_status),
       o.fulfillment_status,
       o.payment_provider || '',
     ]);
@@ -206,8 +219,8 @@ export default function AdminAnalyticsPage() {
   };
 
   const kpis = [
-    { label: 'Paid Revenue', value: formatCurrency(summary.revenue), icon: TrendingUp },
-    { label: 'Paid Orders', value: `${summary.paidOrders} / ${summary.totalOrders}`, icon: ShoppingBag },
+    { label: 'Actual Revenue', value: formatCurrency(summary.revenue), icon: TrendingUp },
+    { label: 'Actual Orders', value: `${summary.actualOrders} / ${summary.totalOrders}`, icon: ShoppingBag },
     { label: 'Avg Order Value', value: formatCurrency(Math.round(summary.avgOrderValue)), icon: Receipt },
     { label: 'Registered Customers', value: String(summary.customers), icon: Users },
   ];
@@ -259,7 +272,7 @@ export default function AdminAnalyticsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-6">
           <h2 className="font-display font-bold text-[19px] text-text-primary mb-1">Revenue Over Time</h2>
-          <p className="text-[12.5px] text-text-secondary mb-5">Paid orders, last 6 months (NGN)</p>
+          <p className="text-[12.5px] text-text-secondary mb-5">Actual revenue orders, last 6 months (NGN)</p>
           <div className="h-72">
             {loading ? (
               <div className="h-full rounded-xl skeleton-shimmer" />
@@ -279,7 +292,7 @@ export default function AdminAnalyticsPage() {
 
         <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-6">
           <h2 className="font-display font-bold text-[19px] text-text-primary mb-1">Orders Over Time</h2>
-          <p className="text-[12.5px] text-text-secondary mb-5">All orders placed, last 6 months</p>
+          <p className="text-[12.5px] text-text-secondary mb-5">Non-test orders placed, last 6 months</p>
           <div className="h-72">
             {loading ? (
               <div className="h-full rounded-xl skeleton-shimmer" />

@@ -2,6 +2,12 @@ export type UserRole = 'customer' | 'admin';
 export type ProductStatus = 'draft' | 'active';
 export type ProductCondition = 'new' | 'used' | 'refurbished';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+export type RevenueStatus =
+  | 'test'
+  | 'in_progress'
+  | 'confirmed_revenue'
+  | 'returned'
+  | 'successful';
 export type FulfillmentStatus =
   | 'pending'
   | 'confirmed'
@@ -396,6 +402,7 @@ export interface Order {
   payment_method?: string;
   payment_status: PaymentStatus;
   fulfillment_status: FulfillmentStatus;
+  revenue_status: RevenueStatus;
   payment_provider: PaymentProvider | string | null;
   payment_reference: string | null;
   tracking_number: string | null;
