@@ -657,7 +657,7 @@ export const DEFAULT_FAQ_CONTENT: FaqContent = {
     },
     {
       q: 'How much does delivery cost?',
-      a: 'Door delivery costs ₦2,000 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Pickup in Lagos is free. Delivery fees apply to every door-delivery order, whatever the cart value. Choose your state on a product page or at checkout to see your fee before you pay.',
+      a: 'Door delivery costs ₦1,600 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Pickup in Lagos is free. Delivery fees apply to every door-delivery order, whatever the cart value. Choose your state on a product page or at checkout to see your fee before you pay.',
     },
     {
       q: 'Can I order without creating an account?',
@@ -714,7 +714,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
       },
       {
         heading: 'Delivery Charges & Timing',
-        body: 'Door delivery is charged once per order based on your delivery state — ₦2,000 in Lagos, ₦5,000 for the South East, South West, South South and Middle Belt, and ₦7,500 for the Far North. Delivery timelines in the rate table below start after order confirmation.',
+        body: 'Door delivery is charged once per order based on your delivery state — ₦1,600 in Lagos, ₦5,000 for the South East, South West, South South and Middle Belt, and ₦7,500 for the Far North. Delivery timelines in the rate table below start after order confirmation.',
       },
       {
         heading: 'Payment on Delivery',
@@ -846,7 +846,7 @@ export const DEFAULT_PRODUCT_CONTENT: ProductContent = {
   outOfStockLabel: 'Out of Stock',
   whatsappEnquiryLabel: 'WhatsApp Enquiry',
   secureNote: 'Secure checkout — we never store card details',
-  deliveryNote: 'Door delivery from ₦2,000 · Pickup in Lagos',
+  deliveryNote: 'Door delivery from ₦1,600 · Pickup in Lagos',
   overviewTitle: 'Product Overview',
   overviewEmpty:
     'A detailed description for this product has not been added yet. Contact our team if you need more information before ordering.',

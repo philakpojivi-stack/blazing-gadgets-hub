@@ -1,7 +1,13 @@
 'use client';
 
-import React from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import React, { useRef } from 'react';
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+  type MotionValue,
+} from 'framer-motion';
 
 interface HeroHookHeadingProps {
   text: string;
@@ -10,13 +16,17 @@ interface HeroHookHeadingProps {
 }
 
 /**
- * Hero hook headline with a 3D word-by-word entrance and a continuous,
- * looping 3D float on every word. Each word also shifts through a gentle
- * depth-of-field blur as it moves back and forward in Z, so only the words
- * on the focal plane stay pin-sharp.
+ * Hero hook headline with a word-by-word slide-up entrance and a continuous,
+ * looping 3D float on every word. Text always stays sharp — movement is pure
+ * slide/3D motion with no blur on the letters. As the page scrolls down the
+ * heading slides up; scrolling back up slides it down again.
  */
 export function HeroHookHeading({ text, className = '', active = true }: HeroHookHeadingProps) {
   const reduceMotion = useReducedMotion();
+  const { scrollY: pageScrollY } = useScroll();
+  // Scroll-linked slide: scrolling down slides the heading up, scrolling back
+  // up slides it down.
+  const scrollSlideY = useTransform(pageScrollY, [0, 520], [0, -64]);
   const words = text.trim().split(/\s+/).filter(Boolean);
 
   if (reduceMotion) {
@@ -24,16 +34,16 @@ export function HeroHookHeading({ text, className = '', active = true }: HeroHoo
   }
 
   return (
-    <h1 className={`[perspective:900px] ${className}`}>
+    <motion.h1 style={{ y: scrollSlideY }} className={`[perspective:900px] ${className}`}>
       {words.map((word, index) => (
         <React.Fragment key={`${text}-${index}`}>
           <motion.span
             className="inline-block will-change-transform [transform-style:preserve-3d]"
-            initial={{ opacity: 0, y: 28, z: -90, rotateX: -74 }}
-            animate={active ? { opacity: 1, y: 0, z: 0, rotateX: 0 } : { opacity: 0.45 }}
+            initial={{ opacity: 0, y: 40, z: -36 }}
+            animate={active ? { opacity: 1, y: 0, z: 0 } : { opacity: 0.45 }}
             transition={{
-              duration: 0.72,
-              delay: index * 0.055,
+              duration: 0.62,
+              delay: index * 0.05,
               ease: [0.22, 1, 0.36, 1],
             }}
           >
@@ -45,17 +55,8 @@ export function HeroHookHeading({ text, className = '', active = true }: HeroHoo
                       rotateX: [0, 7, 0, -7, 0],
                       y: [0, -1.5, 0, 1.5, 0],
                       z: [0, 14, 0, -9, 0],
-                      // Depth of field: words soften as they travel away from
-                      // the focal plane (back), and sharpen as they come forward.
-                      filter: [
-                        'blur(0px)',
-                        'blur(0.5px)',
-                        'blur(0px)',
-                        'blur(1.15px)',
-                        'blur(0px)',
-                      ],
                     }
-                  : { rotateX: 0, y: 0, z: 0, filter: 'blur(0px)' }
+                  : { rotateX: 0, y: 0, z: 0 }
               }
               transition={{
                 duration: 7.5,
@@ -71,7 +72,7 @@ export function HeroHookHeading({ text, className = '', active = true }: HeroHoo
           {index < words.length - 1 ? ' ' : null}
         </React.Fragment>
       ))}
-    </h1>
+    </motion.h1>
   );
 }
 
@@ -83,9 +84,40 @@ interface RevealHeading3DProps {
   delay?: number;
 }
 
+interface SlideWordProps {
+  word: string;
+  index: number;
+  total: number;
+  progress: MotionValue<number>;
+}
+
 /**
- * Scroll-triggered 3D word reveal for section titles across the storefront.
- * Words rack-focus from a soft blur at the back of the 3D space to sharp text.
+ * One word of a scroll-scrubbed heading. Its slide position is tied directly
+ * to scroll progress, so moving down the page slides it up into place and
+ * moving back up the page slides it down again. Text is never blurred.
+ */
+function SlideWord({ word, index, total, progress }: SlideWordProps) {
+  const span = Math.max(total, 1);
+  const start = (index / span) * 0.42;
+  const end = Math.min(start + 0.58, 1);
+  const y = useTransform(progress, [start, end], [52, 0]);
+  const z = useTransform(progress, [start, end], [-30, 0]);
+  const opacity = useTransform(progress, [start, end], [0, 1]);
+
+  return (
+    <motion.span
+      className="inline-block will-change-transform [transform-style:preserve-3d]"
+      style={{ y, z, opacity }}
+    >
+      {word}
+    </motion.span>
+  );
+}
+
+/**
+ * Scroll-scrubbed slide reveal for section titles across the storefront.
+ * Words slide up (with a little 3D depth) as the heading rises into view when
+ * scrolling down, and slide back down when scrolling up the page.
  */
 export function RevealHeading3D({
   text,
@@ -94,7 +126,15 @@ export function RevealHeading3D({
   delay = 0,
 }: RevealHeading3DProps) {
   const reduceMotion = useReducedMotion();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const words = text.trim().split(/\s+/).filter(Boolean);
+  const { scrollYProgress } = useScroll({
+    target: headingRef,
+    offset: ['start end', 'start center'],
+  });
+  const progress = useTransform(scrollYProgress, (value) =>
+    Math.min(1, Math.max(0, value + delay * 0.1))
+  );
   const Tag = as;
 
   if (reduceMotion) {
@@ -102,22 +142,13 @@ export function RevealHeading3D({
   }
 
   return (
-    <Tag className={`[perspective:800px] ${className}`}>
+    <Tag
+      ref={headingRef as React.RefObject<HTMLHeadingElement>}
+      className={`[perspective:800px] ${className}`}
+    >
       {words.map((word, index) => (
         <React.Fragment key={`${text}-${index}`}>
-          <motion.span
-            className="inline-block will-change-transform [transform-style:preserve-3d]"
-            initial={{ opacity: 0, y: 18, z: -64, rotateX: -64, filter: 'blur(11px)' }}
-            whileInView={{ opacity: 1, y: 0, z: 0, rotateX: 0, filter: 'blur(0px)' }}
-            viewport={{ once: true, margin: '-45px' }}
-            transition={{
-              duration: 0.62,
-              delay: delay + index * 0.045,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-          >
-            {word}
-          </motion.span>
+          <SlideWord word={word} index={index} total={words.length} progress={progress} />
           {index < words.length - 1 ? ' ' : null}
         </React.Fragment>
       ))}

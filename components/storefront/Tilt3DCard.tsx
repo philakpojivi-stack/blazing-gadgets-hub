@@ -17,7 +17,7 @@ interface Tilt3DCardProps {
   intensity?: number;
   /** Soft light glare that follows the pointer across the card surface. */
   glare?: boolean;
-  /** Reveal the card with a smooth 3D rack-focus entrance when it scrolls into view. */
+  /** Reveal the card with a smooth slide-up entrance when it scrolls into view. */
   reveal?: boolean;
   /** Stagger delay (ms-style seconds) for scroll reveals. */
   delay?: number;
@@ -34,9 +34,9 @@ interface Tilt3DCardProps {
  * tilts smoothly with real perspective, while children sit on different Z
  * planes with `translateZ(...)` classes for genuine depth. A blurred halo
  * plane sits far behind the card (translateZ -46px) and drifts out of focus
- * as the card tilts, giving a depth-of-field layer; cards also rack-focus
- * from blur to sharp when they enter the viewport. Touch and reduced-motion
- * users get the plain, stable card.
+ * as the card tilts, giving a depth-of-field layer; the card itself slides up
+ * into place when it enters the viewport so text on the card stays sharp.
+ * Touch and reduced-motion users get the plain, stable card.
  */
 export function Tilt3DCard({
   children,
@@ -93,15 +93,9 @@ export function Tilt3DCard({
   return (
     <motion.div
       className="h-full [perspective:1100px]"
-      initial={
-        reveal && !reduceMotion ? { opacity: 0, y: 20, scale: 0.985, filter: 'blur(9px)' } : false
-      }
+      initial={reveal && !reduceMotion ? { opacity: 0, y: 34 } : false}
       whileInView={
-        reveal && !reduceMotion
-          ? { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
-          : reveal
-            ? { opacity: 1, y: 0 }
-            : undefined
+        reveal && !reduceMotion ? { opacity: 1, y: 0 } : reveal ? { opacity: 1, y: 0 } : undefined
       }
       viewport={reveal ? { once: true, margin: '-30px' } : undefined}
       transition={

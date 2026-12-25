@@ -173,12 +173,19 @@ export function CheckoutClient({
   }, [doorMethod, pickupMethod]);
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const activeShippingZone = activeShipping
+    ? getZoneByMethodName(activeShipping.name)
+    : null;
+  // Door-delivery fees are always charged for the destination zone, whatever
+  // the cart value. Pickup stays free (its configured price is ₦0).
   const shippingCost = activeShipping
-    ? getShippingCostForMethod(
-        Number(activeShipping.price),
-        discountedSubtotal,
-        activeShipping.free_shipping_threshold
-      )
+    ? activeShippingZone
+      ? Number(activeShipping.price)
+      : getShippingCostForMethod(
+          Number(activeShipping.price),
+          discountedSubtotal,
+          activeShipping.free_shipping_threshold
+        )
     : 0;
   const taxRate = Number(settings.tax_rate || 0);
   const taxAmount =
@@ -684,12 +691,13 @@ export function CheckoutClient({
                     <div className="space-y-3">
                       {deliveryOptions.map((method) => {
                         const selected = activeShipping?.id === method.id;
+                        const methodZone = getZoneByMethodName(method.name);
                         const free =
+                          !methodZone &&
                           method.free_shipping_threshold !== null &&
                           method.free_shipping_threshold !== undefined &&
                           discountedSubtotal >= Number(method.free_shipping_threshold);
                         const methodCost = free ? 0 : Number(method.price);
-                        const methodZone = getZoneByMethodName(method.name);
                         return (
                           <label
                             key={method.id}

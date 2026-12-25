@@ -265,11 +265,15 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
   }
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-  const shippingCost = getShippingCostForMethod(
-    Number(method.price),
-    discountedSubtotal,
-    method.free_shipping_threshold
-  );
+  // Door-delivery fees are always charged for the selected location, whatever
+  // the cart value. Only non-zone methods (e.g. pickup) may use a threshold.
+  const shippingCost = isPickupMethod(method)
+    ? getShippingCostForMethod(
+        Number(method.price),
+        discountedSubtotal,
+        method.free_shipping_threshold
+      )
+    : Number(method.price);
 
   const settings = await getSiteSettings();
   const taxRate = Number(settings.tax_rate || 0);
