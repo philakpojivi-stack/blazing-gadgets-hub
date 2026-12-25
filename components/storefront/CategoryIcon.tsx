@@ -31,7 +31,7 @@ export function getCategoryIcon(slug: string) {
   const s = (slug || '').toLowerCase();
 
   // Top-level departments and household/office groups.
-  if (s === 'electronics') return Cpu;
+  if (/electronics/.test(s)) return Cpu;
   if (s === 'household-and-office') return Home;
   if (/kitchen|dining/.test(s)) return UtensilsCrossed;
   if (/home-appliances|appliance/.test(s)) return Plug;

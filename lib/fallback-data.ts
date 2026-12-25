@@ -58,12 +58,13 @@ export const DEFAULT_HERO_SLIDES: HeroSlide[] = [];
 export const DEFAULT_CATEGORIES: Category[] = [
   {
     id: 'cat-electronics',
-    name: 'Electronics',
-    slug: 'electronics',
-    description: 'TVs, audio, wearables, power, smart home, accessories and connectivity.',
+    name: 'Electronics and Home Appliances',
+    slug: 'electronics-and-home-appliances',
+    description:
+      'TVs, audio, wearables, solar and power, home appliances, projectors and smart home.',
     image_url: null,
     parent_id: null,
-    sort_order: 3,
+    sort_order: 2,
     created_at: new Date().toISOString(),
   },
   {
@@ -92,8 +93,8 @@ export const DEFAULT_CATEGORIES: Category[] = [
     slug: 'projectors',
     description: 'Home, office and portable projectors for movies, meetings and learning.',
     image_url: null,
-    parent_id: null,
-    sort_order: 2,
+    parent_id: 'cat-electronics',
+    sort_order: 4,
     created_at: new Date().toISOString(),
   },
   {
@@ -138,23 +139,13 @@ export const DEFAULT_CATEGORIES: Category[] = [
     created_at: new Date().toISOString(),
   },
   {
-    id: 'cat-home-appliances',
-    name: 'Home Appliances',
-    slug: 'home-appliances',
-    description: 'Fans, cooling, water and small appliances that make daily home life easier.',
-    image_url: null,
-    parent_id: null,
-    sort_order: 4,
-    created_at: new Date().toISOString(),
-  },
-  {
     id: 'cat-kitchen-dining',
     name: 'Kitchen and Dining',
     slug: 'kitchen-and-dining',
     description: 'Cookware, food preparation, storage and dining essentials for everyday meals.',
     image_url: null,
     parent_id: null,
-    sort_order: 5,
+    sort_order: 3,
     created_at: new Date().toISOString(),
   },
   {
@@ -164,7 +155,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     description: 'Cleaning tools, laundry care, storage and household supplies.',
     image_url: null,
     parent_id: null,
-    sort_order: 6,
+    sort_order: 4,
     created_at: new Date().toISOString(),
   },
   {
@@ -174,7 +165,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     description: 'Stationery, paper, filing and everyday office consumables.',
     image_url: null,
     parent_id: null,
-    sort_order: 8,
+    sort_order: 5,
     created_at: new Date().toISOString(),
   },
 ];
