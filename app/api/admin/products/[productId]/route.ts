@@ -6,8 +6,11 @@ import {
   parseCostPrice,
   syncProductCost,
   syncProductImages,
+  syncProductVariations,
   uniqueSlug,
   validateProductInput,
+  validateVariationsPayload,
+  variationsTouched,
   imageUrlList,
   type SaveProductInput,
 } from '@/lib/admin-products';
@@ -125,6 +128,14 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ error: cost.error }, { status: 400 });
     }
 
+    const hasVariations = variationsTouched(input);
+    if (hasVariations) {
+      const variationValidationError = validateVariationsPayload(input.options, input.variants);
+      if (variationValidationError) {
+        return NextResponse.json({ error: variationValidationError }, { status: 400 });
+      }
+    }
+
     const status = input.status === 'active' ? 'active' : 'draft';
 
     const slug = await uniqueSlug(
@@ -162,6 +173,20 @@ export async function PATCH(request: Request, context: RouteContext) {
         { error: `Product updated, but cost price could not be saved: ${costError}`, partial: true },
         { status: 207 }
       );
+    }
+
+    if (hasVariations) {
+      const variationError = await syncProductVariations(
+        productId,
+        input.options ?? [],
+        input.variants ?? []
+      );
+      if (variationError) {
+        return NextResponse.json(
+          { error: `Product updated, but variations could not be saved: ${variationError}`, partial: true },
+          { status: 207 }
+        );
+      }
     }
 
     await logAdminActivity(auth.admin.userId, 'product.update', 'product', productId, {

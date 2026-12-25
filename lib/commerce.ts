@@ -12,6 +12,12 @@ import {
   getEffectivePrice,
   getShippingCostForMethod,
 } from '@/lib/utils';
+import {
+  getSelectableVariants,
+  getVariantAvailabilityInfo,
+  getVariantStock,
+  variantHasOwnStock,
+} from '@/lib/product-variations';
 import type {
   AvailabilityStatus,
   PaymentProvider,
@@ -138,6 +144,15 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     const qty = line.quantity;
     let unitPrice = getEffectivePrice(product);
     let variantInfo: Record<string, string> | null = null;
+    let availability: ReturnType<typeof getAvailabilityInfo>;
+
+    const selectableVariants = getSelectableVariants(product);
+    if (selectableVariants.length > 0 && !line.variantId) {
+      throw new CommerceError(
+        `Please choose an option for "${product.title}" before checking out.`,
+        409
+      );
+    }
 
     if (line.variantId) {
       const variant = (product.variants ?? []).find((v: ProductVariant) => v.id === line.variantId);
@@ -153,29 +168,36 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
           variantInfo[opt.option_name] = opt.value;
         }
       }
+      availability = getVariantAvailabilityInfo(product, variant);
+      if (!availability.purchasable) {
+        throw new CommerceError(`The selected option for "${product.title}" is currently out of stock.`, 409);
+      }
+      const variantTracksStock = Boolean(product.track_inventory) || variantHasOwnStock(variant);
+      const effectiveStock = getVariantStock(product, variant);
       if (
-        product.track_inventory &&
+        variantTracksStock &&
         product.availability_status === 'in_stock' &&
-        variant.stock_quantity < qty &&
+        effectiveStock < qty &&
         !product.allow_backorders
       ) {
-        throw new CommerceError(`Only ${variant.stock_quantity} of "${product.title}" are currently in stock.`, 409);
+        throw new CommerceError(
+          `Only ${effectiveStock} of "${product.title}" are currently in stock.`,
+          409
+        );
       }
-    }
-
-    const availability = getAvailabilityInfo(product);
-    if (!availability.purchasable) {
-      throw new CommerceError(`"${product.title}" is currently out of stock.`, 409);
-    }
-
-    if (
-      !line.variantId &&
-      product.availability_status === 'in_stock' &&
-      product.track_inventory &&
-      product.stock_quantity < qty &&
-      !product.allow_backorders
-    ) {
-      throw new CommerceError(`Only ${product.stock_quantity} of "${product.title}" are currently in stock.`, 409);
+    } else {
+      availability = getAvailabilityInfo(product);
+      if (!availability.purchasable) {
+        throw new CommerceError(`"${product.title}" is currently out of stock.`, 409);
+      }
+      if (
+        product.availability_status === 'in_stock' &&
+        product.track_inventory &&
+        Number(product.stock_quantity ?? 0) < qty &&
+        !product.allow_backorders
+      ) {
+        throw new CommerceError(`Only ${product.stock_quantity} of "${product.title}" are currently in stock.`, 409);
+      }
     }
 
     const image = [...(product.images ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0]?.image_url || null;

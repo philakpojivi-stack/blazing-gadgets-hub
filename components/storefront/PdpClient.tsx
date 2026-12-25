@@ -30,22 +30,16 @@ import { useToast } from '@/context/ToastContext';
 import { useWishlist } from '@/hooks/useWishlist';
 import { Button } from '@/components/ui/Button';
 import { ProductCard } from '@/components/storefront/ProductCard';
+import { VariantSelector } from '@/components/storefront/VariantSelector';
 import {
   SolarInverterShowcase,
   isSolarOrInverterProduct,
 } from '@/components/storefront/SolarInverterShowcase';
 import { WhatsAppButton } from '@/components/storefront/WhatsAppButton';
+import { useProductVariant } from '@/hooks/useProductVariant';
 import { getDeliveryZoneForState } from '@/lib/delivery-zones';
 import { parseVideoEmbed } from '@/lib/video-url';
-import {
-  NIGERIAN_STATES,
-  formatCurrency,
-  formatDate,
-  getAvailabilityInfo,
-  getDiscountPercentage,
-  getEffectivePrice,
-  isSaleActive,
-} from '@/lib/utils';
+import { NIGERIAN_STATES, formatCurrency, formatDate } from '@/lib/utils';
 
 interface PdpClientProps {
   product: Product;
@@ -119,17 +113,31 @@ export function PdpClient({
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
 
-  const availability = getAvailabilityInfo(product);
-  const effectivePrice = getEffectivePrice(product);
-  const onSale = isSaleActive(product);
-  const discount = onSale ? getDiscountPercentage(product.price, product.sale_price) : 0;
-  const canBuy = availability.purchasable;
-  const maxQty =
-    product.availability_status === 'supplier_available'
-      ? 50
-      : product.track_inventory
-      ? Math.max(1, product.stock_quantity || 1)
-      : 99;
+  const {
+    options: variationOptions,
+    variants: variationVariants,
+    hasChoices,
+    selections: variantSelections,
+    onSelectionsChange: setVariantSelections,
+    selectedVariant,
+    allSelected,
+    selectionValid,
+    remainingOptionNames,
+    availability,
+    price,
+    compareAtPrice,
+    discount,
+    maxStock: maxQty,
+    variantLabel,
+    variantInfo,
+  } = useProductVariant(product);
+  // The product can only be bought once the product itself is purchasable and
+  // any required option combination is valid and in stock.
+  const productPurchasable = availability.purchasable;
+
+  useEffect(() => {
+    setQuantity((q) => Math.min(Math.max(1, q), maxQty));
+  }, [maxQty]);
 
   const avgRating = useMemo(() => {
     if (reviews.length === 0) return product.avg_rating ?? 0;
@@ -145,24 +153,45 @@ export function PdpClient({
 
   const buildCartItem = () => ({
     productId: product.id,
-    variantId: null,
+    variantId: selectedVariant?.id ?? null,
     slug: product.slug,
     title: product.title,
     image: images[0]?.image_url || '',
-    price: effectivePrice,
-    originalPrice: onSale ? product.price : null,
+    price,
+    originalPrice:
+      compareAtPrice !== null && compareAtPrice > price ? compareAtPrice : null,
     quantity,
     maxStock: maxQty,
+    variantLabel,
+    variantInfo,
   });
 
+  const ensureSelectionsReady = () => {
+    if (!selectionValid) {
+      showToast(
+        allSelected
+          ? 'That option combination is not available. Please choose a different option.'
+          : `Please select ${remainingOptionNames.join(', ')} first.`,
+        'error'
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleAddToCart = () => {
-    if (!canBuy) return;
+    if (!productPurchasable) return;
+    if (!ensureSelectionsReady()) return;
     addItem(buildCartItem());
-    showToast(`${product.title} added to cart`, 'success');
+    showToast(
+      variantLabel ? `${product.title} (${variantLabel}) added to cart` : `${product.title} added to cart`,
+      'success'
+    );
   };
 
   const handleBuyNow = () => {
-    if (!canBuy) return;
+    if (!productPurchasable) return;
+    if (!ensureSelectionsReady()) return;
     addItem(buildCartItem());
     router.push('/checkout');
   };
@@ -396,12 +425,12 @@ export function PdpClient({
 
           <div className="mt-5 flex flex-wrap items-end gap-3">
             <span className="font-display font-extrabold text-[30px] leading-none text-text-primary">
-              {formatCurrency(effectivePrice, currencySymbol, currencyCode)}
+              {formatCurrency(price, currencySymbol, currencyCode)}
             </span>
-            {onSale && (
+            {compareAtPrice !== null && compareAtPrice > price && (
               <>
                 <span className="text-[16px] text-text-secondary line-through">
-                  {formatCurrency(product.price, currencySymbol, currencyCode)}
+                  {formatCurrency(compareAtPrice, currencySymbol, currencyCode)}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-royal_purple-soft text-royal_purple text-[12px] font-bold">
                   Save {discount}%
@@ -467,6 +496,22 @@ export function PdpClient({
             </p>
           )}
 
+          {hasChoices && (
+            <div className="mt-5 rounded-2xl border border-border-subtle bg-[#FAF8FD] p-4">
+              <VariantSelector
+                product={product}
+                options={variationOptions}
+                variants={variationVariants}
+                selections={variantSelections}
+                onSelectionsChange={setVariantSelections}
+                remainingOptionNames={remainingOptionNames}
+                allSelected={allSelected}
+                selectionValid={selectionValid}
+                selectedVariant={selectedVariant}
+              />
+            </div>
+          )}
+
           {/* Quantity & CTA */}
           <div className="mt-6 space-y-3">
             <div className="flex items-center gap-3">
@@ -493,11 +538,29 @@ export function PdpClient({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Button variant="primary" size="lg" onClick={handleAddToCart} disabled={!canBuy} className="w-full">
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={handleAddToCart}
+                disabled={!productPurchasable}
+                className="w-full"
+              >
                 <ShoppingCart className="w-4 h-4" />
-                {canBuy ? content.addToCartLabel : content.outOfStockLabel}
+                {!productPurchasable
+                  ? content.outOfStockLabel
+                  : !selectionValid
+                  ? allSelected
+                    ? 'Combination unavailable'
+                    : 'Select options'
+                  : content.addToCartLabel}
               </Button>
-              <Button variant="outline" size="lg" onClick={handleBuyNow} disabled={!canBuy} className="w-full">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={handleBuyNow}
+                disabled={!productPurchasable}
+                className="w-full"
+              >
                 <Zap className="w-4 h-4" />
                 {content.buyNowLabel}
               </Button>
@@ -520,12 +583,14 @@ export function PdpClient({
             </div>
           </div>
 
-          {(product.sku || product.category) && (
+          {(selectedVariant?.sku || product.sku || product.category) && (
             <dl className="mt-5 pt-4 border-t border-border-subtle grid grid-cols-2 gap-2 text-[12px]">
-              {product.sku && (
+              {(selectedVariant?.sku || product.sku) && (
                 <div>
                   <dt className="text-text-secondary">SKU</dt>
-                  <dd className="font-medium text-text-primary">{product.sku}</dd>
+                  <dd className="font-medium text-text-primary">
+                    {selectedVariant?.sku || product.sku}
+                  </dd>
                 </div>
               )}
               {product.category && (

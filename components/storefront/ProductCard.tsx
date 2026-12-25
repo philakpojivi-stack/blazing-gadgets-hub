@@ -9,6 +9,8 @@ import type { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/hooks/useWishlist';
 import { getCategoryIcon } from '@/components/storefront/CategoryIcon';
+import { QuickViewModal } from '@/components/storefront/QuickViewModal';
+import { hasVariantChoices } from '@/lib/product-variations';
 import {
   formatCurrency,
   getAvailabilityInfo,
@@ -51,6 +53,7 @@ export function ProductCard({
   const { isWishlisted, toggleWishlist } = useWishlist();
   const [imageError, setImageError] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
@@ -65,6 +68,7 @@ export function ProductCard({
   const discount = onSale ? getDiscountPercentage(product.price, product.sale_price) : 0;
   const availability = getAvailabilityInfo(product);
   const canBuy = availability.purchasable;
+  const hasChoices = hasVariantChoices(product);
   const wishlisted = isWishlisted(product.id);
   const FallbackIcon = getCategoryIcon(product.category?.slug || '');
 
@@ -75,6 +79,11 @@ export function ProductCard({
     event.preventDefault();
     event.stopPropagation();
     if (!canBuy) return;
+    if (hasChoices) {
+      // Products with options need a real choice before they can enter a cart.
+      setQuickViewOpen(true);
+      return;
+    }
     addItem({
       productId: product.id,
       variantId: null,
@@ -252,8 +261,14 @@ export function ProductCard({
             type="button"
             onClick={handleAddToCart}
             disabled={!canBuy}
-            aria-label={canBuy ? `Add ${product.title} to cart` : `${product.title} is out of stock`}
-            title={canBuy ? 'Add to cart' : 'Out of stock'}
+            aria-label={
+              canBuy
+                ? hasChoices
+                  ? `Choose options for ${product.title}`
+                  : `Add ${product.title} to cart`
+                : `${product.title} is out of stock`
+            }
+            title={canBuy ? (hasChoices ? 'Choose options' : 'Add to cart') : 'Out of stock'}
             className={`btn-glow ripple-effect inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:bg-ink-200 disabled:text-ink-400 disabled:shadow-none sm:h-9 sm:w-9 ${
               justAdded ? 'bg-[#2F7A45]' : 'bg-brand-600 hover:bg-brand-700'
             }`}
@@ -268,6 +283,15 @@ export function ProductCard({
           </button>
         </div>
       </div>
+
+      {quickViewOpen && (
+        <QuickViewModal
+          product={product}
+          onClose={() => setQuickViewOpen(false)}
+          currencySymbol={currencySymbol}
+          currencyCode={currencyCode}
+        />
+      )}
     </motion.article>
   );
 }

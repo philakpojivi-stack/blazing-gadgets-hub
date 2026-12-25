@@ -8,18 +8,30 @@ import { ArrowLeft, ImageIcon, Save, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
+import { ProductVariationsEditor } from '@/components/admin/ProductVariationsEditor';
 import { useToast } from '@/context/ToastContext';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import { clearDraft, readDraft, writeDraft } from '@/lib/admin-drafts';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { isValidVideoUrl } from '@/lib/video-url';
+import {
+  normalizeOptionDrafts,
+  normalizeVariantDrafts,
+  parseVariationsInput,
+  reconcileVariantDrafts,
+  variationDraftToPayload,
+  type OptionDraft,
+  type VariantDraft,
+} from '@/lib/product-variations';
 import { formatCurrency, slugify } from '@/lib/utils';
 import type {
   AvailabilityStatus,
   Category,
   Product,
   ProductCondition,
+  ProductOption,
   ProductSpecification,
+  ProductVariant,
 } from '@/types';
 
 const RichTextEditor = dynamic(
@@ -93,6 +105,8 @@ interface ProductFormValues {
   metaDescription: string;
   videoUrl: string;
   images: string[];
+  options: OptionDraft[];
+  variants: VariantDraft[];
 }
 
 function validateProductValues(v: ProductFormValues, targetStatus: 'draft' | 'active'): string | null {
@@ -119,10 +133,14 @@ function validateProductValues(v: ProductFormValues, targetStatus: 'draft' | 'ac
   if (v.videoUrl.trim() && !isValidVideoUrl(v.videoUrl)) {
     return 'Enter a valid video link (http/https), such as YouTube, Vimeo or a direct MP4 URL.';
   }
+  const variationPayload = variationDraftToPayload(v.options, v.variants);
+  const parsedVariations = parseVariationsInput(variationPayload.options, variationPayload.variants);
+  if (!parsedVariations.ok) return parsedVariations.error;
   return null;
 }
 
 function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | 'active') {
+  const variationPayload = variationDraftToPayload(v.options, v.variants);
   return {
     product: {
       title: v.title.trim(),
@@ -154,6 +172,8 @@ function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | '
       meta_title: v.metaTitle.trim(),
       meta_description: v.metaDescription.trim(),
       video_url: v.videoUrl.trim() || null,
+      options: variationPayload.options,
+      variants: variationPayload.variants,
     },
     images: v.images,
     costPrice: v.costPrice.trim() === '' ? null : Number(v.costPrice),
@@ -200,6 +220,8 @@ const BLANK_PRODUCT_VALUES: ProductFormValues = {
   metaDescription: '',
   videoUrl: '',
   images: [],
+  options: [],
+  variants: [],
 };
 
 const DRAFT_STRING_KEYS = [
@@ -260,6 +282,14 @@ function normalizeProductDraft(raw: unknown): Partial<ProductFormValues> | null 
   if (Array.isArray(d.images)) {
     out.images = d.images.filter((item): item is string => typeof item === 'string');
   }
+  if (Array.isArray(d.options)) {
+    const options = normalizeOptionDrafts(d.options);
+    if (options) out.options = options;
+  }
+  if (Array.isArray(d.variants)) {
+    const variants = normalizeVariantDrafts(d.variants);
+    if (variants) out.variants = variants;
+  }
   return Object.keys(out).length > 0 ? out : null;
 }
 
@@ -315,12 +345,19 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [metaDescription, setMetaDescription] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [images, setImages] = useState<string[]>([]);
+  const [options, setOptions] = useState<OptionDraft[]>([]);
+  const [variants, setVariants] = useState<VariantDraft[]>([]);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const primaryCategories = useMemo(
     () => categories.filter((c) => !c.parent_id).sort((a, b) => a.sort_order - b.sort_order),
     [categories]
+  );
+
+  const selectedCategory = useMemo(
+    () => categories.find((category) => category.id === categoryId) ?? null,
+    [categories, categoryId]
   );
 
   const formValues = useMemo<ProductFormValues>(
@@ -356,6 +393,8 @@ export function ProductForm({ productId }: ProductFormProps) {
       metaDescription,
       videoUrl,
       images,
+      options,
+      variants,
     }),
     [
       title,
@@ -389,6 +428,8 @@ export function ProductForm({ productId }: ProductFormProps) {
       metaDescription,
       videoUrl,
       images,
+      options,
+      variants,
     ]
   );
 
@@ -425,6 +466,8 @@ export function ProductForm({ productId }: ProductFormProps) {
     if (values.metaDescription !== undefined) setMetaDescription(values.metaDescription);
     if (values.videoUrl !== undefined) setVideoUrl(values.videoUrl);
     if (values.images !== undefined) setImages(values.images);
+    if (values.options !== undefined) setOptions(values.options);
+    if (values.variants !== undefined) setVariants(values.variants);
   }, []);
 
   useEffect(() => {
@@ -445,7 +488,9 @@ export function ProductForm({ productId }: ProductFormProps) {
       if (productId) {
         const { data: product, error } = await supabase
           .from('products')
-          .select('*, images:product_images(*)')
+          .select(
+            '*, images:product_images(*), options:product_options(*, values:product_option_values(*)), variants:product_variants(*)'
+          )
           .eq('id', productId)
           .maybeSingle();
         if (!active) return;
@@ -502,17 +547,73 @@ export function ProductForm({ productId }: ProductFormProps) {
           images: [...(p.images ?? [])]
             .sort((a, b) => a.sort_order - b.sort_order)
             .map((img) => img.image_url),
+          options: [],
+          variants: [],
+        };
+        const loadedOptions: OptionDraft[] = [...((p.options ?? []) as ProductOption[])]
+          .sort((a, b) => a.sort_order - b.sort_order)
+          .map((option) => ({
+            id: option.id,
+            name: option.name,
+            values: [...(option.values ?? [])]
+              .sort((a, b) => a.sort_order - b.sort_order)
+              .map((value) => ({
+                id: value.id,
+                value: value.value,
+                color_hex: value.color_hex || '',
+              })),
+          }));
+        const loadedVariantsInput: VariantDraft[] = [
+          ...((p.variants ?? []) as ProductVariant[]),
+        ]
+          .sort(
+            (a, b) =>
+              new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+          )
+          .map((variant) => ({
+            id: variant.id,
+            sku: variant.sku || '',
+            price:
+              variant.price !== null && variant.price !== undefined ? String(variant.price) : '',
+            stock:
+              variant.stock_quantity !== null && variant.stock_quantity !== undefined
+                ? String(variant.stock_quantity)
+                : '',
+            option_values: Array.isArray(variant.option_values) ? variant.option_values : [],
+          }));
+        const loadedVariants = reconcileVariantDrafts(loadedOptions, loadedVariantsInput);
+        const loadedWithVariations: ProductFormValues = {
+          ...loaded,
+          options: loadedOptions,
+          variants: loadedVariants,
         };
         // Unsaved local edits (from a refresh or accidental navigation) win
         // over the server copy and are autosaved once the form is visible.
         const draft = normalizeProductDraft(
           readDraft<Partial<ProductFormValues>>(productDraftKey(productId))
         );
-        applyValues(draft ? { ...loaded, ...draft } : loaded);
+        if (draft) {
+          const merged: ProductFormValues = { ...loadedWithVariations, ...draft };
+          const mergedOptions = merged.options ?? [];
+          applyValues({
+            ...merged,
+            options: mergedOptions,
+            variants: reconcileVariantDrafts(mergedOptions, merged.variants ?? []),
+          });
+        } else {
+          applyValues(loadedWithVariations);
+        }
       } else {
         // New-product drafts only exist on this device until first save.
         const draft = normalizeProductDraft(readDraft<Partial<ProductFormValues>>(DRAFT_KEY));
-        if (draft) applyValues(draft);
+        if (draft) {
+          const draftOptions = draft.options ?? [];
+          applyValues({
+            ...draft,
+            options: draftOptions,
+            variants: reconcileVariantDrafts(draftOptions, draft.variants ?? []),
+          });
+        }
       }
       if (active) setLoading(false);
     };
@@ -1012,6 +1113,21 @@ export function ProductForm({ productId }: ProductFormProps) {
           source through a verified supplier. Out-of-stock products stay visible but cannot be added
           to cart.
         </p>
+      </div>
+
+      <div className={sectionClass}>
+        <ProductVariationsEditor
+          options={options}
+          variants={variants}
+          onChange={({ options: nextOptions, variants: nextVariants }) => {
+            setOptions(nextOptions);
+            setVariants(nextVariants);
+          }}
+          categorySlug={selectedCategory?.slug}
+          categoryName={selectedCategory?.name}
+          basePrice={price}
+          productStock={stock}
+        />
       </div>
 
       <div className={sectionClass}>

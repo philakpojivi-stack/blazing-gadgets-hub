@@ -1,20 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ImageIcon } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { VariantSelector } from '@/components/storefront/VariantSelector';
 import { useCart } from '@/context/CartContext';
 import { useToast } from '@/context/ToastContext';
-import {
-  formatCurrency,
-  getAvailabilityInfo,
-  getDiscountPercentage,
-  getEffectivePrice,
-  isSaleActive,
-} from '@/lib/utils';
+import { useProductVariant } from '@/hooks/useProductVariant';
+import { formatCurrency } from '@/lib/utils';
 import type { Product } from '@/types';
 
 interface QuickViewModalProps {
@@ -30,67 +27,65 @@ export function QuickViewModal({
   currencySymbol = '₦',
   currencyCode = 'NGN',
 }: QuickViewModalProps) {
+  if (!product) return null;
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <QuickViewContent
+      product={product}
+      onClose={onClose}
+      currencySymbol={currencySymbol}
+      currencyCode={currencyCode}
+    />,
+    document.body
+  );
+}
+
+function QuickViewContent({
+  product,
+  onClose,
+  currencySymbol,
+  currencyCode,
+}: {
+  product: Product;
+  onClose: () => void;
+  currencySymbol: string;
+  currencyCode: string;
+}) {
   const { addItem } = useCart();
   const { showToast } = useToast();
-  const [variantSelections, setVariantSelections] = useState<Record<string, string>>({});
-
-  if (!product) return null;
+  const {
+    options,
+    variants,
+    hasChoices,
+    selections,
+    onSelectionsChange,
+    selectedVariant,
+    allSelected,
+    selectionValid,
+    remainingOptionNames,
+    availability,
+    price,
+    compareAtPrice,
+    discount,
+    maxStock,
+    variantLabel,
+    variantInfo,
+  } = useProductVariant(product);
 
   const primaryImage = product.images?.[0]?.image_url || null;
-  const effectivePrice = getEffectivePrice(product);
-  const saleActive = isSaleActive(product);
-  const discount = saleActive ? getDiscountPercentage(product.price, product.sale_price) : 0;
-  const availability = getAvailabilityInfo(product);
-  const canBuy = availability.purchasable;
-
-  const options = product.options ?? [];
-  const variants = product.variants ?? [];
-
-  // Find the matching variant for the selected option values (if variants exist).
-  const selectedVariant =
-    variants.length > 0 && options.length > 0
-      ? variants.find((v) =>
-          options.every((opt) => {
-            const chosen = variantSelections[opt.name];
-            if (!chosen) return false;
-            return v.option_values?.some(
-              (ov) => ov.option_name === opt.name && ov.value === chosen
-            );
-          })
-        ) || null
-      : null;
-
-  const allOptionsChosen =
-    options.length === 0 || options.every((opt) => Boolean(variantSelections[opt.name]));
-
-  const displayPrice =
-    selectedVariant?.price !== null && selectedVariant?.price !== undefined
-      ? Number(selectedVariant.price)
-      : effectivePrice;
-
-  const maxStock =
-    product.availability_status === 'supplier_available'
-      ? 50
-      : product.track_inventory
-      ? Math.max(1, selectedVariant?.stock_quantity ?? product.stock_quantity ?? 1)
-      : 99;
+  const productPurchasable = availability.purchasable;
 
   const handleAdd = () => {
-    if (!canBuy) return;
-    if (options.length > 0 && !allOptionsChosen) {
-      showToast('Please select all product options first.', 'error');
+    if (!productPurchasable) return;
+    if (!selectionValid) {
+      showToast(
+        allSelected
+          ? 'That option combination is not available. Please choose a different option.'
+          : `Please select ${remainingOptionNames.join(', ')} first.`,
+        'error'
+      );
       return;
     }
-    if (variants.length > 0 && variants.some((v) => v.option_values?.length) && !selectedVariant) {
-      showToast('That combination is not available. Please choose another option.', 'error');
-      return;
-    }
-    const variantLabel =
-      Object.keys(variantSelections).length > 0
-        ? Object.entries(variantSelections)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join(' · ')
-        : undefined;
 
     addItem({
       productId: product.id,
@@ -98,19 +93,25 @@ export function QuickViewModal({
       slug: product.slug,
       title: product.title,
       image: primaryImage || '',
-      price: displayPrice,
-      originalPrice: saleActive ? product.price : null,
+      price,
+      originalPrice:
+        compareAtPrice !== null && compareAtPrice > price ? compareAtPrice : null,
       quantity: 1,
       maxStock,
       variantLabel,
-      variantInfo: Object.keys(variantSelections).length > 0 ? { ...variantSelections } : undefined,
+      variantInfo,
     });
-    showToast(`Added "${product.title}" to cart`, 'success');
+    showToast(
+      variantLabel
+        ? `Added "${product.title}" (${variantLabel}) to cart`
+        : `Added "${product.title}" to cart`,
+      'success'
+    );
     onClose();
   };
 
   return (
-    <Modal isOpen={Boolean(product)} onClose={onClose} maxWidthClass="max-w-3xl">
+    <Modal isOpen onClose={onClose} maxWidthClass="max-w-3xl">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="relative aspect-square rounded-xl overflow-hidden bg-soft_lavender_grey flex items-center justify-center">
           {primaryImage ? (
@@ -139,12 +140,12 @@ export function QuickViewModal({
 
             <div className="flex items-baseline gap-3">
               <span className="text-[22px] font-bold text-text-primary">
-                {formatCurrency(displayPrice, currencySymbol, currencyCode)}
+                {formatCurrency(price, currencySymbol, currencyCode)}
               </span>
-              {saleActive && (
+              {compareAtPrice !== null && compareAtPrice > price && (
                 <>
                   <span className="text-[15px] text-text-secondary line-through">
-                    {formatCurrency(product.price, currencySymbol, currencyCode)}
+                    {formatCurrency(compareAtPrice, currencySymbol, currencyCode)}
                   </span>
                   {discount > 0 && (
                     <span className="text-[12px] font-bold text-royal_purple">-{discount}%</span>
@@ -172,45 +173,39 @@ export function QuickViewModal({
               </p>
             )}
 
-            {options.map((opt) => (
-              <div key={opt.id} className="pt-1">
-                <p className="text-[12px] font-semibold uppercase tracking-wide text-text-secondary mb-2">
-                  {opt.name}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {(opt.values ?? []).map((val) => {
-                    const selected = variantSelections[opt.name] === val.value;
-                    return (
-                      <button
-                        key={val.id}
-                        type="button"
-                        onClick={() =>
-                          setVariantSelections((prev) => ({ ...prev, [opt.name]: val.value }))
-                        }
-                        className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium border transition-colors cursor-pointer ${
-                          selected
-                            ? 'border-royal_purple bg-royal_purple text-white'
-                            : 'border-border-subtle bg-white text-text-primary hover:border-royal_purple/40'
-                        }`}
-                      >
-                        {val.value}
-                      </button>
-                    );
-                  })}
-                </div>
+            {hasChoices && (
+              <div className="rounded-xl border border-border-subtle bg-[#FAF8FD] p-3.5">
+                <VariantSelector
+                  product={product}
+                  options={options}
+                  variants={variants}
+                  selections={selections}
+                  onSelectionsChange={onSelectionsChange}
+                  remainingOptionNames={remainingOptionNames}
+                  allSelected={allSelected}
+                  selectionValid={selectionValid}
+                  selectedVariant={selectedVariant}
+                  compact
+                />
               </div>
-            ))}
+            )}
           </div>
 
           <div className="space-y-3 pt-4 border-t border-border-subtle">
             <Button
               variant="primary"
               size="lg"
-              disabled={!canBuy}
+              disabled={!productPurchasable}
               onClick={handleAdd}
               className="w-full"
             >
-              {!canBuy ? 'Out of Stock' : `Add to Cart · ${formatCurrency(displayPrice, currencySymbol, currencyCode)}`}
+              {!productPurchasable
+                ? 'Out of Stock'
+                : !selectionValid
+                ? allSelected
+                  ? 'Combination unavailable'
+                  : 'Select options'
+                : `Add to Cart · ${formatCurrency(price, currencySymbol, currencyCode)}`}
             </Button>
             <Link
               href={`/products/${product.slug}`}

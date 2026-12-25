@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { slugify } from '@/lib/utils';
 import { normalizeVideoUrl } from '@/lib/video-url';
+import { normalizeKey, parseVariationsInput, variantKeyFromPairs } from '@/lib/product-variations';
 import type { AvailabilityStatus, ProductSpecification } from '@/types';
 
 /**
@@ -40,6 +41,8 @@ export interface ProductInput {
   meta_title?: unknown;
   meta_description?: unknown;
   video_url?: unknown;
+  options?: unknown;
+  variants?: unknown;
 }
 
 export interface SaveProductInput {
@@ -210,6 +213,234 @@ export function buildProductPayload(
     video_url: videoUrl,
     updated_at: new Date().toISOString(),
   };
+}
+
+interface ExistingOptionRow {
+  id: string;
+  name: string;
+  sort_order: number;
+  values: { id: string; value: string; color_hex: string | null; sort_order: number }[];
+}
+
+interface ExistingVariantRow {
+  id: string;
+  sku: string | null;
+  price: number | null;
+  stock_quantity: number | null;
+  option_values: { option_name: string; value: string }[];
+}
+
+function variationSyncError(action: string, error: { message?: string } | null): string | null {
+  return error ? `${action}: ${error.message || 'unknown database error'}` : null;
+}
+
+/**
+ * Replaces a product's options, values and variants with the supplied lists,
+ * preserving existing row ids (stable identity) wherever possible. Variants
+ * and option values referenced by carts keep their ids across autosaves.
+ */
+export async function syncProductVariations(
+  productId: string,
+  rawOptions: unknown,
+  rawVariants: unknown
+): Promise<string | null> {
+  const parsed = parseVariationsInput(rawOptions, rawVariants);
+  if (!parsed.ok) return parsed.error;
+  const { options: nextOptions, variants: nextVariants } = parsed.value;
+
+  const admin = createAdminClient();
+
+  const [{ data: existingOptionRows, error: optionsReadError }, { data: existingVariantRows, error: variantsReadError }] =
+    await Promise.all([
+      admin
+        .from('product_options')
+        .select('id, name, sort_order, values:product_option_values(id, value, color_hex, sort_order)')
+        .eq('product_id', productId),
+      admin
+        .from('product_variants')
+        .select('id, sku, price, stock_quantity, option_values')
+        .eq('product_id', productId),
+    ]);
+  if (optionsReadError) return variationSyncError('Could not load options', optionsReadError);
+  if (variantsReadError) return variationSyncError('Could not load variations', variantsReadError);
+
+  const existingOptions = (existingOptionRows ?? []) as unknown as ExistingOptionRow[];
+  const existingVariants = (existingVariantRows ?? []) as unknown as ExistingVariantRow[];
+
+  const unusedOptions = [...existingOptions];
+  const usedOptionIds = new Set<string>();
+
+  for (const option of nextOptions) {
+    let existingOption: ExistingOptionRow | undefined;
+
+    if (option.id) {
+      const idx = unusedOptions.findIndex((row) => row.id === option.id);
+      if (idx >= 0) existingOption = unusedOptions.splice(idx, 1)[0];
+    }
+    if (!existingOption) {
+      const optionKey = normalizeKey(option.name);
+      const idx = unusedOptions.findIndex((row) => normalizeKey(row.name) === optionKey);
+      if (idx >= 0) existingOption = unusedOptions.splice(idx, 1)[0];
+    }
+
+    let optionId: string;
+    if (existingOption) {
+      optionId = existingOption.id;
+      const { error } = await admin
+        .from('product_options')
+        .update({ name: option.name, sort_order: option.sort_order })
+        .eq('id', optionId);
+      if (error) return variationSyncError('Could not update option', error);
+    } else {
+      const { data: inserted, error } = await admin
+        .from('product_options')
+        .insert({ product_id: productId, name: option.name, sort_order: option.sort_order })
+        .select('id')
+        .single();
+      if (error || !inserted) {
+        return variationSyncError('Could not create option', error);
+      }
+      optionId = inserted.id as string;
+    }
+    usedOptionIds.add(optionId);
+
+    const existingValues = [...(existingOption?.values ?? [])].sort(
+      (a, b) => a.sort_order - b.sort_order
+    );
+    const unusedValues = [...existingValues];
+    const usedValueIds = new Set<string>();
+
+    for (const value of option.values) {
+      let existingValue: ExistingOptionRow['values'][number] | undefined;
+      if (value.id) {
+        const idx = unusedValues.findIndex((row) => row.id === value.id);
+        if (idx >= 0) existingValue = unusedValues.splice(idx, 1)[0];
+      }
+      if (!existingValue) {
+        const valueKey = normalizeKey(value.value);
+        const idx = unusedValues.findIndex((row) => normalizeKey(row.value) === valueKey);
+        if (idx >= 0) existingValue = unusedValues.splice(idx, 1)[0];
+      }
+
+      if (existingValue) {
+        const { error } = await admin
+          .from('product_option_values')
+          .update({
+            value: value.value,
+            color_hex: value.color_hex,
+            sort_order: value.sort_order,
+          })
+          .eq('id', existingValue.id);
+        if (error) return variationSyncError('Could not update option value', error);
+        usedValueIds.add(existingValue.id);
+      } else {
+        const { data: inserted, error } = await admin
+          .from('product_option_values')
+          .insert({
+            option_id: optionId,
+            value: value.value,
+            color_hex: value.color_hex,
+            sort_order: value.sort_order,
+          })
+          .select('id')
+          .single();
+        if (error || !inserted) {
+          return variationSyncError('Could not create option value', error);
+        }
+        usedValueIds.add(inserted.id as string);
+      }
+    }
+
+    const staleValueIds = existingValues
+      .map((row) => row.id)
+      .filter((id) => !usedValueIds.has(id));
+    if (staleValueIds.length > 0) {
+      const { error } = await admin
+        .from('product_option_values')
+        .delete()
+        .in('id', staleValueIds);
+      if (error) return variationSyncError('Could not remove option value', error);
+    }
+  }
+
+  const staleOptionIds = existingOptions
+    .map((row) => row.id)
+    .filter((id) => !usedOptionIds.has(id));
+  if (staleOptionIds.length > 0) {
+    const { error } = await admin.from('product_options').delete().in('id', staleOptionIds);
+    if (error) return variationSyncError('Could not remove option', error);
+  }
+
+  const unusedVariants = [...existingVariants];
+  const usedVariantIds = new Set<string>();
+
+  for (const variant of nextVariants) {
+    let existingVariant: ExistingVariantRow | undefined;
+    if (variant.id) {
+      const idx = unusedVariants.findIndex((row) => row.id === variant.id);
+      if (idx >= 0) existingVariant = unusedVariants.splice(idx, 1)[0];
+    }
+    if (!existingVariant) {
+      const comboKey = variantKeyFromPairs(variant.option_values);
+      const idx = unusedVariants.findIndex(
+        (row) =>
+          Array.isArray(row.option_values) &&
+          variantKeyFromPairs(row.option_values) === comboKey
+      );
+      if (idx >= 0) existingVariant = unusedVariants.splice(idx, 1)[0];
+    }
+
+    const payload = {
+      sku: variant.sku,
+      price: variant.price,
+      stock_quantity: variant.stock_quantity,
+      option_values: variant.option_values,
+    };
+
+    if (existingVariant) {
+      const { error } = await admin
+        .from('product_variants')
+        .update(payload)
+        .eq('id', existingVariant.id);
+      if (error) return variationSyncError('Could not update variation', error);
+      usedVariantIds.add(existingVariant.id);
+    } else {
+      const { data: inserted, error } = await admin
+        .from('product_variants')
+        .insert({ product_id: productId, ...payload })
+        .select('id')
+        .single();
+      if (error || !inserted) {
+        return variationSyncError('Could not create variation', error);
+      }
+      usedVariantIds.add(inserted.id as string);
+    }
+  }
+
+  const staleVariantIds = existingVariants
+    .map((row) => row.id)
+    .filter((id) => !usedVariantIds.has(id));
+  if (staleVariantIds.length > 0) {
+    const { error } = await admin
+      .from('product_variants')
+      .delete()
+      .in('id', staleVariantIds);
+    if (error) return variationSyncError('Could not remove variation', error);
+  }
+
+  return null;
+}
+
+export function variationsTouched(input: ProductInput): boolean {
+  return input.options !== undefined || input.variants !== undefined;
+}
+
+export function validateVariationsPayload(
+  options: unknown,
+  variants: unknown
+): string | null {
+  const parsed = parseVariationsInput(options ?? [], variants ?? []);
+  return parsed.ok ? null : parsed.error;
 }
 
 /** Replaces the product's image rows with the supplied URL list, in order. */

@@ -140,7 +140,8 @@ export interface ProductVariant {
   product_id: string;
   sku: string | null;
   price: number | null;
-  stock_quantity: number;
+  /** NULL means the variant shares the product's stock_quantity pool. */
+  stock_quantity: number | null;
   option_values: { option_name: string; value: string }[];
   created_at: string;
 }

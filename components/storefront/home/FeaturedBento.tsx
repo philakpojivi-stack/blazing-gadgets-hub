@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ShoppingCart, Star } from 'lucide-react';
 import type { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { getCategoryIcon } from '@/components/storefront/CategoryIcon';
+import { hasVariantChoices } from '@/lib/product-variations';
 import {
   formatCurrency,
   getAvailabilityInfo,
@@ -68,7 +70,9 @@ function BentoTile({
   reduceMotion: boolean;
 }) {
   const { addItem } = useCart();
+  const router = useRouter();
   const [imageError, setImageError] = useState(false);
+  const hasChoices = hasVariantChoices(product);
   const image = product.images?.[0]?.image_url || null;
   const effectivePrice = getEffectivePrice(product);
   const onSale = isSaleActive(product);
@@ -179,6 +183,10 @@ function BentoTile({
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
+                  if (hasChoices) {
+                    router.push(`/products/${product.slug}`);
+                    return;
+                  }
                   const image = product.images?.[0]?.image_url || '';
                   addItem({
                     productId: product.id,
@@ -198,7 +206,7 @@ function BentoTile({
                 className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-4 text-[12.5px] font-semibold text-ink-900 transition-all hover:-translate-y-0.5 hover:border-ink-300"
               >
                 <ShoppingCart className="h-4 w-4" />
-                Add to cart
+                {hasChoices ? 'Choose options' : 'Add to cart'}
               </button>
             )}
           </div>

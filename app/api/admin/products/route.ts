@@ -6,8 +6,11 @@ import {
   parseCostPrice,
   syncProductCost,
   syncProductImages,
+  syncProductVariations,
   uniqueSlug,
   validateProductInput,
+  validateVariationsPayload,
+  variationsTouched,
   imageUrlList,
   type SaveProductInput,
 } from '@/lib/admin-products';
@@ -39,6 +42,14 @@ export async function POST(request: Request) {
   const cost = parseCostPrice(body.costPrice);
   if (!cost.ok) {
     return NextResponse.json({ error: cost.error }, { status: 400 });
+  }
+
+  const hasVariations = variationsTouched(input);
+  if (hasVariations) {
+    const variationValidationError = validateVariationsPayload(input.options, input.variants);
+    if (variationValidationError) {
+      return NextResponse.json({ error: variationValidationError }, { status: 400 });
+    }
   }
 
   const status = input.status === 'active' ? 'active' : 'draft';
@@ -88,6 +99,25 @@ export async function POST(request: Request) {
         },
         { status: 207 }
       );
+    }
+
+    if (hasVariations) {
+      const variationError = await syncProductVariations(
+        productId,
+        input.options ?? [],
+        input.variants ?? []
+      );
+      if (variationError) {
+        return NextResponse.json(
+          {
+            error: `Product created, but variations could not be saved: ${variationError}`,
+            id: productId,
+            slug: created.slug,
+            partial: true,
+          },
+          { status: 207 }
+        );
+      }
     }
 
     await logAdminActivity(auth.admin.userId, 'product.create', 'product', productId, {
