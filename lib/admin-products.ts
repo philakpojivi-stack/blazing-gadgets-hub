@@ -219,6 +219,7 @@ interface ExistingOptionRow {
   id: string;
   name: string;
   sort_order: number;
+  is_active: boolean | null;
   values: { id: string; value: string; color_hex: string | null; sort_order: number }[];
 }
 
@@ -254,7 +255,9 @@ export async function syncProductVariations(
     await Promise.all([
       admin
         .from('product_options')
-        .select('id, name, sort_order, values:product_option_values(id, value, color_hex, sort_order)')
+        .select(
+          'id, name, sort_order, is_active, values:product_option_values(id, value, color_hex, sort_order)'
+        )
         .eq('product_id', productId),
       admin
         .from('product_variants')
@@ -288,13 +291,22 @@ export async function syncProductVariations(
       optionId = existingOption.id;
       const { error } = await admin
         .from('product_options')
-        .update({ name: option.name, sort_order: option.sort_order })
+        .update({
+          name: option.name,
+          sort_order: option.sort_order,
+          is_active: option.is_active,
+        })
         .eq('id', optionId);
       if (error) return variationSyncError('Could not update option', error);
     } else {
       const { data: inserted, error } = await admin
         .from('product_options')
-        .insert({ product_id: productId, name: option.name, sort_order: option.sort_order })
+        .insert({
+          product_id: productId,
+          name: option.name,
+          sort_order: option.sort_order,
+          is_active: option.is_active,
+        })
         .select('id')
         .single();
       if (error || !inserted) {

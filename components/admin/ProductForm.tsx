@@ -551,6 +551,7 @@ export function ProductForm({ productId }: ProductFormProps) {
           .map((option) => ({
             id: option.id,
             name: option.name,
+            is_active: option.is_active !== false,
             values: [...(option.values ?? [])]
               .sort((a, b) => a.sort_order - b.sort_order)
               .map((value) => ({

@@ -138,6 +138,8 @@ export interface ProductOption {
   product_id: string;
   name: string;
   sort_order: number;
+  /** Inactive option groups stay saved in admin but are hidden from shoppers. */
+  is_active?: boolean;
   values?: ProductOptionValue[];
 }
 

@@ -13,6 +13,7 @@ import {
   getShippingCostForMethod,
 } from '@/lib/utils';
 import {
+  getSelectableOptions,
   getSelectableVariants,
   getVariantAvailabilityInfo,
   getVariantStock,
@@ -108,7 +109,7 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
   const { data: productRows, error: productError } = await admin
     .from('products')
     .select(
-      '*, images:product_images(*), variants:product_variants(*)'
+      '*, images:product_images(*), options:product_options(*, values:product_option_values(*)), variants:product_variants(*)'
     )
     .in('id', productIds)
     .eq('status', 'active');
@@ -147,15 +148,18 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     let availability: ReturnType<typeof getAvailabilityInfo>;
 
     const selectableVariants = getSelectableVariants(product);
-    if (selectableVariants.length > 0 && !line.variantId) {
+    const hasVariantChoices =
+      getSelectableOptions(product).length > 0 && selectableVariants.length > 0;
+    const activeVariantId = hasVariantChoices ? line.variantId || null : null;
+    if (hasVariantChoices && !activeVariantId) {
       throw new CommerceError(
         `Please choose an option for "${product.title}" before checking out.`,
         409
       );
     }
 
-    if (line.variantId) {
-      const variant = (product.variants ?? []).find((v: ProductVariant) => v.id === line.variantId);
+    if (activeVariantId) {
+      const variant = selectableVariants.find((v: ProductVariant) => v.id === activeVariantId);
       if (!variant) {
         throw new CommerceError(`A selected option for "${product.title}" is no longer available.`, 409);
       }
@@ -204,7 +208,7 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
 
     resolvedItems.push({
       product_id: product.id,
-      variant_id: line.variantId || null,
+      variant_id: activeVariantId,
       title: product.title,
       image_url: image,
       variant_info: variantInfo,

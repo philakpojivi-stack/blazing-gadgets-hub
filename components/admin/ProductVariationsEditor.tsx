@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Layers, Palette, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Layers, Palette, Plus, Power, PowerOff, Sparkles, Trash2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import {
   getVariationOptionSuggestions,
@@ -90,6 +90,7 @@ export function ProductVariationsEditor({
     if (existingIndex === -1) {
       const nextOption: OptionDraft = {
         name: suggestionName,
+        is_active: true,
         values: suggestion.values.map((value) => ({
           value: value.value,
           color_hex: value.color_hex || '',
@@ -129,12 +130,21 @@ export function ProductVariationsEditor({
   const addOption = () => {
     commitOptions([
       ...options,
-      { name: '', values: [{ value: '', color_hex: '' }] },
+      { name: '', is_active: true, values: [{ value: '', color_hex: '' }] },
     ]);
   };
 
   const removeOption = (optionIndex: number) => {
     commitOptions(options.filter((_, index) => index !== optionIndex));
+  };
+
+  const toggleOptionActive = (optionIndex: number) => {
+    const nextOptions = options.map((option, index) =>
+      index === optionIndex
+        ? { ...option, is_active: option.is_active === false }
+        : option
+    );
+    commitOptions(nextOptions);
   };
 
   const updateOptionName = (optionIndex: number, name: string) => {
@@ -241,8 +251,8 @@ export function ProductVariationsEditor({
           can publish the product now, then add variations later. Colour, size, capacity,
           configuration or any other variation can be used; combinations are generated
           automatically. Leave a variation&rsquo;s price blank to use the product price and its
-          stock blank to share the product stock pool. Never invent options or stock you cannot
-          fulfil.
+          stock blank to share the product stock pool. Deactivated options stay saved here but
+          are hidden from the storefront. Never invent options or stock you cannot fulfil.
         </p>
         {hasSkippedDrafts && (
           <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-800">
@@ -308,10 +318,17 @@ export function ProductVariationsEditor({
           {options.map((option, optionIndex) => {
             const colorOption = optionHasColor(option);
             const suggestion = optionSuggestionsFor(option.name);
+            const isActive = option.is_active !== false;
+            const optionLabel = option.name || `option group ${optionIndex + 1}`;
             return (
               <div
                 key={option.id ?? `option-${optionIndex}`}
-                className="rounded-xl border border-border-subtle bg-white p-4 space-y-3"
+                className={`rounded-xl border p-4 space-y-3 transition-colors ${
+                  isActive
+                    ? 'border-border-subtle bg-white'
+                    : 'border-amber-200 bg-amber-50/40'
+                }`}
+                data-option-active={isActive}
               >
                 <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                   <div className="flex-1">
@@ -330,16 +347,48 @@ export function ProductVariationsEditor({
                       className={inputClass}
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeOption(optionIndex)}
-                    className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-[12px] font-semibold hover:bg-red-100 transition-colors cursor-pointer"
-                    aria-label={`Remove option group ${option.name || optionIndex + 1}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Remove group
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleOptionActive(optionIndex)}
+                      aria-pressed={isActive}
+                      aria-label={`${isActive ? 'Deactivate' : 'Activate'} option group ${optionLabel}`}
+                      title={
+                        isActive
+                          ? 'Active on the storefront — click to deactivate'
+                          : 'Inactive and hidden from the storefront — click to activate'
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg border text-[12px] font-semibold transition-colors cursor-pointer ${
+                        isActive
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                          : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      }`}
+                    >
+                      {isActive ? (
+                        <Power className="w-3.5 h-3.5" />
+                      ) : (
+                        <PowerOff className="w-3.5 h-3.5" />
+                      )}
+                      {isActive ? 'Active · Deactivate' : 'Inactive · Activate'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeOption(optionIndex)}
+                      className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-[12px] font-semibold hover:bg-red-100 transition-colors cursor-pointer"
+                      aria-label={`Remove option group ${optionLabel}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Remove group
+                    </button>
+                  </div>
                 </div>
+
+                {!isActive && (
+                  <p className="text-[11.5px] text-amber-800 leading-relaxed">
+                    This option group is inactive: customers won&rsquo;t see it or have to choose
+                    it. Its values and combinations remain saved for when you reactivate it.
+                  </p>
+                )}
 
                 <div className="space-y-2">
                   {option.values.map((value, valueIndex) => (
@@ -448,6 +497,8 @@ export function ProductVariationsEditor({
               <p className="text-[11.5px] text-text-secondary">
                 Each combination a customer can choose. SKU is optional. Leave price blank to
                 inherit the product price; leave stock blank to use the shared product stock.
+                Inactive options are hidden from customers; their saved combinations stay here so
+                you can reactivate them later.
               </p>
             </div>
           </div>

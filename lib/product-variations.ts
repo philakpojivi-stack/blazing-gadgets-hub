@@ -20,6 +20,8 @@ export interface OptionValueDraft {
 export interface OptionDraft {
   id?: string;
   name: string;
+  /** Omitted/true means active; false keeps the option saved but hidden from shoppers. */
+  is_active?: boolean;
   values: OptionValueDraft[];
 }
 
@@ -42,6 +44,7 @@ export interface ParsedOptionInput {
   id?: string;
   name: string;
   sort_order: number;
+  is_active: boolean;
   values: ParsedOptionValueInput[];
 }
 
@@ -273,6 +276,7 @@ export function parseVariationsInput(
       id: optionalUuid(record.id),
       name,
       sort_order: index,
+      is_active: record.is_active !== false,
       values,
     });
     optionLookup.set(optionKey, { name, values: valueLookup });
@@ -407,6 +411,7 @@ export function variationDraftToPayload(
       ...(option.id ? { id: option.id } : {}),
       name: option.name,
       sort_order: index,
+      is_active: option.is_active !== false,
       values: option.values.map((value, valueIndex) => ({
         ...(value.id ? { id: value.id } : {}),
         value: value.value,
@@ -546,6 +551,7 @@ export function normalizeOptionDrafts(raw: unknown): OptionDraft[] | undefined {
     .map((option) => ({
       id: typeof option.id === 'string' && option.id ? option.id : undefined,
       name: typeof option.name === 'string' ? option.name : '',
+      is_active: option.is_active !== false,
       values: (Array.isArray(option.values) ? option.values : [])
         .filter(
           (item): item is Record<string, unknown> =>
@@ -599,7 +605,12 @@ export function getSelectableOptions(
   product: Pick<Product, 'options'>
 ): ProductOption[] {
   return [...(product.options ?? [])]
-    .filter((option) => Array.isArray(option.values) && option.values.length > 0)
+    .filter(
+      (option) =>
+        option.is_active !== false &&
+        Array.isArray(option.values) &&
+        option.values.length > 0
+    )
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((option) => ({
       ...option,
