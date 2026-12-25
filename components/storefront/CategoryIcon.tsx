@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Armchair,
   BatteryCharging,
   Briefcase,
   Cable,
@@ -10,7 +9,6 @@ import {
   Headphones,
   Home,
   Laptop,
-  Lamp,
   Monitor,
   Plug,
   Printer,
@@ -38,9 +36,7 @@ export function getCategoryIcon(slug: string) {
   if (/kitchen|dining/.test(s)) return UtensilsCrossed;
   if (/home-appliances|appliance/.test(s)) return Plug;
   if (/cleaning|laundry/.test(s)) return Shirt;
-  if (/home-essentials/.test(s)) return Lamp;
   if (/office-supplies|stationery/.test(s)) return FileText;
-  if (/office-equipment|office-furniture/.test(s)) return Armchair;
   if (/office/.test(s)) return Briefcase;
   if (/printer/.test(s)) return Printer;
 
