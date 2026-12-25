@@ -8,7 +8,7 @@ import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Sparkles } from 'l
 export interface HeroItem {
   id: string;
   eyebrow?: string | null;
-  /** Product name shown as a small label above the headline. */
+  /** Product name shown directly above the product image. */
   productName?: string | null;
   heading: string;
   subheading?: string | null;
@@ -177,12 +177,6 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                         {slide.eyebrow || 'Featured'}
                       </p>
 
-                      {slide.productName && (
-                        <p className="mx-auto mt-3 line-clamp-2 max-w-[34ch] text-[12.5px] font-semibold leading-snug text-ink-700 sm:text-[13.5px] lg:mx-0 lg:max-w-[38ch]">
-                          {slide.productName}
-                        </p>
-                      )}
-
                       <h1
                         className={`mx-auto mt-4 line-clamp-3 max-w-[20ch] font-display text-[clamp(1.9rem,4.1vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink-900 lg:mx-0 lg:max-w-[15ch] ${
                           active ? '' : 'lg:translate-x-2 lg:opacity-0'
@@ -235,7 +229,12 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                     </div>
 
                     {/* ---- Media column ---- */}
-                    <div className="relative z-0 mx-auto flex h-full min-h-[200px] w-full max-w-[420px] items-center justify-center sm:min-h-[260px] lg:max-w-none">
+                    <div className="relative z-0 mx-auto flex h-full min-h-[200px] w-full max-w-[420px] flex-col items-center justify-center sm:min-h-[260px] lg:max-w-none">
+                      {slide.productName && (
+                        <p className="relative z-10 mb-2 line-clamp-2 max-w-[92%] text-center text-[11px] font-semibold leading-snug text-ink-600 sm:mb-2.5 sm:text-[12px]">
+                          {slide.productName}
+                        </p>
+                      )}
                       <div
                         aria-hidden="true"
                         className="hero-spotlight pointer-events-none absolute inset-x-4 bottom-2 top-2 rounded-[2rem]"
