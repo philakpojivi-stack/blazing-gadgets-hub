@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Heart, Plus, ShoppingCart, Star } from 'lucide-react';
+import { Tilt3DCard } from '@/components/storefront/Tilt3DCard';
 import type { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/hooks/useWishlist';
@@ -54,7 +54,6 @@ export function ProductCard({
   const [imageError, setImageError] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
-  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!justAdded) return;
@@ -104,21 +103,15 @@ export function ProductCard({
   const isRail = variant === 'rail';
 
   return (
-    <motion.article
-      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-30px' }}
-      transition={{
-        duration: 0.42,
-        delay: reduceMotion ? 0 : Math.min(index, 7) * 0.045,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-      className={`group product-card relative flex h-full flex-col rounded-xl border border-ink-100 bg-white p-2.5 transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-[0_26px_50px_-22px_rgba(91,46,145,0.42)] sm:p-3 ${
+    <Tilt3DCard
+      reveal
+      delay={Math.min(index, 7) * 0.045}
+      className={`group product-card relative flex h-full flex-col rounded-xl border border-ink-100 bg-white p-2.5 transition-[box-shadow,border-color] duration-300 hover:border-brand-200 hover:shadow-[0_28px_56px_-24px_rgba(91,46,145,0.48)] sm:p-3 ${
         isRail ? 'w-[164px] sm:w-[190px]' : ''
       }`}
     >
-      {/* ---------- Media ---------- */}
-      <div className="relative mb-2.5 aspect-square w-full overflow-hidden rounded-lg bg-[#F4F1F8]">
+      {/* ---------- Media (lifted on its own Z plane) ---------- */}
+      <div className="relative mb-2.5 aspect-square w-full overflow-hidden rounded-lg bg-[#F4F1F8] [transform:translateZ(24px)]">
         <Link
           href={`/products/${product.slug}`}
           className="absolute inset-0 block"
@@ -210,8 +203,8 @@ export function ProductCard({
         )}
       </div>
 
-      {/* ---------- Details ---------- */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* ---------- Details (depth layer) ---------- */}
+      <div className="flex min-w-0 flex-1 flex-col [transform:translateZ(12px)]">
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-400">
             {product.brand || product.category?.name || 'Gadget'}
@@ -292,6 +285,6 @@ export function ProductCard({
           currencyCode={currencyCode}
         />
       )}
-    </motion.article>
+    </Tilt3DCard>
   );
 }

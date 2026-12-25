@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
+import { RevealHeading3D } from '@/components/storefront/AnimatedText3D';
 
 interface SectionHeadingProps {
   eyebrow: string;
@@ -48,13 +49,13 @@ export function SectionHeading({
           />
           {eyebrow}
         </p>
-        <h2
+        <RevealHeading3D
+          as="h2"
+          text={title}
           className={`font-display text-section font-bold tracking-tight ${
             light ? 'text-white' : 'text-ink-900'
           }`}
-        >
-          {title}
-        </h2>
+        />
         {subtitle && (
           <p
             className={`mt-2 max-w-2xl text-[13px] leading-relaxed sm:text-[14px] ${

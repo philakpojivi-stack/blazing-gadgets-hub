@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -27,7 +27,7 @@ import { CartDrawer } from '@/components/storefront/CartDrawer';
 import { SearchModal } from '@/components/storefront/SearchModal';
 import { CategoryIcon } from '@/components/storefront/CategoryIcon';
 import { NoticeMarquee } from '@/components/storefront/NoticeMarquee';
-import { getCategoryDescendantIds } from '@/lib/categories';
+import { getCategoryDescendantIds, getChildCategories, getStorefrontCategoryGroups } from '@/lib/categories';
 import type { Category, SiteSettings } from '@/types';
 import {
   DEFAULT_DELIVERY_NOTICES,
@@ -134,12 +134,65 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
+  const [mobileOpenCategoryId, setMobileOpenCategoryId] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const hoverOpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearHoverTimers = () => {
+    if (hoverOpenTimer.current) {
+      clearTimeout(hoverOpenTimer.current);
+      hoverOpenTimer.current = null;
+    }
+    if (hoverCloseTimer.current) {
+      clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+  };
+
+  // Desktop mouse hover opens the subcategory dropdown with a small intent
+  // delay; touch/pen taps keep using the click toggle instead.
+  const openCategoryOnHover = (id: string, pointerType: string) => {
+    if (pointerType !== 'mouse') return;
+    clearHoverTimers();
+    hoverOpenTimer.current = setTimeout(() => {
+      hoverOpenTimer.current = null;
+      setCategoriesOpen(false);
+      setOpenCategoryId(id);
+    }, 60);
+  };
+
+  const scheduleCategoryClose = (pointerType: string) => {
+    if (pointerType !== 'mouse') return;
+    if (hoverOpenTimer.current) {
+      clearTimeout(hoverOpenTimer.current);
+      hoverOpenTimer.current = null;
+    }
+    if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
+    // Delay lets the pointer travel from the rail button into the panel.
+    hoverCloseTimer.current = setTimeout(() => {
+      hoverCloseTimer.current = null;
+      setOpenCategoryId(null);
+    }, 180);
+  };
+
+  const keepCategoryOpen = () => {
+    if (hoverCloseTimer.current) {
+      clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+  };
 
   const { itemCount, openCart, cartIconRef, cartBadgeControls, showPlusOne } = useCart();
   const { user } = useAuth();
 
-  const topCategories = categories.filter((c) => !c.parent_id);
+  const shopCategories = getStorefrontCategoryGroups(categories);
+  const openCategory = shopCategories.find((cat) => cat.id === openCategoryId) ?? null;
+  const openCategoryChildren = openCategory
+    ? getChildCategories(categories, openCategory.id)
+    : [];
   // Autosaved drafts can briefly keep a link whose label or href was cleared
   // mid-typing; never render empty/broken links on the storefront.
   const visibleLinks = navLinks.filter((link) => link.label.trim() && link.href.trim());
@@ -185,14 +238,33 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setCategoriesOpen(false);
+        setOpenCategoryId(null);
         setMobileMenuOpen(false);
+        setMobileOpenCategoryId(null);
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  const closeMobileMenu = () => setMobileMenuOpen(false);
+  // Close the desktop subcategory dropdown when clicking outside the header.
+  useEffect(() => {
+    if (!openCategoryId) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setOpenCategoryId(null);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [openCategoryId]);
+
+  useEffect(() => clearHoverTimers, []);
+
+  const closeMobileMenu = () => {
+    setMobileMenuOpen(false);
+    setMobileOpenCategoryId(null);
+  };
 
   return (
     <>
@@ -275,14 +347,18 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
 
       {/* ============ Header ============ */}
       <header
+        ref={headerRef}
         className={`sticky top-0 z-40 border-b border-ink-100 bg-white/95 backdrop-blur-md transition-shadow duration-300 supports-[backdrop-filter]:bg-white/90 ${
           scrolled ? 'shadow-header' : ''
         }`}
       >
-        {categoriesOpen && (
+        {(categoriesOpen || openCategoryId) && (
           <div
             className="fixed inset-0 z-30 bg-ink-900/35 backdrop-blur-[2px]"
-            onClick={() => setCategoriesOpen(false)}
+            onClick={() => {
+              setCategoriesOpen(false);
+              setOpenCategoryId(null);
+            }}
             aria-hidden="true"
           />
         )}
@@ -469,7 +545,16 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
               <div className="no-scrollbar flex items-center gap-0.5 overflow-x-auto py-2 pr-6 xl:gap-0.5">
                 <button
                   type="button"
-                  onClick={() => setCategoriesOpen((open) => !open)}
+                  onClick={() => {
+                    clearHoverTimers();
+                    setOpenCategoryId(null);
+                    setCategoriesOpen((open) => !open);
+                  }}
+                  onPointerEnter={(event) => {
+                    if (event.pointerType !== 'mouse') return;
+                    clearHoverTimers();
+                    setOpenCategoryId(null);
+                  }}
                   aria-expanded={categoriesOpen}
                   aria-haspopup="true"
                   className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold transition-colors sm:gap-2 sm:px-3.5 ${
@@ -487,30 +572,78 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   />
                 </button>
 
-                {topCategories.map((cat) => {
+                {shopCategories.map((cat) => {
                   const selected = isCategorySelected(cat);
-                  return (
-                    <Link
-                      key={cat.id}
-                      href={`/products?category=${cat.slug}`}
-                      onClick={() => setCategoriesOpen(false)}
-                      aria-current={selected ? 'page' : undefined}
-                      className={`group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] transition-colors ${
-                        selected
-                          ? 'bg-brand-600 font-semibold text-white shadow-sm ring-1 ring-brand-600'
-                          : 'font-medium text-ink-700 hover:bg-brand-50 hover:text-brand-700'
-                      }`}
-                    >
+                  const children = getChildCategories(categories, cat.id);
+                  const hasChildren = children.length > 0;
+                  const isOpen = openCategoryId === cat.id;
+                  const itemClass = `group relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] transition-colors ${
+                    selected || isOpen
+                      ? 'bg-brand-600 font-semibold text-white shadow-sm ring-1 ring-brand-600'
+                      : 'font-medium text-ink-700 hover:bg-brand-50 hover:text-brand-700'
+                  }`;
+                  const content = (
+                    <>
                       <CategoryIcon
                         slug={cat.slug}
                         className={`h-4 w-4 transition-colors ${
-                          selected
+                          selected || isOpen
                             ? 'text-white'
                             : 'text-ink-400 group-hover:text-brand-600'
                         }`}
                       />
                       {cat.name}
-                    </Link>
+                      {hasChildren && (
+                        <ChevronDown
+                          className={`h-3 w-3 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      )}
+                    </>
+                  );
+
+                  if (!hasChildren) {
+                    return (
+                      <Link
+                        key={cat.id}
+                        href={`/products?category=${cat.slug}`}
+                        onClick={() => {
+                          clearHoverTimers();
+                          setCategoriesOpen(false);
+                          setOpenCategoryId(null);
+                        }}
+                        onPointerEnter={(event) => {
+                          if (event.pointerType !== 'mouse') return;
+                          clearHoverTimers();
+                          setOpenCategoryId(null);
+                        }}
+                        aria-current={selected ? 'page' : undefined}
+                        className={itemClass}
+                      >
+                        {content}
+                      </Link>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        clearHoverTimers();
+                        setCategoriesOpen(false);
+                        setOpenCategoryId((current) => (current === cat.id ? null : cat.id));
+                      }}
+                      onPointerEnter={(event) => openCategoryOnHover(cat.id, event.pointerType)}
+                      onPointerLeave={(event) => scheduleCategoryClose(event.pointerType)}
+                      aria-expanded={isOpen}
+                      aria-haspopup="true"
+                      aria-controls="category-submenu"
+                      className={itemClass}
+                    >
+                      {content}
+                    </button>
                   );
                 })}
 
@@ -544,14 +677,14 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                           <ChevronRight className="h-3.5 w-3.5" />
                         </Link>
                       </div>
-                      {topCategories.length === 0 ? (
+                      {shopCategories.length === 0 ? (
                         <p className="rounded-xl bg-ink-50 px-4 py-6 text-center text-[13px] text-ink-500">
                           Categories will appear here once they are added.
                         </p>
                       ) : (
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          {topCategories.map((cat) => {
-                            const children = categories.filter((c) => c.parent_id === cat.id);
+                          {shopCategories.map((cat) => {
+                            const children = getChildCategories(categories, cat.id);
                             const selected = isCategorySelected(cat);
                             return (
                               <div
@@ -617,6 +750,114 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* ---- Subcategory dropdown for the clicked category ---- */}
+              <AnimatePresence>
+                {openCategory && openCategoryChildren.length > 0 && (
+                  <motion.div
+                    id="category-submenu"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    onPointerEnter={keepCategoryOpen}
+                    onPointerLeave={(event) => scheduleCategoryClose(event.pointerType)}
+                    className="absolute -left-4 -right-4 top-full z-50 sm:-left-6 sm:-right-6 lg:-left-10 lg:-right-10"
+                  >
+                    <div className="mx-4 max-h-[68vh] overflow-y-auto rounded-b-2xl border border-t-0 border-ink-100 bg-white p-5 shadow-[0_24px_50px_-24px_rgba(31,27,36,0.35)] sm:mx-6 sm:p-6 lg:mx-10">
+                      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
+                            <CategoryIcon slug={openCategory.slug} className="h-5 w-5" />
+                          </span>
+                          <div>
+                            <p className="font-display text-[15px] font-bold text-ink-900">
+                              {openCategory.name}
+                            </p>
+                            <p className="max-w-xl text-[12px] leading-relaxed text-ink-500">
+                              {openCategory.description || 'Choose a subcategory to browse.'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/products?category=${openCategory.slug}`}
+                            onClick={() => setOpenCategoryId(null)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-brand-700"
+                          >
+                            View all {openCategory.name}
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setOpenCategoryId(null)}
+                            aria-label="Close subcategories"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ink-100 text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {openCategoryChildren.map((child) => {
+                          const grandchildren = getChildCategories(categories, child.id);
+                          const childSelected = activeCategory === child.slug;
+                          return (
+                            <div
+                              key={child.id}
+                              className={`rounded-xl border p-3 transition-colors ${
+                                childSelected
+                                  ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-600'
+                                  : 'border-ink-100 bg-ink-50/60 hover:border-brand-200 hover:bg-brand-50/40'
+                              }`}
+                            >
+                              <Link
+                                href={`/products?category=${child.slug}`}
+                                onClick={() => setOpenCategoryId(null)}
+                                className="group flex items-start gap-2.5"
+                              >
+                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-brand-600 shadow-sm ring-1 ring-ink-100 transition-colors group-hover:bg-brand-600 group-hover:text-white">
+                                  <CategoryIcon slug={child.slug} className="h-4 w-4" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block font-display text-[13px] font-bold leading-snug text-ink-900 transition-colors group-hover:text-brand-700">
+                                    {child.name}
+                                  </span>
+                                  {child.description && (
+                                    <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-ink-500">
+                                      {child.description}
+                                    </span>
+                                  )}
+                                </span>
+                              </Link>
+                              {grandchildren.length > 0 && (
+                                <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 border-t border-ink-100/80 pl-[42px] pt-2">
+                                  {grandchildren.map((grandchild) => (
+                                    <li key={grandchild.id}>
+                                      <Link
+                                        href={`/products?category=${grandchild.slug}`}
+                                        onClick={() => setOpenCategoryId(null)}
+                                        className={`text-[11.5px] transition-colors ${
+                                          activeCategory === grandchild.slug
+                                            ? 'font-semibold text-brand-700 underline'
+                                            : 'text-ink-500 hover:text-brand-600'
+                                        }`}
+                                      >
+                                        {grandchild.name}
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </nav>
           </div>
         </div>
@@ -677,7 +918,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   ))}
                 </nav>
 
-                {topCategories.length > 0 && (
+                {shopCategories.length > 0 && (
                   <div className="mt-6">
                     <div className="mb-3 flex items-center justify-between">
                       <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">
@@ -692,23 +933,21 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                       </Link>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      {topCategories.map((cat) => {
+                      {shopCategories.map((cat) => {
                         const selected = isCategorySelected(cat);
-                        return (
-                          <Link
-                            key={cat.id}
-                            href={`/products?category=${cat.slug}`}
-                            onClick={closeMobileMenu}
-                            aria-current={selected ? 'page' : undefined}
-                            className={`group flex min-h-[62px] items-center gap-2.5 rounded-xl border p-2.5 transition-all ${
-                              selected
-                                ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
-                                : 'border-ink-100 bg-white hover:border-brand-200 hover:bg-brand-50/50'
-                            }`}
-                          >
+                        const children = getChildCategories(categories, cat.id);
+                        const hasChildren = children.length > 0;
+                        const isOpen = mobileOpenCategoryId === cat.id;
+                        const cardClass = `group flex w-full min-h-[62px] items-center gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+                          selected || isOpen
+                            ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600'
+                            : 'border-ink-100 bg-white hover:border-brand-200 hover:bg-brand-50/50'
+                        }`;
+                        const cardContent = (
+                          <>
                             <span
                               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                                selected
+                                selected || isOpen
                                   ? 'bg-brand-600 text-white'
                                   : 'bg-ink-50 text-brand-600 group-hover:bg-brand-600 group-hover:text-white'
                               }`}
@@ -716,13 +955,107 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                               <CategoryIcon slug={cat.slug} className="h-[18px] w-[18px]" />
                             </span>
                             <span
-                              className={`text-[12px] font-semibold leading-snug ${
-                                selected ? 'text-brand-700' : 'text-ink-900'
+                              className={`min-w-0 flex-1 text-[12px] font-semibold leading-snug ${
+                                selected || isOpen ? 'text-brand-700' : 'text-ink-900'
                               }`}
                             >
                               {cat.name}
                             </span>
-                          </Link>
+                            {hasChildren && (
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-ink-400 transition-transform duration-200 ${
+                                  isOpen ? 'rotate-180 text-brand-600' : ''
+                                }`}
+                              />
+                            )}
+                          </>
+                        );
+
+                        if (!hasChildren) {
+                          return (
+                            <Link
+                              key={cat.id}
+                              href={`/products?category=${cat.slug}`}
+                              onClick={closeMobileMenu}
+                              aria-current={selected ? 'page' : undefined}
+                              className={cardClass}
+                            >
+                              {cardContent}
+                            </Link>
+                          );
+                        }
+
+                        return (
+                          <div key={cat.id} className={isOpen ? 'col-span-2' : ''}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setMobileOpenCategoryId((current) =>
+                                  current === cat.id ? null : cat.id
+                                )
+                              }
+                              aria-expanded={isOpen}
+                              className={cardClass}
+                            >
+                              {cardContent}
+                            </button>
+                            <AnimatePresence initial={false}>
+                              {isOpen && (
+                                <motion.div
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: 'auto', opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="mt-1.5 rounded-xl border border-ink-100 bg-ink-50/70 p-2">
+                                    <Link
+                                      href={`/products?category=${cat.slug}`}
+                                      onClick={closeMobileMenu}
+                                      className="flex items-center justify-between rounded-lg px-2 py-2 text-[12px] font-semibold text-brand-700 transition-colors hover:bg-white"
+                                    >
+                                      View all {cat.name}
+                                      <ChevronRight className="h-3.5 w-3.5" />
+                                    </Link>
+                                    <div className="mt-0.5 space-y-0.5">
+                                      {children.map((child) => {
+                                        const grandchildren = getChildCategories(categories, child.id);
+                                        return (
+                                          <div key={child.id} className="py-0.5">
+                                            <Link
+                                              href={`/products?category=${child.slug}`}
+                                              onClick={closeMobileMenu}
+                                              className="flex items-center gap-2 rounded-lg px-2 py-2 text-[12px] font-medium text-ink-700 transition-colors hover:bg-white hover:text-brand-700"
+                                            >
+                                              <CategoryIcon
+                                                slug={child.slug}
+                                                className="h-4 w-4 shrink-0 text-brand-600"
+                                              />
+                                              {child.name}
+                                            </Link>
+                                            {grandchildren.length > 0 && (
+                                              <div className="mb-1 ml-8 flex flex-wrap gap-x-3 gap-y-1">
+                                                {grandchildren.map((grandchild) => (
+                                                  <Link
+                                                    key={grandchild.id}
+                                                    href={`/products?category=${grandchild.slug}`}
+                                                    onClick={closeMobileMenu}
+                                                    className="text-[11.5px] text-ink-500 transition-colors hover:text-brand-600"
+                                                  >
+                                                    {grandchild.name}
+                                                  </Link>
+                                                ))}
+                                              </div>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
                         );
                       })}
                     </div>

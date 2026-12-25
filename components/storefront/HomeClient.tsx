@@ -36,12 +36,17 @@ import type {
 import type { HomepageContent, SolutionItem, TrustBadge } from '@/lib/storefront-content';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { ProductRail } from '@/components/storefront/ProductRail';
+import { Tilt3DCard } from '@/components/storefront/Tilt3DCard';
 import { NewsletterForm } from '@/components/storefront/NewsletterForm';
 import { CategoryIcon } from '@/components/storefront/CategoryIcon';
 import { HeroSlider, type HeroItem } from '@/components/storefront/home/HeroSlider';
 import { SectionHeading } from '@/components/storefront/home/SectionHeading';
 import { FEATURED_PREVIEW_LIMIT } from '@/lib/featured';
-import { getCategoryDescendantIds } from '@/lib/categories';
+import {
+  getCategoryDescendantIds,
+  getChildCategories,
+  getStorefrontCategoryGroups,
+} from '@/lib/categories';
 import { formatCurrency, getDiscountPercentage, isSaleActive } from '@/lib/utils';
 
 interface HomeClientProps {
@@ -120,7 +125,7 @@ function heroHook(product: Product): string {
   if (/inverter|solar|ups|stabil/.test(slug) || cat === 'solar-and-inverters') {
     return 'When NEPA leaves, your home stays on';
   }
-  if (/laptop|notebook/.test(slug) || cat === 'laptops') {
+  if (/laptop|notebook/.test(slug) || cat === 'laptops' || cat === 'laptop-computers') {
     return 'Work faster study smarter never fall behind';
   }
   if (/earbud|headphone|speaker|sound/.test(slug) || cat === 'headphones-and-earbuds') {
@@ -239,7 +244,7 @@ export function HomeClient({
 }: HomeClientProps) {
   const reduceMotion = useReducedMotion();
 
-  const topCategories = categories.filter((category) => !category.parent_id);
+  const shopCategories = getStorefrontCategoryGroups(categories);
   const realBestSellers = bestSellers.filter((product) => (product.total_orders || 0) > 0);
 
   const heroItems = useMemo(
@@ -267,12 +272,6 @@ export function HomeClient({
     : null;
 
   const whyIcons = [Tag, ShieldCheck, Package, Truck, MessageCircle, FileText];
-  const categoryGridClass =
-    topCategories.length >= 6
-      ? 'sm:grid-cols-3 lg:grid-cols-6'
-      : topCategories.length >= 4
-        ? 'sm:grid-cols-3 lg:grid-cols-4'
-        : 'sm:grid-cols-2';
 
   return (
     <div className="bg-white">
@@ -354,42 +353,67 @@ export function HomeClient({
             <SectionHeading
               eyebrow={content.categories.eyebrow}
               title={content.categories.title}
-              subtitle="Explore our departments — practical electronics and household or office essentials without the guesswork."
+              subtitle="Spread out by what you need — Phones and Tablets, Laptops, Electronics, Appliances, Solar and Power and Storage, Routers and MiFi, each with its own subcategories."
               linkLabel={content.categories.linkLabel}
               linkHref="/categories"
             />
-            {topCategories.length === 0 ? (
+            {shopCategories.length === 0 ? (
               <p className="rounded-xl border border-dashed border-ink-200 bg-ink-50/60 px-4 py-8 text-center text-[13px] text-ink-500">
                 {content.categories.emptyText}
               </p>
             ) : (
-              <div className={`grid grid-cols-2 gap-2.5 sm:gap-4 ${categoryGridClass}`}>
-                {topCategories.slice(0, 6).map((category, idx) => {
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+                {shopCategories.map((category, idx) => {
                   const count = categoryCount(category);
+                  const children = getChildCategories(categories, category.id);
                   return (
-                    <motion.div
+                    <Tilt3DCard
                       key={category.id}
-                      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, margin: '-30px' }}
-                      transition={{ duration: 0.4, delay: Math.min(idx, 5) * 0.05, ease: EASE_OUT }}
-                      className="h-full"
+                      reveal
+                      delay={Math.min(idx, 5) * 0.05}
+                      intensity={8}
+                      className="group flex h-full flex-col rounded-2xl border border-ink-100 bg-white p-4 transition-[border-color,box-shadow] duration-300 hover:border-brand-200 hover:shadow-[0_24px_48px_-22px_rgba(91,46,145,0.34)] sm:p-5"
                     >
                       <Link
                         href={`/products?category=${category.slug}`}
-                        className="group flex h-full flex-col items-center gap-2.5 rounded-xl border border-ink-100 bg-white p-4 text-center transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-[0_18px_36px_-20px_rgba(31,27,36,0.25)] sm:p-5"
+                        className="flex items-center gap-3 [transform:translateZ(18px)] [transform-style:preserve-3d]"
                       >
-                        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-600 transition-all duration-300 group-hover:scale-105 group-hover:bg-brand-600 group-hover:text-white sm:h-14 sm:w-14">
-                          <CategoryIcon slug={category.slug} className="h-6 w-6 sm:h-7 sm:w-7" />
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 transition-all duration-300 [transform:translateZ(22px)] group-hover:scale-105 group-hover:bg-brand-600 group-hover:text-white">
+                          <CategoryIcon slug={category.slug} className="h-5 w-5" />
                         </span>
-                        <span className="font-display text-[12.5px] font-bold leading-tight text-ink-900 transition-colors group-hover:text-brand-700 sm:text-[13.5px]">
-                          {category.name}
-                        </span>
-                        <span className="text-[11px] leading-none text-ink-400">
-                          {count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}` : 'Browse range'}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[14px] font-bold leading-tight text-ink-900 transition-colors group-hover:text-brand-700">
+                              {category.name}
+                            </span>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-ink-300 transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-brand-600" />
+                          </span>
+                          <span className="mt-1 block text-[11px] leading-none text-ink-400">
+                            {count > 0
+                              ? `${count} ${count === 1 ? 'item' : 'items'}`
+                              : `${children.length > 0 ? `${children.length} subcategories` : 'Browse range'}`}
+                          </span>
                         </span>
                       </Link>
-                    </motion.div>
+                      {children.length > 0 ? (
+                        <ul className="mt-3.5 flex flex-wrap gap-1.5 border-t border-ink-100 pt-3 [transform:translateZ(10px)]">
+                          {children.slice(0, 6).map((child) => (
+                            <li key={child.id}>
+                              <Link
+                                href={`/products?category=${child.slug}`}
+                                className="inline-flex items-center rounded-full bg-ink-50 px-2.5 py-1 text-[11px] font-medium leading-tight text-ink-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
+                              >
+                                {child.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : category.description ? (
+                        <p className="mt-3.5 line-clamp-2 border-t border-ink-100 pt-3 text-[11.5px] leading-relaxed text-ink-500 [transform:translateZ(10px)]">
+                          {category.description}
+                        </p>
+                      ) : null}
+                    </Tilt3DCard>
                   );
                 })}
               </div>
@@ -460,10 +484,16 @@ export function HomeClient({
                 const Icon = solutionIcon(item);
                 const dark = idx === 0;
                 return (
-                  <Reveal key={`${item.title}-${idx}`} delay={Math.min(idx, 3) * 0.06} className="h-full">
+                  <Tilt3DCard
+                    key={`${item.title}-${idx}`}
+                    reveal
+                    delay={Math.min(idx, 3) * 0.06}
+                    intensity={7}
+                    className="h-full"
+                  >
                     <Link
                       href={item.href}
-                      className={`group relative flex h-full min-h-[208px] flex-col overflow-hidden rounded-2xl p-4 transition-all duration-300 hover:-translate-y-1 sm:min-h-[236px] sm:p-5 ${
+                      className={`group relative flex h-full min-h-[208px] flex-col overflow-hidden rounded-2xl p-4 transition-all duration-300 sm:min-h-[236px] sm:p-5 ${
                         dark
                           ? 'bg-ink-900 text-white shadow-[0_24px_48px_-28px_rgba(62,29,107,0.8)]'
                           : 'border border-ink-100 bg-white shadow-[0_1px_2px_rgba(31,27,36,0.04)] hover:border-brand-200 hover:shadow-[0_20px_40px_-24px_rgba(91,46,145,0.22)]'
@@ -520,7 +550,7 @@ export function HomeClient({
                         <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-1" />
                       </span>
                     </Link>
-                  </Reveal>
+                  </Tilt3DCard>
                 );
               })}
             </div>
@@ -719,9 +749,18 @@ export function HomeClient({
             <SectionHeading eyebrow={content.testimonials.eyebrow} title={content.testimonials.title} />
             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {testimonials.map((t, idx) => (
-                <Reveal key={t.id} delay={Math.min(idx, 5) * 0.06} className="h-full">
-                  <figure className="relative h-full rounded-2xl border border-ink-100 bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-28px_rgba(91,46,145,0.3)]">
-                    <Quote className="absolute right-4 top-4 h-8 w-8 text-brand-600/10" aria-hidden="true" />
+                <Tilt3DCard
+                  key={t.id}
+                  reveal
+                  delay={Math.min(idx, 5) * 0.06}
+                  intensity={7}
+                  className="relative h-full rounded-2xl border border-ink-100 bg-white p-5 transition-shadow duration-300 hover:shadow-[0_24px_44px_-26px_rgba(91,46,145,0.34)]"
+                >
+                  <figure className="relative flex h-full flex-col [transform-style:preserve-3d]">
+                    <Quote
+                      className="absolute right-4 top-4 h-8 w-8 text-brand-600/10 [transform:translateZ(26px)]"
+                      aria-hidden="true"
+                    />
                     <div className="mb-3 flex gap-0.5 text-champagne_gold">
                       {Array.from({ length: Math.max(1, Math.min(5, t.rating)) }).map((_, i) => (
                         <Star key={i} className="h-4 w-4 fill-current" />
@@ -744,7 +783,7 @@ export function HomeClient({
                       </span>
                     </figcaption>
                   </figure>
-                </Reveal>
+                </Tilt3DCard>
               ))}
             </div>
           </div>

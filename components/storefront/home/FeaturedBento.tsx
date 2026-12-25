@@ -4,8 +4,8 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ShoppingCart, Star } from 'lucide-react';
+import { Tilt3DCard } from '@/components/storefront/Tilt3DCard';
 import type { Product } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { getCategoryIcon } from '@/components/storefront/CategoryIcon';
@@ -34,7 +34,6 @@ export function FeaturedBento({
   currencySymbol = '₦',
   currencyCode = 'NGN',
 }: FeaturedBentoProps) {
-  const reduceMotion = useReducedMotion();
   const items = products.slice(0, 2);
   if (items.length === 0) return null;
 
@@ -48,7 +47,6 @@ export function FeaturedBento({
             index={idx}
             currencySymbol={currencySymbol}
             currencyCode={currencyCode}
-            reduceMotion={Boolean(reduceMotion)}
           />
         ))}
       </div>
@@ -61,13 +59,11 @@ function BentoTile({
   index,
   currencySymbol,
   currencyCode,
-  reduceMotion,
 }: {
   product: Product;
   index: number;
   currencySymbol: string;
   currencyCode: string;
-  reduceMotion: boolean;
 }) {
   const { addItem } = useCart();
   const router = useRouter();
@@ -82,18 +78,20 @@ function BentoTile({
   const grey = index % 2 === 1;
 
   return (
-    <motion.article
-      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-40px' }}
-      transition={{ duration: 0.5, delay: reduceMotion ? 0 : index * 0.08, ease: [0.22, 1, 0.36, 1] }}
-      className={`group relative overflow-hidden rounded-2xl ring-1 transition-shadow duration-300 hover:shadow-[0_24px_48px_-26px_rgba(91,46,145,0.28)] ${
+    <Tilt3DCard
+      reveal
+      delay={index * 0.08}
+      intensity={7}
+      className={`group relative rounded-2xl ring-1 transition-shadow duration-300 hover:shadow-[0_28px_56px_-26px_rgba(91,46,145,0.36)] ${
         grey ? 'bg-[#F4F1F8] ring-transparent' : 'bg-white ring-ink-100'
       }`}
     >
-      <Link href={`/products/${product.slug}`} className="flex h-full flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-6 lg:p-7">
-        {/* Media */}
-        <div className="relative order-1 h-40 w-full shrink-0 sm:order-none sm:h-48 sm:w-[46%]">
+      <Link
+        href={`/products/${product.slug}`}
+        className="flex h-full flex-col gap-4 p-4 [transform-style:preserve-3d] sm:flex-row sm:items-center sm:gap-6 sm:p-6 lg:p-7"
+      >
+        {/* Media (lifted on its own Z plane) */}
+        <div className="relative order-1 h-40 w-full shrink-0 [transform:translateZ(30px)] sm:order-none sm:h-48 sm:w-[46%]">
           <div
             aria-hidden="true"
             className="hero-spotlight pointer-events-none absolute inset-0 rounded-2xl"
@@ -114,8 +112,8 @@ function BentoTile({
           )}
         </div>
 
-        {/* Copy */}
-        <div className="flex min-w-0 flex-1 flex-col justify-center">
+        {/* Copy (depth layer) */}
+        <div className="flex min-w-0 flex-1 flex-col justify-center [transform:translateZ(16px)]">
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-md bg-champagne_gold px-1.5 py-1 text-[10px] font-bold uppercase leading-none tracking-wide text-ink-900">
               <Star className="h-2.5 w-2.5 fill-ink-900" />
@@ -212,6 +210,6 @@ function BentoTile({
           </div>
         </div>
       </Link>
-    </motion.article>
+    </Tilt3DCard>
   );
 }

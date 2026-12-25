@@ -11,6 +11,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import type { Category, SiteSettings } from '@/types';
+import { getStorefrontCategoryGroups } from '@/lib/categories';
 import {
   DEFAULT_FOOTER_CONTENT,
   type FooterContent,
@@ -24,7 +25,7 @@ interface FooterProps {
 
 export function Footer({ settings, categories = [], content }: FooterProps) {
   const year = new Date().getFullYear();
-  const topCategories = categories.filter((c) => !c.parent_id);
+  const topCategories = getStorefrontCategoryGroups(categories);
   const copy = content
     ? {
         ...DEFAULT_FOOTER_CONTENT,

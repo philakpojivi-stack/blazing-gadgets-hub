@@ -460,7 +460,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
         description:
           'Laptops, tablets and audio that handle lectures, assignments, research and hostel nights — without draining your data or your budget.',
         linkLabel: 'Shop study essentials',
-        href: '/products?category=computing',
+        href: '/products?category=laptops',
       },
       {
         title: 'Work From Anywhere, Stress-Free',
@@ -829,7 +829,7 @@ export const DEFAULT_SHOP_CONTENT: ShopContent = {
   categoriesPage: {
     eyebrow: 'Browse the Store',
     title: 'Shop by Category',
-    intro: 'Find the right electronics, household and office items for how you live, work and unwind.',
+    intro: 'Find the right phones, laptops, electronics, appliances, solar and power gear, and storage or networking devices for how you live, work and unwind.',
     emptyText: 'Categories will appear here once they are added.',
     productSingular: 'product',
     productPlural: 'products',

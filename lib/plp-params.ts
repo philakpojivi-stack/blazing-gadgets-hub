@@ -8,11 +8,24 @@ export const PLP_PAGE_SIZE = 12;
  * after a category rename/merge.
  */
 export const LEGACY_CATEGORY_SLUGS: Record<string, string> = {
-  'computers-and-laptops': 'computing',
-  'laptops-and-computers': 'computing',
-  'desktops-and-monitors': 'computing',
+  'computers-and-laptops': 'laptops',
+  'laptops-and-computers': 'laptops',
+  'desktops-and-monitors': 'laptops',
+  'computing': 'laptops',
+  'household-and-office': 'phones-and-tablets',
   'hubs-and-docking': 'computer-accessories',
   'laptop-and-computer-accessories': 'computer-accessories',
+  'laptop-accessories': 'computer-accessories',
+  'mobile-phones': 'smartphones',
+  'mobile-accessories': 'phone-accessories',
+  // 030 merged these two, 031 split them back into Jumia-style departments.
+  'electronics-and-home-appliances': 'electronics',
+  'electronics-and-appliances': 'electronics',
+  'appliance': 'appliances',
+  'home-appliances-and-electronics': 'appliances',
+  'solar-and-power': 'power-and-solar-solutions',
+  'storage-and-networking': 'storage-routers-and-mifi',
+  'routers-and-mifi': 'storage-routers-and-mifi',
 };
 
 /** Map a legacy category slug onto its current slug (or return it unchanged). */

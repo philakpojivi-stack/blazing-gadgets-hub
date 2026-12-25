@@ -4,7 +4,10 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ChevronRight, ImageIcon } from 'lucide-react';
 import { getCategories, getPageContent, getProducts } from '@/lib/data';
+import { getChildCategories, getStorefrontCategoryGroups } from '@/lib/categories';
 import { DEFAULT_SHOP_CONTENT, type ShopContent } from '@/lib/storefront-content';
+import { RevealHeading3D } from '@/components/storefront/AnimatedText3D';
+import { Tilt3DCard } from '@/components/storefront/Tilt3DCard';
 
 export const revalidate = 0;
 
@@ -23,7 +26,7 @@ export default async function CategoriesPage() {
     getPageContent<ShopContent>('shop', DEFAULT_SHOP_CONTENT),
   ]);
   const cp = content.categoriesPage;
-  const topCategories = categories.filter((c) => !c.parent_id);
+  const topCategories = getStorefrontCategoryGroups(categories);
 
   const productResults = await Promise.all(
     topCategories.map((cat) => getProducts({ categorySlug: cat.slug, limit: 1 }))
@@ -40,9 +43,11 @@ export default async function CategoriesPage() {
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-1.5">
           {cp.eyebrow}
         </p>
-        <h1 className="font-display font-extrabold text-[32px] sm:text-[40px] leading-tight tracking-tight mb-3">
-          {cp.title}
-        </h1>
+        <RevealHeading3D
+          as="h1"
+          text={cp.title}
+          className="font-display font-extrabold text-[32px] sm:text-[40px] leading-tight tracking-tight mb-3"
+        />
         <p className="text-[15px] text-text-secondary leading-relaxed">
           {cp.intro}
         </p>
@@ -53,18 +58,21 @@ export default async function CategoriesPage() {
           {cp.emptyText}
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 gap-5">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
           {topCategories.map((cat, idx) => {
-            const children = categories.filter((c) => c.parent_id === cat.id);
+            const children = getChildCategories(categories, cat.id);
             const count = productResults[idx]?.total ?? 0;
             return (
-              <div
+              <Tilt3DCard
                 key={cat.id}
-                className="rounded-2xl border border-border-subtle bg-white overflow-hidden hover:shadow-card-hover transition-shadow"
+                reveal
+                delay={Math.min(idx, 5) * 0.05}
+                intensity={7}
+                className="rounded-2xl border border-border-subtle bg-white hover:shadow-card-hover transition-shadow"
               >
                 <Link
                   href={`/products?category=${cat.slug}`}
-                  className="group relative block aspect-[16/7] overflow-hidden bg-soft_lavender_grey"
+                  className="group relative block aspect-[16/7] overflow-hidden rounded-t-2xl bg-soft_lavender_grey"
                 >
                   {cat.image_url ? (
                     <Image
@@ -87,7 +95,7 @@ export default async function CategoriesPage() {
                     </p>
                   </div>
                 </Link>
-                <div className="p-5">
+                <div className="p-5 [transform:translateZ(16px)]">
                   {cat.description && (
                     <p className="text-[14px] text-text-secondary leading-relaxed mb-3">{cat.description}</p>
                   )}
@@ -111,7 +119,7 @@ export default async function CategoriesPage() {
                     {cp.browseLabel}: {cat.name} <ChevronRight className="w-4 h-4" />
                   </Link>
                 </div>
-              </div>
+              </Tilt3DCard>
             );
           })}
         </div>

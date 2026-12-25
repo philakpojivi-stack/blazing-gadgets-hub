@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { HeroHookHeading } from '@/components/storefront/AnimatedText3D';
 
 export interface HeroItem {
   id: string;
@@ -177,13 +178,14 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                         {slide.eyebrow || 'Featured'}
                       </p>
 
-                      <h1
+                      <HeroHookHeading
+                        key={slide.id}
+                        text={slide.heading}
+                        active={active}
                         className={`mx-auto mt-4 line-clamp-3 max-w-[20ch] font-display text-[clamp(1.9rem,4.1vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink-900 lg:mx-0 lg:max-w-[15ch] ${
                           active ? '' : 'lg:translate-x-2 lg:opacity-0'
                         } transition-all duration-500`}
-                      >
-                        {slide.heading}
-                      </h1>
+                      />
 
                       {slide.subheading && (
                         <p
@@ -241,11 +243,11 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                       />
                       {slide.image_url ? (
                         <div
-                          className={`relative h-[210px] w-full transition-all duration-700 sm:h-[260px] lg:h-[360px] ${
+                          className={`relative h-[210px] w-full [perspective:1000px] transition-all duration-700 sm:h-[260px] lg:h-[360px] ${
                             active ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
                           }`}
                         >
-                          <div className="hero-product-float relative h-full w-full">
+                          <div className={`${active ? 'hero-product-3d' : 'hero-product-float'} relative h-full w-full`}>
                             <Image
                               src={slide.image_url}
                               alt={slide.image_alt || slide.heading}

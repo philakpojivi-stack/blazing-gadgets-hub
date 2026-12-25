@@ -177,6 +177,17 @@
   animation: bg-float 6.5s ease-in-out infinite;
 }
 
+/* 3D hero product loop: gentle float + depth tilt */
+@keyframes hero-product-3d {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateY(-6deg) rotateX(2deg); }
+  50% { transform: translate3d(0, -10px, 18px) rotateY(6deg) rotateX(-2deg); }
+}
+.hero-product-3d {
+  transform-style: preserve-3d;
+  animation: hero-product-3d 7s ease-in-out infinite;
+  will-change: transform;
+}
+
 /* Soft radial spotlight used behind hero product shots */
 .hero-spotlight {
   background:
@@ -264,6 +275,7 @@
   .hero-float-delayed,
   .hero-float-reverse,
   .hero-product-float,
+  .hero-product-3d,
   .animate-marquee,
   .animate-pulse,
   .animate-spin,

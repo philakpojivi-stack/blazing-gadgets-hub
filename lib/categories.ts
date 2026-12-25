@@ -2,14 +2,42 @@ import type { Category } from '@/types';
 
 /**
  * Categories are stored as a self-referencing tree:
+ *   Phones and Tablets
+ *     Mobile Phones
+ *     Tablets
+ *     Mobile Accessories
+ *   Laptops
+ *     Laptops
+ *     Laptop Accessories
  *   Electronics
- *     Computing
- *       Laptops
- *   Household & Office Items
+ *     Audio and Wearables
+ *       Speakers
+ *       Headphones and Earbuds
+ *       Smartwatches and Wearables
+ *     Smart Home and Entertainment
+ *     Projectors
+ *     Cameras and Photography
+ *     Security and Surveillance
+ *     Accessories and Connectivity
+ *   Appliances
+ *     Air Conditioners
+ *     Fridges and Freezers
+ *     Washing Machines and Dryers
+ *     Kitchen Appliances
  *     Home Appliances
+ *     Fans and Cooling
+ *   Solar and Power
+ *     Power Banks and Chargers
+ *     Solar and Inverters
+ *     Generator and Backup Power
+ *     Stabilizers and UPS
+ *   Storage, Routers and MiFi
+ *     Storage Drives
+ *     Memory Cards and Flash
+ *     Routers and Networking
+ *     MiFi Devices
  *
- * These helpers keep every category surface (storefront, filters, product
- * form and admin) working with the same hierarchy rules.
+ * Main groups sit at the top level and carry their own subcategories.
  */
 
 export interface CategoryTreeItem {
@@ -30,6 +58,21 @@ export function getChildCategories<T extends CategoryTreeItem>(
       (a, b) =>
         (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name)
     );
+}
+
+/**
+ * Main category groups shown across the storefront (header, homepage tiles,
+ * category directory, filters, search and footer).
+ *
+ * Specific groups such as Phones and Tablets, Laptops, Electronics,
+ * Appliances, Solar and Power and Storage, Routers and MiFi are top-level
+ * categories with their own subcategories, so the storefront spreads them out
+ * instead of bundling everything under one umbrella department.
+ */
+export function getStorefrontCategoryGroups<T extends CategoryTreeItem>(
+  categories: T[]
+): T[] {
+  return getChildCategories(categories, null);
 }
 
 /** Includes the category itself and every descendant at any depth. */

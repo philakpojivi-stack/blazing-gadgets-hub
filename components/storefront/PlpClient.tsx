@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, SlidersHorizontal, Star, X } from 'lucide-re
 import type { Category, Product, SiteSettings } from '@/types';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { Button } from '@/components/ui/Button';
-import { getCategoryDescendantIds } from '@/lib/categories';
+import { getCategoryDescendantIds, getStorefrontCategoryGroups } from '@/lib/categories';
 import { formatCurrency } from '@/lib/utils';
 import type { ShopContent } from '@/lib/storefront-content';
 
@@ -100,7 +100,7 @@ export function PlpClient({
     initialFilters.page,
   ]);
 
-  const topCategories = categories.filter((c) => !c.parent_id);
+  const topCategories = getStorefrontCategoryGroups(categories);
   const selectedCategory = categories.find((c) => c.slug === filters.category);
   const subCategories = selectedCategory
     ? categories.filter((c) => c.parent_id === selectedCategory.id)

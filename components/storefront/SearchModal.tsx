@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Clock, ImageIcon, Search, X } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
+import { getStorefrontCategoryGroups } from '@/lib/categories';
 import type { Category } from '@/types';
 
 interface SearchModalProps {
@@ -120,7 +121,7 @@ export function SearchModal({
     router.push(`/products?q=${encodeURIComponent(clean)}`);
   };
 
-  const topCategories = categories.filter((c) => !c.parent_id).slice(0, 6);
+  const topCategories = getStorefrontCategoryGroups(categories).slice(0, 6);
 
   return (
     <AnimatePresence>

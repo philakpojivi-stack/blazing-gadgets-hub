@@ -1,26 +1,29 @@
 import React from 'react';
 import {
+  AirVent,
   BatteryCharging,
-  Briefcase,
   Cable,
+  Camera,
+  Cctv,
   Cpu,
-  FileText,
+  Fan,
   Gamepad2,
+  HardDrive,
   Headphones,
   Home,
   Laptop,
-  Monitor,
+  Microwave,
   Plug,
-  Printer,
   Projector,
+  Refrigerator,
   Router,
-  Shirt,
   Smartphone,
   Sparkles,
   Tablet,
   Tv,
-  UtensilsCrossed,
+  WashingMachine,
   Watch,
+  Wifi,
 } from 'lucide-react';
 
 /**
@@ -30,28 +33,36 @@ import {
 export function getCategoryIcon(slug: string) {
   const s = (slug || '').toLowerCase();
 
-  // Top-level departments and household/office groups.
+  // Top-level departments.
+  if (s === 'appliances') return Plug;
   if (/electronics/.test(s)) return Cpu;
-  if (s === 'household-and-office') return Home;
-  if (/kitchen|dining/.test(s)) return UtensilsCrossed;
-  if (/home-appliances|appliance/.test(s)) return Plug;
-  if (/cleaning|laundry/.test(s)) return Shirt;
-  if (/office-supplies|stationery/.test(s)) return FileText;
-  if (/office/.test(s)) return Briefcase;
-  if (/printer/.test(s)) return Printer;
+  if (/storage-routers-and-mifi/.test(s)) return HardDrive;
 
+  // Appliances subcategories.
+  if (/air-conditioner/.test(s)) return AirVent;
+  if (/fridge|freezer/.test(s)) return Refrigerator;
+  if (/washing|dryer/.test(s)) return WashingMachine;
+  if (/kitchen-appliance/.test(s)) return Microwave;
+  if (/home-appliances/.test(s)) return Plug;
+  if (/fan|cooling/.test(s)) return Fan;
+
+  // Shared product groups.
   if (/laptop|computer|computing/.test(s)) return Laptop;
-  if (/desktop|monitor/.test(s)) return Monitor;
   if (/tablet/.test(s)) return Tablet;
   if (/phone/.test(s)) return Smartphone;
   if (/power|solar|energy|generator|inverter|stabilizer|ups/.test(s)) return BatteryCharging;
   if (/wearable|smartwatch|watch/.test(s)) return Watch;
   if (/audio|headphone|earbud|speaker/.test(s)) return Headphones;
-  if (/network|router/.test(s)) return Router;
+  if (/mifi/.test(s)) return Wifi;
+  if (/router|network/.test(s)) return Router;
   if (/projector|projection/.test(s)) return Projector;
-  if (/tv|theatre|home|entertainment/.test(s)) return Tv;
+  if (/camera|photograph/.test(s)) return Camera;
+  if (/security|surveillance|cctv/.test(s)) return Cctv;
+  if (/smart-home/.test(s)) return Home;
+  if (/tv|theatre|entertainment/.test(s)) return Tv;
   if (/gaming|stream/.test(s)) return Gamepad2;
-  if (/cable|adapter|accessor|connect|storage|drive|hub|memory/.test(s)) return Cable;
+  if (/storage|drive|memory|flash/.test(s)) return HardDrive;
+  if (/cable|adapter|accessor|connect|hub/.test(s)) return Cable;
   return Sparkles;
 }
 
