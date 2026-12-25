@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ExternalLink, ImageIcon, Pencil, Plus, RefreshCcw, Search, Star, Trash2 } from 'lucide-react';
+import { Download, ExternalLink, ImageIcon, Pencil, Plus, RefreshCcw, Search, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/context/ToastContext';
@@ -263,12 +263,20 @@ export default function AdminProductsPage() {
             {filtered.length} product{filtered.length === 1 ? '' : 's'} in catalogue
           </p>
         </div>
-        <Link href="/admin/products/new">
-          <Button variant="primary">
-            <Plus className="w-4 h-4" />
-            Add Product
-          </Button>
-        </Link>
+        <div className="flex items-center gap-2">
+          <a href="/api/admin/products/export" download>
+            <Button variant="outline">
+              <Download className="w-4 h-4" />
+              Export CSV
+            </Button>
+          </a>
+          <Link href="/admin/products/new">
+            <Button variant="primary">
+              <Plus className="w-4 h-4" />
+              Add Product
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-border-subtle shadow-card">
