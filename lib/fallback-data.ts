@@ -323,7 +323,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
     name: 'Air Conditioners',
     slug: 'air-conditioners',
     description: 'Split, window and portable air conditioners.',
-    image_url: 'https://ohylryrmyvzcevtthwsn.supabase.co/storage/v1/object/public/media-library/storefront/category-thumb-air-conditioners.jpg',
+    image_url: 'https://ohylryrmyvzcevtthwsn.supabase.co/storage/v1/object/public/media-library/storefront/category-thumb-air-conditioners-v3.jpg',
     parent_id: 'cat-appliances',
     sort_order: 0,
     created_at: new Date().toISOString(),

@@ -1,5 +1,6 @@
 import { requireAdmin, logAdminActivity } from '@/lib/admin-auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { buildXlsx, type XlsxCell } from '@/lib/xlsx';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,6 +22,7 @@ type ExportRow = {
   short_description: string | null;
   created_at: string | null;
   updated_at: string | null;
+  product_images: { image_url: string; sort_order: number | null }[] | null;
 };
 
 function csvCell(value: unknown): string {
@@ -31,11 +33,33 @@ function csvCell(value: unknown): string {
   return `"${s}"`;
 }
 
+const HEADER = [
+  'ID',
+  'Title',
+  'Slug',
+  'Category',
+  'Brand',
+  'SKU',
+  'Price (NGN)',
+  'Sale Price (NGN)',
+  'Stock',
+  'Status',
+  'Availability',
+  'Condition',
+  'Short Description',
+  'Description',
+  'Created At',
+  'Updated At',
+  'Image URL',
+];
+
 /**
  * GET /api/admin/products/export
- * Streams every product as a CSV spreadsheet download for the admin.
+ * Exports every product as a downloadable spreadsheet.
+ *   - default / ?format=csv  -> UTF-8 CSV (opens in Excel/Sheets)
+ *   - ?format=xlsx           -> real .xlsx workbook
  */
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;
 
@@ -43,7 +67,7 @@ export async function GET() {
   const { data, error } = await admin
     .from('products')
     .select(
-      'id,title,slug,sku,brand,price,sale_price,stock_quantity,status,availability_status,condition,description,short_description,created_at,updated_at,categories(name)'
+      'id,title,slug,sku,brand,price,sale_price,stock_quantity,status,availability_status,condition,description,short_description,created_at,updated_at,categories(name),product_images(image_url,sort_order)'
     )
     .order('created_at', { ascending: false });
 
@@ -55,57 +79,59 @@ export async function GET() {
   }
 
   const rows = (data || []) as unknown as ExportRow[];
-  const header = [
-    'ID',
-    'Title',
-    'Slug',
-    'Category',
-    'Brand',
-    'SKU',
-    'Price (NGN)',
-    'Sale Price (NGN)',
-    'Stock',
-    'Status',
-    'Availability',
-    'Condition',
-    'Short Description',
-    'Description',
-    'Created At',
-    'Updated At',
-  ];
-  const lines = [header.map(csvCell).join(',')];
-  for (const r of rows) {
-    lines.push(
-      [
-        r.id,
-        r.title,
-        r.slug,
-        r.category?.name || '',
-        r.brand || '',
-        r.sku || '',
-        r.price,
-        r.sale_price ?? '',
-        r.stock_quantity,
-        r.status,
-        r.availability_status || '',
-        r.condition || '',
-        r.short_description || '',
-        r.description || '',
-        r.created_at || '',
-        r.updated_at || '',
-      ]
-        .map(csvCell)
-        .join(',')
-    );
+  const records: XlsxCell[][] = rows.map((r) => {
+    const image =
+      [...(r.product_images || [])].sort(
+        (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+      )[0]?.image_url || '';
+    return [
+      r.id,
+      r.title,
+      r.slug,
+      r.category?.name || '',
+      r.brand || '',
+      r.sku || '',
+      r.price,
+      r.sale_price ?? '',
+      r.stock_quantity,
+      r.status,
+      r.availability_status || '',
+      r.condition || '',
+      r.short_description || '',
+      r.description || '',
+      r.created_at || '',
+      r.updated_at || '',
+      image,
+    ];
+  });
+
+  const date = new Date().toISOString().slice(0, 10);
+  const format = (new URL(request.url).searchParams.get('format') || 'csv').toLowerCase();
+
+  await logAdminActivity(auth.admin.userId, 'export', 'products', null, {
+    count: rows.length,
+    format: format === 'xlsx' || format === 'excel' ? 'xlsx' : 'csv',
+  }).catch(() => {});
+
+  if (format === 'xlsx' || format === 'excel') {
+    const workbook = buildXlsx('Products', [HEADER, ...records]);
+    return new Response(new Uint8Array(workbook), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="products-${date}.xlsx"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const lines = [HEADER.map(csvCell).join(',')];
+  for (const record of records) {
+    lines.push(record.map(csvCell).join(','));
   }
 
   // BOM keeps Excel happy with UTF-8 (₦ etc.).
   const csv = '\uFEFF' + lines.join('\r\n');
-  const date = new Date().toISOString().slice(0, 10);
-
-  await logAdminActivity(auth.admin.userId, 'export', 'products', null, { count: rows.length }).catch(
-    () => {}
-  );
 
   return new Response(csv, {
     status: 200,

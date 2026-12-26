@@ -21,6 +21,7 @@ import { buildWhatsAppUrl } from '@/lib/utils';
 import type { Product, SiteSettings } from '@/types';
 
 export function isSolarOrInverterProduct(product: Product): boolean {
+  const categorySlug = (product.category?.slug || '').toLowerCase();
   const haystack = [
     product.title,
     product.slug,
@@ -32,6 +33,24 @@ export function isSolarOrInverterProduct(product: Product): boolean {
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
+
+  // Air conditioners, fridges, fans and other appliances can use an "inverter"
+  // compressor/technology. They are cooling appliances, not solar/power
+  // inverters, so never show the solar inverter engineering showcase on them.
+  const applianceText = `${categorySlug} ${(product.title || '').toLowerCase()}`;
+  if (
+    categorySlug === 'air-conditioners' ||
+    /\bair[\s-]?condition(?:er|ers|ing)?\b/.test(haystack) ||
+    /\b(fridge|freezer|refrigerator|washing machine|standing fan|ceiling fan|rechargeable fan|solar fan)\b/.test(
+      applianceText
+    ) ||
+    /\b(generator|petrol|diesel|stabilizer|voltage regulator|surge protector)\b/.test(
+      applianceText
+    ) ||
+    /\b(camera|cctv|surveillance)\b/.test(applianceText)
+  ) {
+    return false;
+  }
 
   return /\b(solar|inverter|hybrid|mppt|photovoltaic|pv|lithium|lifepo4|kva|kw|off-grid|backup power)\b/.test(
     haystack

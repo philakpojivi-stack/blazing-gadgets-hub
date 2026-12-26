@@ -264,7 +264,13 @@ export default function AdminProductsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <a href="/api/admin/products/export" download>
+          <a href="/api/admin/products/export?format=xlsx" download>
+            <Button variant="outline">
+              <Download className="w-4 h-4" />
+              Export Excel
+            </Button>
+          </a>
+          <a href="/api/admin/products/export?format=csv" download>
             <Button variant="outline">
               <Download className="w-4 h-4" />
               Export CSV
