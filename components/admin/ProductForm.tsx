@@ -1014,7 +1014,7 @@ export function ProductForm({ productId }: ProductFormProps) {
                 Global / International (7–14 working days)
               </span>
               <span className="block text-[11.5px] text-text-secondary">
-                Dropshipped from international warehouse (like Jumia Global).
+                Dropshipped from Blazing Gadgets Hub's international warehouse.
               </span>
             </div>
           </label>

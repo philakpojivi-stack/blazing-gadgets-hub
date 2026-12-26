@@ -18,7 +18,7 @@ export const LEGACY_CATEGORY_SLUGS: Record<string, string> = {
   'laptop-accessories': 'computer-accessories',
   'mobile-phones': 'smartphones',
   'mobile-accessories': 'phone-accessories',
-  // 030 merged these two, 031 split them back into Jumia-style departments.
+  // 030 merged these two, 031 split them back into marketplace-style departments.
   'electronics-and-home-appliances': 'electronics',
   'electronics-and-appliances': 'electronics',
   'appliance': 'appliances',
