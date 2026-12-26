@@ -1,0 +1,332 @@
+{
+  "TE339MP86NJJ2NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/camon-slim-nano-sim-6.78-256gb-rom-8gb-ram-50mp-rear32mp-front-5600mah-van-gogh-blue-tecno-mpg12125002.html",
+    "matchedBy": "provenance:scripts/jumia-tech-add-data.json",
+    "title": "Tecno Camon Slim 6.78\" 8GB RAM / 256GB ROM Android 16 - Van Gogh Blue"
+  },
+  "SA948MP89FCTENAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/samsung-galaxy-a07s-4g-6.7-4gb-ram-64gb-rom-dual-sim-black-420426599.html",
+    "matchedBy": "provenance:scripts/jumia-tech-add-data.json",
+    "title": "Samsung Galaxy A07s 4G 6.7\" 4GB RAM 64GB ROM- Dual SIM - Black"
+  },
+  "LE842MP7M3KXLNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/lenovo-tab-p11-2nd-gen-11.5-display-4gb-ram-64gb-storage-wi-fi-only-dolby-atmos-418818306.html",
+    "matchedBy": "provenance:scripts/jumia-tech-add-data.json",
+    "title": "Lenovo Tab P11 (2nd Gen) – 11.5\" Display, 4GB RAM, 64GB Storage, Wi-Fi Only, Dolby Atmos"
+  },
+  "XI363MP7ARJTJNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/xiaomi-pad-8-11.2-8gb-ram-256gb-rom-android-16-wifi-pine-green-419744314.html",
+    "matchedBy": "provenance:scripts/jumia-tech-add-data.json",
+    "title": "Xiaomi Pad 8 11.2'' 8GB RAM 256GB ROM Android 16 WiFi - Pine Green"
+  },
+  "LE842CL7EHQARNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/lenovo-thinkbook-14-14th-gen-intel-core-5-4.80ghz-8gb-ram-512gb-ssd-14wuxga-windows-11-419050674.html",
+    "matchedBy": "provenance:scripts/jumia-tech-add-data.json",
+    "title": "Lenovo THINKBOOK 14 14TH GEN INTEL CORE 5 4.80GHZ 8GB RAM 512GB SSD 14\"WUXGA WINDOWS 11"
+  },
+  "HP246CL6SL7SVNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/hp-probook-11-x360-touchscreen-intel-celeron-128gb-ssd-4gb-ram-windows10-pro-free-usb-light-419161801.html",
+    "matchedBy": "provenance:scripts/jumia-tech-add-data.json",
+    "title": "Hp ProBook 11 X360-TOUCHSCREEN Intel Celeron 128GB SSD-4GB RAM WINDOWS10 Pro & Free USB Light"
+  },
+  "OR537EA6MQTPMNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/oraimo-freepods-lite-enc-true-wireless-earbuds-407100010.html",
+    "matchedBy": "provenance:scripts/jumia-icon-fix-data.json",
+    "title": "Oraimo FreePods Lite ENC True Wireless Earbuds"
+  },
+  "SA949EA70HK2QNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/sandisk-ultra-128gb-microsdxc-uhs-i-memory-card-140mbs-a1-w-adapter-420428042.html",
+    "matchedBy": "provenance:scripts/jumia-icon-fix-data.json",
+    "title": "Sandisk Ultra 128gb Microsdxc Uhs-i Memory Card 140mb/s A1 W Adapter"
+  },
+  "OR537EA7QSDK7NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/oraimo-watch-6-max-1.83tft-full-touch-screen-28-day-standby-smart-watch-419175286.html",
+    "matchedBy": "provenance:scripts/jumia-icon-fix-data.json",
+    "title": "Oraimo Watch 6 Max 1.83\"TFT Full Touch Screen 28-Day Standby Smart Watch"
+  },
+  "HA563GP80UT96NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/haisic-1.5kva-12v-hybrid-solar-inverter-inbuilt-60a-mppt-charge-controller-420076158.html",
+    "matchedBy": "provenance:scripts/jumia-icon-fix-data.json",
+    "title": "Haisic 1.5KVA 12V Hybrid Solar inverter (inbuilt 60A mppt charge controller)"
+  },
+  "AIR-rou010": {
+    "sourceUrl": "https://eshop.airtel.com.ng/product-detail?product=27790&category=eShop-Device",
+    "matchedBy": "provenance:scripts/telecom-router-mifi-data.json",
+    "title": "Airtel Smart Router"
+  },
+  "AIR-marc4": {
+    "sourceUrl": "https://eshop.airtel.com.ng/product-detail?product=28172&category=eShop-Device",
+    "matchedBy": "provenance:scripts/telecom-router-mifi-data.json",
+    "title": "Airtel 4G Pocket MiFi"
+  },
+  "MTN-4G-MIFI": {
+    "sourceUrl": "https://shop.mtn.ng/4g-mifi",
+    "matchedBy": "provenance:scripts/telecom-router-mifi-data.json",
+    "title": "MTN 4G Broadband MiFi"
+  },
+  "MTN-5G-MIFI": {
+    "sourceUrl": "https://shop.mtn.ng/5g-mifi",
+    "matchedBy": "provenance:scripts/telecom-router-mifi-data.json",
+    "title": "MTN 5G MiFi"
+  },
+  "LO624HL103EI2NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/lontor-18-inches-rechargeable-standing-fan-with-remote-20-watts-solar-panel-83942606.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "LONTOR 18 Inches Rechargeable Standing Fan With Remote + 20 Watts Solar Panel"
+  },
+  "SA948EA7F0OSGNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/samsung-32-inch-ultra-slim-smart-high-definition-led-tv-400698484.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Samsung 32 inch Ultra Slim Smart High Definition LED TV"
+  },
+  "HP246EA5EXVV5NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/w10-rechargeable-wireless-bluetooth-dual-model-mouse-hp-mpg11500357.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Hp W10 Rechargeable Wireless & Bluetooth Dual Model Mouse"
+  },
+  "AE140HA79F90UNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/aeon-1.5hp-split-inverter-air-conditioner-asa12ijj-with-free-installation-kit-2-year-warranty-white-401319093.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Aeon 1.5HP Split Inverter Air Conditioner (ASA12IJJ) with Free Installation Kit + 2 Year Warranty - White"
+  },
+  "NE493HLQQWXTNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/nexus-1hp-inverter-installation-kit-nx-mshfa-09cr410-nx-maufa-09cr32-white-20198081.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Nexus 1hp Inverter + Installation Kit NX-MSHFA-09CR410 / NX-MAUFA-09CR32 White"
+  },
+  "GE779EA7U7Z3JNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-10-metre-hdmi-cable-for-tv-computer-10m-419732047.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "10 Metre HDMI Cable For TV, Computer 10m"
+  },
+  "LA728EA7AI1JBNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/lasa-complete-5m-8k-60hz-hdmi-2.0-hdr-cable-419110904.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "LASA Complete 5M 8K 60HZ HDMI 2.0 HDR CABLE"
+  },
+  "GE996CM6V0XLFNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/general-blog-camera16x-zoom-autofocus-2.4-inch-flip-screen-the-top-choice-for-beginners-419680941.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Blog Camera,16x zoom, autofocus, 2.4-inch flip screen: the top choice for beginners"
+  },
+  "AN737CM3MC42INAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/andoer-tft-portable-digital-camera-48mp-4k-ultra-hd-16x-zoom-3in-262251981.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Andoer TFT Portable Digital Camera 48MP 4K Ultra HD 16X Zoom - 3in"
+  },
+  "DP532HL1D9RQVNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/led-rechargeable-torchlight-black-dp-led-light-mpg1535524.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Dp Led Light LED Rechargeable Torchlight - Black"
+  },
+  "GE779LB7LJWITNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-rechargeable-led-torch-super-bright-flashlight-with-digital-power-display-418736495.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Rechargeable LED Torch – Super Bright Flashlight with Digital Power Display"
+  },
+  "NE493HA2HNIAUNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/nexus-18-inch-standing-fan-nx-sf5400b-103628505.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Nexus 18 Inch Standing Fan (NX-SF5400B)"
+  },
+  "HA958HA85XRFDNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/18-inches-industrial-level-standing-fan-hansen-mpg11466135.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "HANSEN 18 inches industrial level standing fan"
+  },
+  "AE140HA7KQHIMNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/aeon-70l-double-door-fridge-art85gj-dark-grey-1-year-warranty-401319085.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Aeon 70L Double Door Fridge (ART85GJ) - Dark Grey + 1 Year Warranty"
+  },
+  "SK821HA71YMV1NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/skyrun-75-litres-double-door-top-mount-fridge-bcd-95j-silver-418785562.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Skyrun 75 Litres Double Door Top Mount Fridge (BCD-95J) - Silver"
+  },
+  "OI955EC89DQPZNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/oipetluck-yellow-mini-retro-handheld-game-console-for-kids-500-classic-fc-games-support-up-to-2-players-portable-gaming-device-with-rechargeable-batteryyellow-411178499.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "OIPETLUCK Yellow Mini Retro Handheld Game Console for Kids – 500+ Classic FC Games, Support Up to 2 Players, Portable Gaming Device with Rechargeable Battery(Yellow)"
+  },
+  "GE779EC6B2DUHNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/general-xbox-360-wired-controller-with-dual-vibration-for-xbox-pc-398048318.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Xbox 360 Wired Controller/ With Dual Vibration For Xbox PC"
+  },
+  "LU629GP6MNIZ7NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/lumin-hot1000-500w1000wh-lifepo4-battery-portable-power-station-solar-gen-fast-charging-for-fridgetvlaptopfanoutdoor-camping-419264800.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Lumin HOT1000 500W/1000Wh LiFePO4 Battery Portable Power Station solar gen, Fast Charging For Fridge/TV/Laptop/Fan,Outdoor Camping"
+  },
+  "BR747GP3CEUCLNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/sumec-firman-2.5kva-manual-generator-spg3000-273464220.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "SUMEC FIRMAN 2.5kva Manual Generator - SPG3000"
+  },
+  "OR537EA86PWGTNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/oraimo-spacebuds-n-true-wireless-bluetooth-earbuds-spatial-audio-anc-black-418551059.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Oraimo SpaceBuds N True Wireless Bluetooth Earbuds Spatial Audio ANC - Black"
+  },
+  "BE436HA730IIZNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/beqqk-rechargeable-spin-scrubber-with-8-replaceable-brush-heads-419062382.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Beqqk Rechargeable Spin Scrubber with 8 Replaceable Brush Heads"
+  },
+  "BE436HA84PJZZNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/beqqk-3-in-1-manual-carpet-sweeper-hand-push-floor-cleaner-with-360-rotating-mop-419104619.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Beqqk 3-in-1 Manual Carpet Sweeper - Hand Push Floor Cleaner with 360° Rotating Mop"
+  },
+  "SI905HA6W7SC1NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/silver-crest-2l-industrial-8500w-food-crusher-blender-with-2-jar-418080961.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "SILVER CREST 2L Industrial 8500W Food Crusher Blender With 2 Jar"
+  },
+  "SI905HA6UFU9BNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/silver-crest-2.5l-9000w-blender-grinder-9530-motor-energy-saving-2-jars-419542931.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "SILVER CREST 2.5L 9000W Blender Grinder 9530 Motor Energy-Saving 2 Jars"
+  },
+  "FA203LU77IKHRNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/fashion-black-leather-laptop-bag-411968853.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Black Leather Laptop Bag"
+  },
+  "GE779EA19PF9PNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-u3-high-speed-64gb-phone-sd-memory-driving-recorder-tf-card-90986767.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "U3 High Speed 64GB Phone SD Memory Driving Recorder TF Card"
+  },
+  "NO478EA88EUJ7NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/xy-150w-gan-fast-charger-6-port-usb-charging-station-3-usb-c-3-usb-a-ports-super-fast-charging-adapter-for-smartphones-tablets-power-banks-and-other-electronic-devices-419095879.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "XY 150W GaN Fast Charger 6-Port USB Charging Station, 3 USB-C & 3 USB-A Ports, Super Fast Charging Adapter for Smartphones, Tablets, Power Banks and Other Electronic Devices"
+  },
+  "GE779EA84L2QFNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-samsung-45w-super-fast-charge-pd-adaptive-charging-for-samsung-and-redmi-phones-type-c-to-type-c-419113419.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Samsung 45W Super Fast Charge PD Adaptive Charging For Samsung And Redmi Phones Type-C To Type-C"
+  },
+  "XI363MP7C46I9NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/redmi-15c-6.9-4gbram128gb-rom-android-15-blue-xiaomi-mpg11795981.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Xiaomi Redmi 15C 6.9'' 4GBRAM/128GB ROM Android 15 - Blue"
+  },
+  "GE779EA800HI3NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/20000mah-ultra-slim-power-bank-fast-charging-dual-usb-ports-portable-charger-for-mobile-phone-easypie-mpg11965909.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "EASYPIE 20000mAh Ultra Slim Power Bank Fast Charging & Dual USB Ports Portable Charger for Mobile Phone"
+  },
+  "GE779EA6QONFRNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-hy300-mini-projector-portable-home-projector-phone-projector-game-projector-10000-built-in-games-supports-smartphone-screen-sync-419171670.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "HY300 Mini Projector Portable Home Projector Phone Projector Game Projector 10000 Built-in Games Supports Smartphone Screen Sync"
+  },
+  "BR177EA7693INNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/mingde-era-mini-portable-projector-200-ansi-lumensandroid-11-supports-4k-1080p-dual-band-wifi-6-5g-wireless-bluetooth-5.3-419356733.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "MingDe era Mini Portable Projector 200 ANSI Lumens,Android 11, Supports 4K 1080P, Dual-Band WiFi 6 5G, Wireless Bluetooth 5.3"
+  },
+  "GE779CM7JX68XNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/original-v380-1080p-wireless-360-rotate-auto-tracking-panoramic-camera-light-bulb-wifi-ptz-ip-camera-generic-mpg11465651.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Original V380 1080P Wireless 360 Rotate Auto Tracking Panoramic Camera Light Bulb Wifi PTZ IP Camera"
+  },
+  "GE779CM7VW9JDNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-3-lens-4g-solar-cctv-camera-wireless-outdoor-ptz-security-camera-with-night-vision-motion-detection-sim-card-v380-pro-app-418663867.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "3 Lens 4G Solar CCTV Camera – Wireless Outdoor PTZ Security Camera with Night Vision, Motion Detection, SIM Card & V380 Pro App"
+  },
+  "GE779LB7XPRNBNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-tuya-smart-rgb-led-bulb-e27-10w-wifi-bluetooth-app-control-dimmable-color-changing-light-with-music-sync-for-home-decor-419729897.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Tuya Smart RGB LED Bulb E27 10W – WiFi & Bluetooth App Control, Dimmable Color Changing Light with Music Sync for Home Decor"
+  },
+  "GE779LB3K00X1NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-15w-wifi-smart-light-bulb-e27-led-rgb-lamp-work-with-voice-control-273029941.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "15W WiFi Smart Light Bulb E27 LED RGB Lamp Work With Voice Control"
+  },
+  "GE779EA3KYP53NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-full-touch-screen-smart-bluetooth-call-smartwatch-for-android-and-ios-black-253790661.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Full Touch Screen Smart Bluetooth Call Smartwatch - For Android and iOS - Black"
+  },
+  "GE779GP8623ZRNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-1000w-12v-solar-power-inverter-with-inbuilt-10a-charger-for-tv-fan-home-theater-bulbs-419550939.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "1000w 12v Solar Power Inverter With Inbuilt 10A charger for TV, Fan, Home Theater, Bulbs"
+  },
+  "GE779EA88K0KFNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/mingde-era-portable-mini-bluetooth-speaker-mp3-bluetooth-speaker-with-basstf-card-mode-boombest-speaker-jam-box-with-super-bass-metal-shell-microphone-6-hour-playtime-compact-one-hand-design-tws-wireless-speaker-mp3-speaker-with-bass-jambox-jbl-speaker-419100189.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "MingDe era Portable Mini Bluetooth Speaker mp3 bluetooth speaker with bass,TF Card mode, Boombest Speaker Jam Box with Super Bass, Metal Shell & Microphone, 6-Hour Playtime, Compact One-Hand Design, TWS wireless speaker, mp3 speaker with bass, jambox jbl speaker"
+  },
+  "FO750EA7JWLN9NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/foomee-hh53-bluetooth-speaker-with-led-light-10w-super-bass-418969665.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "FOOMEE HH53 Bluetooth Speaker with LED Light , 10W Super bass"
+  },
+  "GE779HA83G1Q7NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-2000va-automatic-voltage-regulator-avr-microcomputer-stabilizer-dual-display-150v-270v-voltage-protector-for-home-office-419961598.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "2000VA Automatic Voltage Regulator AVR Microcomputer Stabilizer Dual Display 150V-270V Voltage Protector for Home & Office"
+  },
+  "GE779HA7GUM0BNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-2000va-2kva-dual-digital-display-automatic-voltage-regulator-avr-black-220v-with-automatic-overheat-protection-suitable-for-home-and-office-appliances.-419256515.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "2000VA / 2KVA Dual Digital Display Automatic Voltage Regulator (AVR) - Black, 220V, with automatic overheat protection, suitable for home and office appliances."
+  },
+  "GE779EA7C110FNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/generic-1tb-portable-usb-3.1-ssd-external-mobile-storage-hard-drive-419566434.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "1TB Portable USB 3.1 SSD External Mobile Storage Hard Drive"
+  },
+  "GE779EA0DG2P3NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/gueeton-128gb-otg-usb-flash-drive-ballpoint-pen-black-with-4-pcs-spare-refills-99948522.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "GUEETON 128GB OTG Usb Flash Drive Ballpoint Pen BLACK with 4 pcs spare refills"
+  },
+  "SA948MP7SJ575NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/samsung-galaxy-a07-6.7-4gb-ram64gbgb-rom-black-418658117.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Samsung Galaxy A07 6.7\" 4GB RAM/64GBGB ROM - Black"
+  },
+  "TC984EL82BZOBNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/tcl-43-inches-qled-google-smart-tv-2025-edition-12-months-warranty-43s5k-419084678.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "TCL 43\" Inches QLED Google Smart TV - 2025 Edition + 12 MONTHS WARRANTY (43S5K)"
+  },
+  "LG835HA5DJKLKNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/lg-6.5kg-smart-front-loader-automatic-washing-machine-384097052.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "LG 6.5KG Smart Front Loader Automatic Washing Machine"
+  },
+  "SK821HA7UZB20NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/skyrun-7kg-twin-tub-semi-automatic-washing-machine-spb80-e05swms-70phc.-400099257.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "Skyrun 7kg Twin Tub Semi-automatic Washing Machine (SPB80-E05S/WMS-70PHC)."
+  },
+  "HP246CL6OPBE0NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/elitebook-840-g7-touchscreen-intel-core-i5-16gb-ram-512gb-ssd-backlit-keyboard-wins-11-pro-hp-mpg9581676.html",
+    "matchedBy": "jumia-sku-search",
+    "title": "ELITEBOOK 840 G8 TOUCHSCREEN INTEL CORE I5 16GB RAM 512GB SSD BACKLIT KEYBOARD WINS 11 PRO"
+  },
+  "IT724EA82AHKTNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/powerpulse-turbo-a1980-power-bank-27000mah-65w-fast-charging-laptop-compatibility-itel-mpg12081099.html",
+    "matchedBy": "jumia-title-search",
+    "title": "Itel PowerPulse Turbo A1980 Power-Bank 27000mAh 65W Fast Charging Laptop Compatibility"
+  },
+  "SA948MP868441NAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/samsung-galaxy-a07-6.7-4gb-ram128gb-rom-black-420120380.html",
+    "matchedBy": "jumia-title-search",
+    "title": "Samsung Galaxy A07 6.7\" 4GB RAM/128GB ROM - Black"
+  },
+  "XI363MP7W5IVNNAFAMZ": {
+    "sourceUrl": "https://www.jumia.com.ng/galaxy-tab-a9-4gb-ram-64gb-rom-8.7inches-lte-nano-sim-samsung-mpg6915281.html",
+    "matchedBy": "jumia-title-search",
+    "title": "Samsung GALAXY TAB A9 4GB RAM 64GB ROM 8.7inches LTE (Nano SIM)"
+  }
+}

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Download, Package, Save, Search, Warehouse } from 'lucide-react';
+import { AlertTriangle, Download, ExternalLink, Package, Save, Search, Warehouse } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { AutoSaveStatus } from '@/components/admin/AutoSaveStatus';
 import { useAutoSave } from '@/hooks/useAutoSave';
@@ -10,6 +10,7 @@ import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { readDraft } from '@/lib/admin-drafts';
 import { formatCurrency, getEffectivePrice } from '@/lib/utils';
+import { safeSourceUrl, sourceStoreLabel } from '@/lib/source-links';
 import type { AvailabilityStatus, Product } from '@/types';
 
 const INVENTORY_DRAFT_KEY = 'bg_draft_v1_inventory_edits';
@@ -44,6 +45,7 @@ type InventoryRow = Pick<
   | 'availability_status'
   | 'status'
   | 'updated_at'
+  | 'source_url'
   | 'category'
 > & { category?: { name: string } | null };
 
@@ -102,7 +104,7 @@ export default function AdminInventoryPage() {
     const { data, error } = await supabase
       .from('products')
       .select(
-        'id, title, slug, sku, brand, price, sale_price, sale_start, sale_end, stock_quantity, track_inventory, allow_backorders, availability_status, status, updated_at, category:categories(name)'
+        'id, title, slug, sku, brand, price, sale_price, sale_start, sale_end, stock_quantity, track_inventory, allow_backorders, availability_status, status, updated_at, source_url, category:categories(name)'
       )
       .order('title', { ascending: true });
     if (error) showToast('Could not load inventory.', 'error');
@@ -249,6 +251,7 @@ export default function AdminInventoryPage() {
       'Stock Quantity',
       'Availability',
       'Allow Backorders',
+      'Source Link',
     ].join(',');
     const body = filtered.map((r) =>
       [
@@ -263,6 +266,7 @@ export default function AdminInventoryPage() {
         r.track_inventory ? r.stock_quantity : '',
         r.availability_status,
         r.allow_backorders ? 'yes' : 'no',
+        safeSourceUrl(r.source_url) || '',
       ]
         .map(csvCell)
         .join(',')
@@ -396,6 +400,20 @@ export default function AdminInventoryPage() {
                       <p className="text-[12px] text-text-secondary">
                         {[row.brand, row.sku].filter(Boolean).join(' · ') || 'No brand/SKU'}
                       </p>
+                      {safeSourceUrl(row.source_url) && (
+                        <a
+                          href={safeSourceUrl(row.source_url)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={safeSourceUrl(row.source_url)!}
+                          className="mt-1 inline-flex max-w-full items-center gap-1 text-[11.5px] font-medium text-royal_purple hover:underline"
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                          <span className="truncate">
+                            Source: {sourceStoreLabel(row.source_url)}
+                          </span>
+                        </a>
+                      )}
                     </td>
                     <td className="p-4">
                       <p className="text-text-secondary">{row.category?.name || 'Uncategorised'}</p>

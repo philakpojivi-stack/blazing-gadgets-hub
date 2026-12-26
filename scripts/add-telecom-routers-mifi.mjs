@@ -163,6 +163,7 @@ for (const rec of records) {
     meta_title: name,
     meta_description: short,
     og_image_url: urls[0],
+    source_url: rec.sourceUrl || null,
     tags: [rec.categorySlug, 'blazing-gadgets-hub', brandSlug].filter(Boolean),
     specifications: (rec.specifications || []).filter((p) => p.label && p.value),
     brand: rec.brand || null,

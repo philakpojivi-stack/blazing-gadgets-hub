@@ -203,6 +203,7 @@ async function jumiaPick(query, matcher) {
         'Ships with charger and USB cable. Nationwide delivery across Nigeria with pay-on-delivery available.',
       price: Number(pick.price.replace(/[^0-9.]/g, '').replace(/\.(?=\d{3}\b)/g, '')) || 0,
       images: gallery,
+      sourceUrl: pick.href,
     };
   }
   return {
@@ -211,6 +212,7 @@ async function jumiaPick(query, matcher) {
     description: clean(ld.description || ''),
     price: Number(ld.offers?.price || 0),
     images: gallery.length ? gallery : [].concat(ld.image?.url || ld.image || []),
+    sourceUrl: ld.url || pick.href,
   };
   }
   throw new Error(`no scannable result for "${query}"`);
@@ -260,6 +262,7 @@ for (let i = 0; i < picks.length && i < tabProds.length; i++) {
       price,
       sale_price: null,
       og_image_url: urls[0] || null,
+      source_url: p.sourceUrl || null,
     }),
   });
 

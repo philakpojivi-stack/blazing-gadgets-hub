@@ -194,6 +194,8 @@ export interface Product {
   meta_description: string | null;
   og_image_url: string | null;
   video_url?: string | null;
+  /** Original marketplace/shop listing URL for imported products (admin only). */
+  source_url?: string | null;
   tags: string[];
   specifications: ProductSpecification[];
   total_orders: number;

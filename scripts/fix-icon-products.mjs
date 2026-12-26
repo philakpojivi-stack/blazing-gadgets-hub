@@ -115,6 +115,7 @@ for (const rec of records) {
       meta_title: rec.name,
       meta_description: short,
       og_image_url: urls[0],
+      source_url: rec.sourceUrl || null,
       tags: [categorySlug, 'jumia', rec.brand?.toLowerCase()].filter(Boolean),
       specifications: [
         ...(rec.category ? [{ label: 'Category', value: rec.category }] : []),

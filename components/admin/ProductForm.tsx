@@ -14,6 +14,7 @@ import { useAutoSave } from '@/hooks/useAutoSave';
 import { clearDraft, readDraft, writeDraft } from '@/lib/admin-drafts';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { isValidVideoUrl } from '@/lib/video-url';
+import { isValidSourceUrl } from '@/lib/source-links';
 import {
   getVariationSavePayload,
   hasSkippedVariationDrafts,
@@ -105,6 +106,7 @@ interface ProductFormValues {
   metaTitle: string;
   metaDescription: string;
   videoUrl: string;
+  sourceUrl: string;
   images: string[];
   options: OptionDraft[];
   variants: VariantDraft[];
@@ -133,6 +135,9 @@ function validateProductValues(v: ProductFormValues, targetStatus: 'draft' | 'ac
   }
   if (v.videoUrl.trim() && !isValidVideoUrl(v.videoUrl)) {
     return 'Enter a valid video link (http/https), such as YouTube, Vimeo or a direct MP4 URL.';
+  }
+  if (v.sourceUrl.trim() && !isValidSourceUrl(v.sourceUrl)) {
+    return 'Enter a valid source link (http/https), such as the original Jumia or store product page.';
   }
   return null;
 }
@@ -172,6 +177,7 @@ function buildProductSaveRequest(v: ProductFormValues, targetStatus: 'draft' | '
       meta_title: v.metaTitle.trim(),
       meta_description: v.metaDescription.trim(),
       video_url: v.videoUrl.trim() || null,
+      source_url: v.sourceUrl.trim() || null,
       ...(variationPayload ?? {}),
     },
     images: v.images,
@@ -218,6 +224,7 @@ const BLANK_PRODUCT_VALUES: ProductFormValues = {
   metaTitle: '',
   metaDescription: '',
   videoUrl: '',
+  sourceUrl: '',
   images: [],
   options: [],
   variants: [],
@@ -247,6 +254,7 @@ const DRAFT_STRING_KEYS = [
   'metaTitle',
   'metaDescription',
   'videoUrl',
+  'sourceUrl',
 ] as const;
 
 const DRAFT_BOOLEAN_KEYS = [
@@ -343,6 +351,7 @@ export function ProductForm({ productId }: ProductFormProps) {
   const [metaTitle, setMetaTitle] = useState('');
   const [metaDescription, setMetaDescription] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
+  const [sourceUrl, setSourceUrl] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [options, setOptions] = useState<OptionDraft[]>([]);
   const [variants, setVariants] = useState<VariantDraft[]>([]);
@@ -388,6 +397,7 @@ export function ProductForm({ productId }: ProductFormProps) {
       metaTitle,
       metaDescription,
       videoUrl,
+      sourceUrl,
       images,
       options,
       variants,
@@ -423,6 +433,7 @@ export function ProductForm({ productId }: ProductFormProps) {
       metaTitle,
       metaDescription,
       videoUrl,
+      sourceUrl,
       images,
       options,
       variants,
@@ -461,6 +472,7 @@ export function ProductForm({ productId }: ProductFormProps) {
     if (values.metaTitle !== undefined) setMetaTitle(values.metaTitle);
     if (values.metaDescription !== undefined) setMetaDescription(values.metaDescription);
     if (values.videoUrl !== undefined) setVideoUrl(values.videoUrl);
+    if (values.sourceUrl !== undefined) setSourceUrl(values.sourceUrl);
     if (values.images !== undefined) setImages(values.images);
     if (values.options !== undefined) setOptions(values.options);
     if (values.variants !== undefined) setVariants(values.variants);
@@ -540,6 +552,7 @@ export function ProductForm({ productId }: ProductFormProps) {
           metaTitle: p.meta_title || '',
           metaDescription: p.meta_description || '',
           videoUrl: (p as { video_url?: string | null }).video_url || '',
+          sourceUrl: p.source_url || '',
           images: [...(p.images ?? [])]
             .sort((a, b) => a.sort_order - b.sort_order)
             .map((img) => img.image_url),
@@ -1302,6 +1315,23 @@ export function ProductForm({ productId }: ProductFormProps) {
             placeholder="e.g. Sourced from verified supplier — confirm availability before dispatch"
             className="w-full p-3 rounded-xl border border-border-subtle text-[13.5px] focus:outline-none focus:border-royal_purple"
           />
+        </div>
+        <div>
+          <label htmlFor="pf-source-url" className="block text-[13px] font-medium text-text-primary mb-1.5">
+            Source / Listing Link (optional)
+          </label>
+          <input
+            id="pf-source-url"
+            type="url"
+            value={sourceUrl}
+            onChange={(e) => setSourceUrl(e.target.value)}
+            placeholder="https://www.jumia.com.ng/product-page.html"
+            className="w-full p-3 rounded-xl border border-border-subtle text-[13.5px] focus:outline-none focus:border-royal_purple"
+          />
+          <p className={`${helperClass} mt-1.5`}>
+            Original product page from Jumia, Airtel, MTN or another store. Shown under
+            Inventory for reference and included in CSV/Excel exports.
+          </p>
         </div>
       </div>
 

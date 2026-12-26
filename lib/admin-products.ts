@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { slugify } from '@/lib/utils';
 import { normalizeVideoUrl } from '@/lib/video-url';
+import { normalizeSourceUrl } from '@/lib/source-links';
 import { normalizeKey, parseVariationsInput, variantKeyFromPairs } from '@/lib/product-variations';
 import type { AvailabilityStatus, ProductSpecification } from '@/types';
 
@@ -41,6 +42,7 @@ export interface ProductInput {
   meta_title?: unknown;
   meta_description?: unknown;
   video_url?: unknown;
+  source_url?: unknown;
   options?: unknown;
   variants?: unknown;
 }
@@ -107,6 +109,18 @@ export function validateProductInput(input: ProductInput): string | null {
       normalizeVideoUrl(rawVideoUrl);
     } catch {
       return 'Enter a valid video link (http/https), such as YouTube, Vimeo or a direct MP4 URL.';
+    }
+  }
+
+  const rawSourceUrl = typeof input.source_url === 'string' ? input.source_url.trim() : '';
+  if (rawSourceUrl) {
+    if (rawSourceUrl.length > 2048) {
+      return 'Source link is too long. Use a link under 2,048 characters.';
+    }
+    try {
+      normalizeSourceUrl(rawSourceUrl);
+    } catch {
+      return 'Enter a valid source link (http/https), such as the original Jumia or store product page.';
     }
   }
 
@@ -178,6 +192,15 @@ export function buildProductPayload(
     }
   }
 
+  let sourceUrl: string | null = null;
+  if (typeof input.source_url === 'string' && input.source_url.trim()) {
+    try {
+      sourceUrl = normalizeSourceUrl(input.source_url);
+    } catch {
+      sourceUrl = null;
+    }
+  }
+
   return {
     title: str(input.title, 200),
     slug,
@@ -211,6 +234,7 @@ export function buildProductPayload(
     meta_title: str(input.meta_title, 200),
     meta_description: str(input.meta_description, 500),
     video_url: videoUrl,
+    source_url: sourceUrl,
     updated_at: new Date().toISOString(),
   };
 }

@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/context/ToastContext';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { formatCurrency, getEffectivePrice } from '@/lib/utils';
+import { safeSourceUrl, sourceStoreLabel } from '@/lib/source-links';
 import type { Product } from '@/types';
 
 const AVAILABILITY_LABELS: Record<string, { label: string; className: string }> = {
@@ -466,6 +467,18 @@ export default function AdminProductsPage() {
                           <span className="text-[12px] text-text-secondary">
                             {[product.brand, product.sku].filter(Boolean).join(' · ') || 'No brand/SKU'}
                           </span>
+                          {safeSourceUrl(product.source_url) && (
+                            <a
+                              href={safeSourceUrl(product.source_url)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={safeSourceUrl(product.source_url)!}
+                              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-royal_purple hover:underline"
+                            >
+                              <ExternalLink className="w-3 h-3 shrink-0" />
+                              Source: {sourceStoreLabel(product.source_url)}
+                            </a>
+                          )}
                         </div>
                       </div>
                     </td>

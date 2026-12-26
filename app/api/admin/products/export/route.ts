@@ -20,6 +20,7 @@ type ExportRow = {
   category: { name: string } | null;
   description: string | null;
   short_description: string | null;
+  source_url: string | null;
   created_at: string | null;
   updated_at: string | null;
   product_images: { image_url: string; sort_order: number | null }[] | null;
@@ -51,6 +52,7 @@ const HEADER = [
   'Created At',
   'Updated At',
   'Image URL',
+  'Source Link',
 ];
 
 /**
@@ -67,7 +69,7 @@ export async function GET(request: Request) {
   const { data, error } = await admin
     .from('products')
     .select(
-      'id,title,slug,sku,brand,price,sale_price,stock_quantity,status,availability_status,condition,description,short_description,created_at,updated_at,categories(name),product_images(image_url,sort_order)'
+      'id,title,slug,sku,brand,price,sale_price,stock_quantity,status,availability_status,condition,description,short_description,source_url,created_at,updated_at,categories(name),product_images(image_url,sort_order)'
     )
     .order('created_at', { ascending: false });
 
@@ -102,6 +104,7 @@ export async function GET(request: Request) {
       r.created_at || '',
       r.updated_at || '',
       image,
+      r.source_url || '',
     ];
   });
 

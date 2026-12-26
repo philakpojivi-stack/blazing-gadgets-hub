@@ -292,6 +292,7 @@ for (const slug of targets) {
           meta_title: p.name,
           meta_description: short || p.name,
           og_image_url: urls[0] || null,
+          source_url: p.url || card.href || null,
           tags: [slug, 'jumia', p.brand?.toLowerCase()].filter(Boolean),
           specifications: p.category ? [{ label: 'Category', value: p.category }] : [],
           brand: p.brand || null,
