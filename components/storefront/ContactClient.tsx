@@ -57,13 +57,22 @@ export function ContactClient({ settings, content }: ContactClientProps) {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
         <div className="lg:col-span-5 space-y-6">
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-2">
+            <p
+              data-bg-field="eyebrow"
+              className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-2"
+            >
               {content.eyebrow}
             </p>
-            <h1 className="font-display font-extrabold text-[32px] sm:text-[42px] leading-[1.1] tracking-tight text-text-primary mb-3">
+            <h1
+              data-bg-field="title"
+              className="font-display font-extrabold text-[32px] sm:text-[42px] leading-[1.1] tracking-tight text-text-primary mb-3"
+            >
               {content.title}
             </h1>
-            <p className="text-[15px] text-text-secondary leading-relaxed whitespace-pre-line">
+            <p
+              data-bg-field="intro"
+              className="text-[15px] text-text-secondary leading-relaxed whitespace-pre-line"
+            >
               {content.intro}
             </p>
           </div>
@@ -78,7 +87,10 @@ export function ContactClient({ settings, content }: ContactClientProps) {
                   <Phone className="w-[18px] h-[18px]" />
                 </span>
                 <span>
-                  <span className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary">
+                  <span
+                    data-bg-field="phoneCardLabel"
+                    className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary"
+                  >
                     {content.phoneCardLabel}
                   </span>
                   <span className="block text-[15px] font-semibold text-text-primary mt-0.5">
@@ -99,7 +111,10 @@ export function ContactClient({ settings, content }: ContactClientProps) {
                   <MessageCircle className="w-[18px] h-[18px]" />
                 </span>
                 <span>
-                  <span className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary">
+                  <span
+                    data-bg-field="whatsappCardLabel"
+                    className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary"
+                  >
                     {content.whatsappCardLabel}
                   </span>
                   <span className="block text-[15px] font-semibold text-text-primary mt-0.5">
@@ -118,7 +133,10 @@ export function ContactClient({ settings, content }: ContactClientProps) {
                   <Mail className="w-[18px] h-[18px]" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary">
+                  <span
+                    data-bg-field="emailCardLabel"
+                    className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary"
+                  >
                     {content.emailCardLabel}
                   </span>
                   <span className="block text-[15px] font-semibold text-text-primary mt-0.5 break-all">
@@ -134,7 +152,10 @@ export function ContactClient({ settings, content }: ContactClientProps) {
                   <MapPin className="w-[18px] h-[18px]" />
                 </span>
                 <span>
-                  <span className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary">
+                  <span
+                    data-bg-field="addressCardLabel"
+                    className="block text-[12px] font-semibold uppercase tracking-wide text-text-secondary"
+                  >
                     {content.addressCardLabel}
                   </span>
                   <span className="block text-[15px] text-text-primary mt-0.5">
@@ -156,14 +177,21 @@ export function ContactClient({ settings, content }: ContactClientProps) {
             {sent ? (
               <div className="py-12 text-center space-y-3">
                 <CheckCircle2 className="w-11 h-11 text-success mx-auto" />
-                <h2 className="font-display font-extrabold text-[24px] text-text-primary">
+                <h2
+                  data-bg-field="successTitle"
+                  className="font-display font-extrabold text-[24px] text-text-primary"
+                >
                   {content.successTitle}
                 </h2>
-                <p className="text-[15px] text-text-secondary max-w-md mx-auto">
+                <p
+                  data-bg-field="successBody"
+                  className="text-[15px] text-text-secondary max-w-md mx-auto"
+                >
                   {content.successBody}
                 </p>
                 <Link
                   href="/products"
+                  data-bg-field="successLinkLabel"
                   className="inline-block pt-2 text-[14px] font-semibold text-royal_purple hover:underline"
                 >
                   {content.successLinkLabel} →
@@ -171,7 +199,10 @@ export function ContactClient({ settings, content }: ContactClientProps) {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
-                <h2 className="font-display font-bold text-[20px] text-text-primary mb-1">
+                <h2
+                  data-bg-field="formTitle"
+                  className="font-display font-bold text-[20px] text-text-primary mb-1"
+                >
                   {content.formTitle}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -198,7 +229,11 @@ export function ContactClient({ settings, content }: ContactClientProps) {
                   maxLength={150}
                 />
                 <div>
-                  <label htmlFor="contact-message" className="block text-[13px] font-medium text-text-primary mb-1.5">
+                  <label
+                    htmlFor="contact-message"
+                    data-bg-field="messageLabel"
+                    className="block text-[13px] font-medium text-text-primary mb-1.5"
+                  >
                     {content.messageLabel}
                   </label>
                   <textarea
@@ -228,7 +263,13 @@ export function ContactClient({ settings, content }: ContactClientProps) {
                     {error}
                   </p>
                 )}
-                <Button type="submit" variant="primary" size="lg" isLoading={submitting}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  isLoading={submitting}
+                  data-bg-field="submitLabel"
+                >
                   {content.submitLabel}
                 </Button>
               </form>

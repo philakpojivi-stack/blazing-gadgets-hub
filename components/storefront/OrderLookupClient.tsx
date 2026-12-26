@@ -46,6 +46,7 @@ export function OrderLookupClient({ content }: { content: OrderContent }) {
     <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-border-subtle shadow-card p-6 sm:p-8 space-y-4">
       <Input
         label={content.lookupOrderLabel}
+        data-bg-field="lookupOrderLabel"
         required
         placeholder={content.lookupOrderPlaceholder}
         value={orderNumber}
@@ -54,6 +55,7 @@ export function OrderLookupClient({ content }: { content: OrderContent }) {
       />
       <Input
         label={content.lookupEmailLabel}
+        data-bg-field="lookupEmailLabel"
         type="email"
         required
         placeholder={content.lookupEmailPlaceholder}
@@ -66,11 +68,11 @@ export function OrderLookupClient({ content }: { content: OrderContent }) {
           {error}
         </p>
       )}
-      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={loading}>
+      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={loading} data-bg-field="lookupButton">
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
         {loading ? content.lookupLoading : content.lookupButton}
       </Button>
-      <p className="text-[12px] text-text-secondary leading-relaxed">{content.lookupPrivacyNote}</p>
+      <p data-bg-field="lookupPrivacyNote" className="text-[12px] text-text-secondary leading-relaxed">{content.lookupPrivacyNote}</p>
     </form>
   );
 }

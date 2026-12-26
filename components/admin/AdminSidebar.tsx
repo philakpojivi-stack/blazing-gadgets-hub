@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   Package,
+  PanelsTopLeft,
   Settings,
   ShoppingCart,
   Store,
@@ -59,6 +60,7 @@ const ADMIN_NAV: Array<{
   {
     section: 'Content & Brand',
     items: [
+      { label: 'Visual Builder', href: '/admin/visual-builder', icon: PanelsTopLeft },
       { label: 'Storefront Editor', href: '/admin/storefront', icon: LayoutTemplate },
       { label: 'Brand & Settings', href: '/admin/settings', icon: Settings },
       { label: 'SEO', href: '/admin/seo', icon: Globe },

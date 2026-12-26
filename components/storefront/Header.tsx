@@ -195,7 +195,9 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
     : [];
   // Autosaved drafts can briefly keep a link whose label or href was cleared
   // mid-typing; never render empty/broken links on the storefront.
-  const visibleLinks = navLinks.filter((link) => link.label.trim() && link.href.trim());
+  const visibleLinks = navLinks
+    .map((link, idx) => ({ ...link, idx }))
+    .filter((link) => link.label.trim() && link.href.trim());
   const utilityLinks = visibleLinks.filter(
     (link) => !/^(home|shop|categories)$/i.test(link.label.trim())
   );
@@ -322,6 +324,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 <Link
                   key={`${link.label}-${link.href}`}
                   href={link.href}
+                  data-bg-field={`links.${link.idx}.label`}
                   className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-white"
                 >
                   {/deal/i.test(link.label) && <Tag className="h-3.5 w-3.5 text-brand-400" />}
@@ -909,6 +912,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                     <Link
                       key={`${link.label}-${link.href}`}
                       href={link.href}
+                      data-bg-field={`links.${link.idx}.label`}
                       onClick={closeMobileMenu}
                       className="flex items-center justify-between rounded-lg px-3 py-3 font-display text-[15px] font-bold text-ink-900 transition-colors hover:bg-brand-50 hover:text-brand-700"
                     >
@@ -921,7 +925,10 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 {shopCategories.length > 0 && (
                   <div className="mt-6">
                     <div className="mb-3 flex items-center justify-between">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500">
+                      <p
+                        data-bg-field="ui.shopByCategory"
+                        className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-500"
+                      >
                         {ui.shopByCategory}
                       </p>
                       <Link
@@ -1099,7 +1106,9 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   onClick={closeMobileMenu}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-brand-600 text-[13px] font-semibold text-white"
                 >
-                  {user ? ui.myAccount : ui.signIn}
+                  <span data-bg-field={user ? 'ui.myAccount' : 'ui.signIn'}>
+                    {user ? ui.myAccount : ui.signIn}
+                  </span>
                 </Link>
                 <Link
                   href="/account/wishlist"
@@ -1107,7 +1116,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-ink-200 px-4 text-[13px] font-semibold text-ink-900"
                 >
                   <Heart className="h-4 w-4 text-brand-600" />
-                  {ui.wishlist}
+                  <span data-bg-field="ui.wishlist">{ui.wishlist}</span>
                 </Link>
               </div>
             </motion.aside>

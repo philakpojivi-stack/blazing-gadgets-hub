@@ -56,7 +56,12 @@ export function NewsletterForm({
     return (
       <div className="flex items-start gap-3 rounded-2xl bg-white/80 border border-royal_purple/15 p-5 text-left max-w-xl mx-auto lg:mx-0">
         <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
-        <p className="text-[14px] text-text-primary font-medium">{success}</p>
+        <p
+          data-bg-field="newsletter.successText"
+          className="text-[14px] text-text-primary font-medium"
+        >
+          {success}
+        </p>
       </div>
     );
   }
@@ -69,6 +74,7 @@ export function NewsletterForm({
         </label>
         <input
           id="newsletter-email"
+          data-bg-field="newsletter.placeholder"
           type="email"
           required
           value={email}
@@ -90,13 +96,17 @@ export function NewsletterForm({
         <button
           type="submit"
           disabled={loading}
+          data-bg-field="newsletter.buttonText"
           className="h-12 px-6 rounded-xl bg-royal_purple hover:bg-royal_purple-hover text-white text-[15px] font-semibold transition-colors disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
           {buttonText}
         </button>
       </div>
-      <label className="flex items-start gap-2.5 text-[13px] text-text-secondary leading-snug cursor-pointer">
+      <label
+        data-bg-field="newsletter.consentLabel"
+        className="flex items-start gap-2.5 text-[13px] text-text-secondary leading-snug cursor-pointer"
+      >
         <input
           type="checkbox"
           checked={consent}

@@ -265,6 +265,101 @@
 .prose-store p { margin-bottom: 0.85rem; }
 .prose-store p:last-child { margin-bottom: 0; }
 
+/* --------------------------------------------------------------------------
+ * Visual page builder canvas
+ * Scoped under .vb-canvas so the live storefront is completely unaffected.
+ * ------------------------------------------------------------------------ */
+.vb-canvas [data-bg-section] {
+  position: relative;
+  cursor: pointer;
+  transition: outline-color 0.15s ease;
+}
+
+.vb-canvas [data-bg-section]:hover {
+  outline: 2px dashed rgba(91, 46, 145, 0.38);
+  outline-offset: -2px;
+}
+
+.vb-canvas [data-bg-section][data-bg-selected='true'] {
+  outline: 3px solid #5b2e91;
+  outline-offset: -3px;
+}
+
+.vb-canvas [data-bg-section]::after {
+  content: attr(data-bg-label);
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #5b2e91;
+  color: #ffffff;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  box-shadow: 0 4px 12px rgba(31, 27, 36, 0.2);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+
+.vb-canvas [data-bg-section]:hover::after,
+.vb-canvas [data-bg-section][data-bg-selected='true']::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.vb-canvas [data-bg-field],
+.vb-canvas [data-bg-entity] {
+  cursor: pointer;
+}
+
+.vb-canvas [data-bg-field]:hover {
+  outline: 2px dashed #8351c2;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.vb-canvas [data-bg-field][data-bg-active='true'] {
+  outline: 2px solid #5b2e91;
+  outline-offset: 3px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 6px rgba(91, 46, 145, 0.14);
+}
+
+.vb-canvas [data-bg-ignore] [data-bg-field] {
+  cursor: default;
+}
+
+.vb-canvas [data-bg-ignore] [data-bg-field]:hover {
+  outline: none;
+  box-shadow: none;
+}
+
+.vb-canvas [data-bg-entity]:hover {
+  outline: 2px dashed #d4af37;
+  outline-offset: 2px;
+}
+
+.vb-canvas [data-bg-entity][data-bg-entity-active='true'] {
+  outline: 2px solid #d4af37;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.18);
+}
+
+.vb-canvas a,
+.vb-canvas button {
+  cursor: pointer;
+}
+
 /* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

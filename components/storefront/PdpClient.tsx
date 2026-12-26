@@ -247,7 +247,7 @@ export function PdpClient({
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-secondary mb-6">
         <Link href="/" className="hover:text-royal_purple">Home</Link>
         <ChevronRight className="w-3 h-3" />
-        <Link href="/products" className="hover:text-royal_purple">{content.breadcrumbShopLabel}</Link>
+        <Link href="/products" className="hover:text-royal_purple"><span data-bg-field="breadcrumbShopLabel">{content.breadcrumbShopLabel}</span></Link>
         {product.category && (
           <>
             <ChevronRight className="w-3 h-3" />
@@ -291,7 +291,7 @@ export function PdpClient({
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-text-secondary gap-2">
                 <ImageIcon className="w-12 h-12 stroke-[1.3]" />
-                <span className="text-[13px] font-medium">{content.imageFallbackText}</span>
+                <span className="text-[13px] font-medium"><span data-bg-field="imageFallbackText">{content.imageFallbackText}</span></span>
               </div>
             )}
             {discount > 0 && (
@@ -419,7 +419,7 @@ export function PdpClient({
                 <span>({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
               </>
             ) : (
-              <span>{content.noReviewsYet}</span>
+              <span><span data-bg-field="noReviewsYet">{content.noReviewsYet}</span></span>
             )}
           </div>
 
@@ -515,7 +515,7 @@ export function PdpClient({
           {/* Quantity & CTA */}
           <div className="mt-6 space-y-3">
             <div className="flex items-center gap-3">
-              <span className="text-[13px] font-medium text-text-secondary">{content.quantityLabel}</span>
+              <span className="text-[13px] font-medium text-text-secondary"><span data-bg-field="quantityLabel">{content.quantityLabel}</span></span>
               <div className="inline-flex items-center border border-border-subtle rounded-xl bg-white">
                 <button
                   type="button"
@@ -547,12 +547,12 @@ export function PdpClient({
               >
                 <ShoppingCart className="w-4 h-4" />
                 {!productPurchasable
-                  ? content.outOfStockLabel
+                  ? <span data-bg-field="outOfStockLabel">{content.outOfStockLabel}</span>
                   : !selectionValid
                   ? allSelected
                     ? 'Combination unavailable'
                     : 'Select options'
-                  : content.addToCartLabel}
+                  : <span data-bg-field="addToCartLabel">{content.addToCartLabel}</span>}
               </Button>
               <Button
                 variant="outline"
@@ -562,7 +562,7 @@ export function PdpClient({
                 className="w-full"
               >
                 <Zap className="w-4 h-4" />
-                {content.buyNowLabel}
+                <span data-bg-field="buyNowLabel">{content.buyNowLabel}</span>
               </Button>
             </div>
             <WhatsAppButton
@@ -575,11 +575,11 @@ export function PdpClient({
           <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[13px] text-text-secondary">
             <div className="flex items-center gap-2 rounded-xl bg-background-lavender px-3.5 py-2.5">
               <ShieldCheck className="w-4 h-4 text-royal_purple shrink-0" />
-              {content.secureNote}
+              <span data-bg-field="secureNote">{content.secureNote}</span>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-background-lavender px-3.5 py-2.5">
               <Truck className="w-4 h-4 text-royal_purple shrink-0" />
-              {content.deliveryNote}
+              <span data-bg-field="deliveryNote">{content.deliveryNote}</span>
             </div>
           </div>
 
@@ -612,7 +612,7 @@ export function PdpClient({
       <div className="mt-12 lg:mt-16 grid lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 space-y-6">
           <section className="rounded-2xl border border-border-subtle bg-white p-6">
-            <h2 className="font-display font-bold text-[20px] mb-3">{content.overviewTitle}</h2>
+            <h2 className="font-display font-bold text-[20px] mb-3"><span data-bg-field="overviewTitle">{content.overviewTitle}</span></h2>
             {product.description ? (
               descriptionIsHtml ? (
                 <div
@@ -626,14 +626,14 @@ export function PdpClient({
               )
             ) : (
               <p className="text-[14px] text-text-secondary">
-                {content.overviewEmpty}
+                <span data-bg-field="overviewEmpty">{content.overviewEmpty}</span>
               </p>
             )}
           </section>
 
           {product.use_cases.length > 0 && (
             <section className="rounded-2xl border border-border-subtle bg-white p-6">
-              <h2 className="font-display font-bold text-[20px] mb-3">{content.useCasesTitle}</h2>
+              <h2 className="font-display font-bold text-[20px] mb-3"><span data-bg-field="useCasesTitle">{content.useCasesTitle}</span></h2>
               <ul className="space-y-2.5">
                 {product.use_cases.map((useCase, idx) => (
                   <li key={idx} className="flex items-start gap-2.5 text-[14px] text-text-secondary leading-relaxed">
@@ -647,7 +647,7 @@ export function PdpClient({
 
           {product.key_features.length > 0 && (
             <section className="rounded-2xl border border-border-subtle bg-white p-6">
-              <h2 className="font-display font-bold text-[20px] mb-3">{content.featuresTitle}</h2>
+              <h2 className="font-display font-bold text-[20px] mb-3"><span data-bg-field="featuresTitle">{content.featuresTitle}</span></h2>
               <ul className="grid sm:grid-cols-2 gap-2.5">
                 {product.key_features.map((feature, idx) => (
                   <li key={idx} className="flex items-start gap-2.5 text-[14px] text-text-secondary leading-relaxed">
@@ -665,7 +665,7 @@ export function PdpClient({
 
           {product.specifications.length > 0 && (
             <section className="rounded-2xl border border-border-subtle bg-white p-6">
-              <h2 className="font-display font-bold text-[20px] mb-3">{content.specsTitle}</h2>
+              <h2 className="font-display font-bold text-[20px] mb-3"><span data-bg-field="specsTitle">{content.specsTitle}</span></h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-[14px]">
                   <tbody className="divide-y divide-border-subtle">
@@ -687,7 +687,7 @@ export function PdpClient({
             <div className="grid sm:grid-cols-2 gap-6">
               {product.compatibility.length > 0 && (
                 <section className="rounded-2xl border border-border-subtle bg-white p-6">
-                  <h2 className="font-display font-bold text-[18px] mb-3">{content.compatibilityTitle}</h2>
+                  <h2 className="font-display font-bold text-[18px] mb-3"><span data-bg-field="compatibilityTitle">{content.compatibilityTitle}</span></h2>
                   <ul className="space-y-2">
                     {product.compatibility.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-[14px] text-text-secondary leading-relaxed">
@@ -700,7 +700,7 @@ export function PdpClient({
               )}
               {product.package_contents.length > 0 && (
                 <section className="rounded-2xl border border-border-subtle bg-white p-6">
-                  <h2 className="font-display font-bold text-[18px] mb-3">{content.boxTitle}</h2>
+                  <h2 className="font-display font-bold text-[18px] mb-3"><span data-bg-field="boxTitle">{content.boxTitle}</span></h2>
                   <ul className="space-y-2">
                     {product.package_contents.map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-[14px] text-text-secondary leading-relaxed">
@@ -717,7 +717,7 @@ export function PdpClient({
           {/* REVIEWS */}
           <section id="reviews" className="rounded-2xl border border-border-subtle bg-white p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-              <h2 className="font-display font-bold text-[20px]">{content.reviewsTitle}</h2>
+              <h2 className="font-display font-bold text-[20px]"><span data-bg-field="reviewsTitle">{content.reviewsTitle}</span></h2>
               {reviews.length > 0 && (
                 <div className="flex items-center gap-2 text-[13px] text-text-secondary">
                   <Stars value={avgRating} />
@@ -729,7 +729,7 @@ export function PdpClient({
 
             {reviews.length === 0 ? (
               <p className="text-[14px] text-text-secondary mb-6">
-                {content.reviewsEmpty}
+                <span data-bg-field="reviewsEmpty">{content.reviewsEmpty}</span>
               </p>
             ) : (
               <div className="space-y-4 mb-8">
@@ -760,9 +760,9 @@ export function PdpClient({
             )}
 
             <div className="border-t border-border-subtle pt-6">
-              <h3 className="font-display font-bold text-[16px] mb-3">{content.writeReviewTitle}</h3>
+              <h3 className="font-display font-bold text-[16px] mb-3"><span data-bg-field="writeReviewTitle">{content.writeReviewTitle}</span></h3>
               {!user ? (
-                <p className="text-[14px] text-text-secondary">
+                <p data-bg-field="signInPrompt" className="text-[14px] text-text-secondary">
                   {content.signInPrompt.includes('sign in') ? (
                     <>
                       {content.signInPrompt.split('sign in')[0]}
@@ -832,7 +832,7 @@ export function PdpClient({
                   {reviewError && <p className="text-[13px] text-destructive font-medium">{reviewError}</p>}
                   {reviewSuccess && <p className="text-[13px] text-success font-medium">{reviewSuccess}</p>}
                   <Button type="submit" variant="primary" isLoading={submittingReview}>
-                    {content.submitReviewLabel}
+                    <span data-bg-field="submitReviewLabel">{content.submitReviewLabel}</span>
                   </Button>
                 </form>
               )}
@@ -845,22 +845,22 @@ export function PdpClient({
           <section className="rounded-2xl border border-border-subtle bg-white p-5">
             <h2 className="font-display font-bold text-[17px] mb-2 flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-royal_purple" />
-              {content.warrantyTitle}
+              <span data-bg-field="warrantyTitle">{content.warrantyTitle}</span>
             </h2>
-            <p className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
+            <p data-bg-field="warrantyDefault" className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
               {product.warranty_info || content.warrantyDefault}
             </p>
             <Link href="/policies/warranty" className="inline-block mt-2 text-[13px] font-semibold text-royal_purple hover:underline">
-              {content.warrantyLinkLabel} →
+              <span data-bg-field="warrantyLinkLabel">{content.warrantyLinkLabel}</span> →
             </Link>
           </section>
 
           <section className="rounded-2xl border border-border-subtle bg-white p-5">
             <h2 className="font-display font-bold text-[17px] mb-2 flex items-center gap-2">
               <Truck className="w-5 h-5 text-royal_purple" />
-              {content.deliveryTitle}
+              <span data-bg-field="deliveryTitle">{content.deliveryTitle}</span>
             </h2>
-            <p className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
+            <p data-bg-field="deliveryDefault" className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
               {product.delivery_info || content.deliveryDefault}
             </p>
 
@@ -917,15 +917,15 @@ export function PdpClient({
             </div>
 
             <Link href="/policies/shipping" className="inline-block mt-2 text-[13px] font-semibold text-royal_purple hover:underline">
-              {content.deliveryLinkLabel} →
+              <span data-bg-field="deliveryLinkLabel">{content.deliveryLinkLabel}</span> →
             </Link>
           </section>
 
           <section className="rounded-2xl border border-border-subtle bg-white p-5">
-            <h2 className="font-display font-bold text-[17px] mb-2">{content.paymentTitle}</h2>
+            <h2 className="font-display font-bold text-[17px] mb-2"><span data-bg-field="paymentTitle">{content.paymentTitle}</span></h2>
             <ul className="space-y-2 text-[13px] text-text-secondary">
               {content.paymentPoints.map((point, idx) => (
-                <li key={idx} className="flex items-start gap-2">
+                <li key={idx} data-bg-field={`paymentPoints.${idx}`} className="flex items-start gap-2">
                   <Check className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />{' '}
                   {point.replace('{phone}', settings.contact_phone || 'phone')}
                 </li>
@@ -940,11 +940,11 @@ export function PdpClient({
         <section className="mt-14 lg:mt-20">
           <div className="flex items-end justify-between gap-3 mb-5">
             <div>
-              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-1">{content.relatedEyebrow}</p>
-              <h2 className="font-display font-extrabold text-[24px] sm:text-[30px] tracking-tight">{content.relatedTitle}</h2>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple mb-1"><span data-bg-field="relatedEyebrow">{content.relatedEyebrow}</span></p>
+              <h2 className="font-display font-extrabold text-[24px] sm:text-[30px] tracking-tight"><span data-bg-field="relatedTitle">{content.relatedTitle}</span></h2>
             </div>
             <Link href="/products" className="text-[14px] font-semibold text-royal_purple hover:underline shrink-0">
-              {content.relatedLinkLabel} →
+              <span data-bg-field="relatedLinkLabel">{content.relatedLinkLabel}</span> →
             </Link>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-5">

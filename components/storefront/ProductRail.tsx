@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Product } from '@/types';
 import { ProductCard } from '@/components/storefront/ProductCard';
+import { useStorefrontBuilder } from '@/components/storefront/StorefrontBuilderContext';
 
 interface ProductRailProps {
   products: Product[];
@@ -28,6 +29,7 @@ export function ProductRail({
   priorityCount = 0,
 }: ProductRailProps) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const inBuilder = useStorefrontBuilder();
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
 
@@ -64,6 +66,7 @@ export function ProductRail({
         aria-label={`Scroll ${label} left`}
         aria-hidden={!canLeft}
         tabIndex={canLeft ? 0 : -1}
+        data-bg-allow-click={inBuilder ? 'true' : undefined}
         className={`absolute -left-3 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-ink-100 transition-all duration-200 hover:bg-brand-50 hover:scale-105 sm:flex ${
           canLeft ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
@@ -76,6 +79,7 @@ export function ProductRail({
         aria-label={`Scroll ${label} right`}
         aria-hidden={!canRight}
         tabIndex={canRight ? 0 : -1}
+        data-bg-allow-click={inBuilder ? 'true' : undefined}
         className={`absolute -right-3 top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-brand-700 shadow-md ring-1 ring-ink-100 transition-all duration-200 hover:bg-brand-50 hover:scale-105 sm:flex ${
           canRight ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}

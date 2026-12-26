@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { useStorefrontBuilder } from '@/components/storefront/StorefrontBuilderContext';
 import { HeroHookHeading } from '@/components/storefront/AnimatedText3D';
 
 export interface HeroItem {
@@ -22,6 +23,15 @@ export interface HeroItem {
   price?: string | null;
   old_price?: string | null;
   badge?: string | null;
+  /** Builder metadata: where this slide came from and its DB id when applicable. */
+  source?: 'slide' | 'product' | 'fallback';
+  entityId?: string | null;
+  /** Builder field paths for product-backed slides (custom hook/eyebrow/subheading). */
+  fieldPaths?: {
+    eyebrow?: string;
+    hook?: string;
+    subheading?: string;
+  };
 }
 
 interface HeroSliderProps {
@@ -41,6 +51,7 @@ const AUTOPLAY_MS = 10000;
 export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
   const safeSlides = slides.length > 0 ? slides : [];
   const count = safeSlides.length;
+  const inBuilder = useStorefrontBuilder();
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -64,10 +75,10 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
   // Autoplay — like the reference, the active slide advances on a timer and
   // the track glides to the next slide.
   useEffect(() => {
-    if (count <= 1 || paused || isDragging) return;
+    if (inBuilder || count <= 1 || paused || isDragging) return;
     const timer = setInterval(() => setIndex((p) => (p + 1) % count), AUTOPLAY_MS);
     return () => clearInterval(timer);
-  }, [count, paused, isDragging]);
+  }, [count, paused, isDragging, inBuilder]);
 
   // Pause when the browser tab is in the background
   useEffect(() => {
@@ -162,6 +173,20 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
           >
             {safeSlides.map((slide, i) => {
               const active = i === index;
+              const fallbackField = (name: string) =>
+                slide.source === 'fallback' ? `hero.${name}` : undefined;
+              const eyebrowField =
+                slide.source === 'fallback' ? 'hero.eyebrow' : slide.fieldPaths?.eyebrow;
+              const headingField =
+                slide.source === 'fallback' ? 'hero.title' : slide.fieldPaths?.hook;
+              const subheadingField =
+                slide.source === 'fallback'
+                  ? 'hero.description'
+                  : slide.fieldPaths?.subheading;
+              // Product-backed and fallback heroes both use the default
+              // secondary button copy stored in HomepageContent.hero.
+              const secondaryField =
+                slide.source === 'slide' ? undefined : 'hero.secondaryLabel';
               return (
                 <div
                   key={slide.id}
@@ -170,10 +195,20 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                   aria-roledescription="slide"
                   aria-label={`${i + 1} of ${count}: ${slide.heading}`}
                 >
-                  <div className="grid min-h-[440px] items-center gap-2 px-5 pb-16 pt-8 sm:min-h-[460px] sm:px-8 sm:pb-16 sm:pt-10 lg:min-h-[500px] lg:grid-cols-[minmax(0,44%)_minmax(0,1fr)] lg:gap-6 lg:px-14 lg:pb-16 lg:pt-12">
+                  <div
+                    data-bg-entity={
+                      slide.source === 'slide' && slide.entityId
+                        ? `heroSlide:${slide.entityId}`
+                        : undefined
+                    }
+                    className="grid min-h-[440px] items-center gap-2 px-5 pb-16 pt-8 sm:min-h-[460px] sm:px-8 sm:pb-16 sm:pt-10 lg:min-h-[500px] lg:grid-cols-[minmax(0,44%)_minmax(0,1fr)] lg:gap-6 lg:px-14 lg:pb-16 lg:pt-12"
+                  >
                     {/* ---- Text column ---- */}
                     <div className="relative z-10 order-2 flex flex-col items-center text-center lg:order-1 lg:items-start lg:text-left">
-                      <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-700 ring-1 ring-brand-100 sm:text-[11px]">
+                      <p
+                        data-bg-field={eyebrowField}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-700 ring-1 ring-brand-100 sm:text-[11px]"
+                      >
                         <Sparkles className="h-3 w-3" />
                         {slide.eyebrow || 'Featured'}
                       </p>
@@ -182,6 +217,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                         key={slide.id}
                         text={slide.heading}
                         active={active}
+                        field={headingField}
                         className={`mx-auto mt-4 line-clamp-3 max-w-[20ch] font-display text-[clamp(1.9rem,4.1vw,3.25rem)] font-bold leading-[1.06] tracking-[-0.03em] text-ink-900 lg:mx-0 lg:max-w-[15ch] ${
                           active ? '' : 'lg:translate-x-2 lg:opacity-0'
                         } transition-all duration-500`}
@@ -189,6 +225,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
 
                       {slide.subheading && (
                         <p
+                          data-bg-field={subheadingField}
                           className={`mx-auto mt-4 max-w-[46ch] text-[13.5px] leading-relaxed text-ink-500 sm:text-[15px] lg:mx-0 ${
                             active ? '' : 'opacity-0'
                           } transition-opacity duration-500 delay-100`}
@@ -201,6 +238,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                         <Link
                           href={slide.cta_link || '/products'}
                           tabIndex={active ? 0 : -1}
+                          data-bg-field={fallbackField('primaryLabel')}
                           className="btn-glow ripple-effect group inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand-600 px-6 text-[13.5px] font-semibold text-white transition-colors hover:bg-brand-700 sm:h-12 sm:px-7 sm:text-[14px]"
                         >
                           {slide.cta_text || 'Shop Now'}
@@ -210,6 +248,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                           <Link
                             href={slide.secondary_cta_link}
                             tabIndex={active ? 0 : -1}
+                            data-bg-field={secondaryField}
                             className="group inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-ink-200 bg-white px-6 text-[13.5px] font-semibold text-ink-900 transition-all hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-sm sm:h-12"
                           >
                             {slide.secondary_cta_text}
@@ -219,7 +258,10 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                       </div>
 
                       {highlights.length > 0 && (
-                        <ul className="mt-6 hidden flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-ink-500 lg:flex">
+                        <ul
+                          data-bg-field="hero.highlights"
+                          className="mt-6 hidden flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-ink-500 lg:flex"
+                        >
                           {highlights.slice(0, 3).map((item, hi) => (
                             <li key={`${item}-${hi}`} className="inline-flex items-center gap-1.5">
                               <span className="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true" />
@@ -308,11 +350,12 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                     onClick={() => goTo(i)}
                     aria-label={`Show slide ${i + 1}: ${item.heading}`}
                     aria-current={i === index ? 'true' : undefined}
+                    data-bg-allow-click={inBuilder ? 'true' : undefined}
                     className={`relative h-1.5 overflow-hidden rounded-full transition-all duration-300 ${
                       i === index ? 'w-8 bg-brand-600' : 'w-2 bg-ink-900/25 hover:bg-ink-900/45'
                     }`}
                   >
-                    {i === index && !paused && !isDragging && (
+                    {i === index && !inBuilder && !paused && !isDragging && (
                       <span
                         key={`progress-${index}`}
                         aria-hidden="true"
@@ -328,6 +371,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                 type="button"
                 onClick={prev}
                 aria-label="Previous slide"
+                data-bg-allow-click={inBuilder ? 'true' : undefined}
                 className="absolute bottom-4 left-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-ink-700 shadow-sm ring-1 ring-ink-100 backdrop-blur transition-all hover:scale-105 hover:bg-white hover:text-brand-600 sm:left-5 sm:h-10 sm:w-10 lg:left-8"
               >
                 <ChevronLeft className="h-5 w-5" />
@@ -336,6 +380,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                 type="button"
                 onClick={next}
                 aria-label="Next slide"
+                data-bg-allow-click={inBuilder ? 'true' : undefined}
                 className="absolute bottom-4 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-ink-700 shadow-sm ring-1 ring-ink-100 backdrop-blur transition-all hover:scale-105 hover:bg-white hover:text-brand-600 sm:right-5 sm:h-10 sm:w-10 lg:right-8"
               >
                 <ChevronRight className="h-5 w-5" />

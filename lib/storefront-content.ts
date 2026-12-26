@@ -37,25 +37,102 @@ export interface HeroFallbackContent {
   panelItems: PanelItem[];
 }
 
+/** Per-product text overrides for the automatic featured-product hero slides. */
+export interface HeroProductOverride {
+  hook?: string;
+  eyebrow?: string;
+  subheading?: string;
+}
+
+export type HomepageSectionId =
+  | 'hero'
+  | 'trustBadges'
+  | 'featured'
+  | 'categories'
+  | 'promo'
+  | 'solutions'
+  | 'newArrivals'
+  | 'deals'
+  | 'bestSellers'
+  | 'whyShop'
+  | 'testimonials'
+  | 'social'
+  | 'newsletter'
+  | 'support';
+
+export type HomepageSectionSpacing = 'compact' | 'normal' | 'roomy';
+
+export interface HomepageSectionSetting {
+  id: HomepageSectionId;
+  visible: boolean;
+  spacing: HomepageSectionSpacing;
+}
+
+export interface HomepageLayout {
+  sections: HomepageSectionSetting[];
+}
+
+export const DEFAULT_HOMEPAGE_SECTION_ORDER: HomepageSectionId[] = [
+  'hero',
+  'trustBadges',
+  'featured',
+  'categories',
+  'promo',
+  'solutions',
+  'newArrivals',
+  'deals',
+  'bestSellers',
+  'whyShop',
+  'testimonials',
+  'social',
+  'newsletter',
+  'support',
+];
+
+export const HOMEPAGE_SECTION_META: Record<
+  HomepageSectionId,
+  { label: string; description: string }
+> = {
+  hero: { label: 'Hero Banner', description: 'Top hero slider / default banner' },
+  trustBadges: { label: 'Trust Strip', description: 'Icon + text highlights' },
+  featured: { label: 'Featured Products', description: 'Hand-picked featured grid' },
+  categories: { label: 'Shop by Category', description: 'Category tiles and links' },
+  promo: { label: 'Promo Banner', description: 'Seasonal offer strip' },
+  solutions: { label: 'Shop by Need', description: 'Audience-based solution cards' },
+  newArrivals: { label: 'New Arrivals', description: 'Newest products rail' },
+  deals: { label: 'Deals & Price Drops', description: 'Active sale products' },
+  bestSellers: { label: 'Best Sellers', description: 'Most-ordered products rail' },
+  whyShop: { label: 'Why Shop With Us', description: 'Reasons + support call to action' },
+  testimonials: { label: 'Testimonials', description: 'Customer quotes' },
+  social: { label: 'Social Gallery', description: 'Social / lifestyle image grid' },
+  newsletter: { label: 'Newsletter', description: 'Email capture block' },
+  support: { label: 'Support Strip', description: 'Bottom dark call-to-action strip' },
+};
+
 export interface HomepageContent {
+  layout: HomepageLayout;
   hero: HeroFallbackContent;
+  heroProductOverrides: Record<string, HeroProductOverride>;
   trustBadges: TrustBadge[];
   shopLinkLabel: string;
   categories: {
     eyebrow: string;
     title: string;
+    subtitle: string;
     linkLabel: string;
     emptyText: string;
   };
   featured: {
     eyebrow: string;
     title: string;
+    subtitle: string;
     linkLabel: string;
     emptyText: string;
   };
   newArrivals: {
     eyebrow: string;
     title: string;
+    subtitle: string;
     linkLabel: string;
     emptyText: string;
   };
@@ -68,6 +145,7 @@ export interface HomepageContent {
   deals: {
     eyebrow: string;
     title: string;
+    description: string;
     linkLabel: string;
     emptyText: string;
   };
@@ -83,6 +161,7 @@ export interface HomepageContent {
   whyShop: {
     eyebrow: string;
     title: string;
+    intro: string;
     items: WhyShopItem[];
   };
   testimonials: {
@@ -103,6 +182,7 @@ export interface HomepageContent {
     consentLabel: string;
   };
   support: {
+    eyebrow: string;
     title: string;
     body: string;
     primaryLabel: string;
@@ -385,7 +465,61 @@ export interface OrderContent {
   helpTrackLabel: string;
 }
 
+export function normalizeHomepageLayout(
+  layout?: Partial<HomepageLayout> | null
+): HomepageSectionSetting[] {
+  const stored = Array.isArray(layout?.sections) ? layout.sections : [];
+  const seen = new Set<HomepageSectionId>();
+  const result: HomepageSectionSetting[] = [];
+  for (const raw of stored) {
+    const id = raw?.id as HomepageSectionId | undefined;
+    if (!id || !(id in HOMEPAGE_SECTION_META) || seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      id,
+      visible: raw.visible !== false,
+      spacing:
+        raw.spacing === 'compact' || raw.spacing === 'roomy' ? raw.spacing : 'normal',
+    });
+  }
+  for (const id of DEFAULT_HOMEPAGE_SECTION_ORDER) {
+    if (!seen.has(id)) result.push({ id, visible: true, spacing: 'normal' });
+  }
+  return result;
+}
+
+function normalizeHeroProductOverrides(value: unknown): Record<string, HeroProductOverride> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const result: Record<string, HeroProductOverride> = {};
+  for (const [productId, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!productId || !raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry: HeroProductOverride = {};
+    for (const field of ['hook', 'eyebrow', 'subheading'] as const) {
+      const fieldValue = (raw as Record<string, unknown>)[field];
+      if (typeof fieldValue === 'string') entry[field] = fieldValue;
+    }
+    if (Object.keys(entry).length > 0) result[productId] = entry;
+  }
+  return result;
+}
+
+export function normalizeHomepageContent(content: unknown): HomepageContent {
+  const merged = mergePageContent<HomepageContent>(DEFAULT_HOMEPAGE_CONTENT, content);
+  return {
+    ...merged,
+    layout: { sections: normalizeHomepageLayout(merged.layout) },
+    heroProductOverrides: normalizeHeroProductOverrides(merged.heroProductOverrides),
+  };
+}
+
 export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
+  layout: {
+    sections: DEFAULT_HOMEPAGE_SECTION_ORDER.map((id) => ({
+      id,
+      visible: true,
+      spacing: 'normal' as const,
+    })),
+  },
   hero: {
     eyebrow: 'Smart Tech. Better Life.',
     title: 'Smart tech that pays off',
@@ -407,6 +541,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
       { title: 'Audio & Wearables', sub: 'Sound on the go' },
     ],
   },
+  heroProductOverrides: {},
   trustBadges: [
     { icon: 'shield', label: 'Secure Checkout & Verified Payments' },
     { icon: 'award', label: 'Clear Naira Prices — No Hidden Fees' },
@@ -418,18 +553,24 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
   categories: {
     eyebrow: 'Shop by Category',
     title: 'Find What Fits Your Home, Work & Day',
+    subtitle:
+      'Spread out by what you need — Phones and Tablets, Laptops, Electronics, Appliances, Solar and Power and Storage, Routers and MiFi, each with its own subcategories.',
     linkLabel: 'View All Categories',
     emptyText: 'Categories will appear here once they are added.',
   },
   featured: {
     eyebrow: 'Featured This Week',
     title: 'Gadgets Worth Every Naira',
+    subtitle:
+      'A rotating preview of our hand-picked favourites - fresh featured picks refresh every 24 hours.',
     linkLabel: 'See All Products',
     emptyText: 'Featured products will appear here as soon as they are published.',
   },
   newArrivals: {
     eyebrow: 'Just Landed',
     title: 'Fresh stock first dibs',
+    subtitle:
+      'Be first to own the latest drops — new stock lands here before anywhere else.',
     linkLabel: 'Shop New Arrivals',
     emptyText: 'New arrivals will appear here as soon as products are published.',
   },
@@ -442,6 +583,8 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
   deals: {
     eyebrow: 'Deals & Price Drops',
     title: 'Deals That Won’t Wait Around',
+    description:
+      'Price drops on the gadgets you’re already searching for — grab them before they’re gone.',
     linkLabel: 'See Every Deal',
     emptyText: 'There are no active deals right now. Check back soon or browse the full shop.',
   },
@@ -491,6 +634,8 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
   whyShop: {
     eyebrow: 'Why Blazing Gadgets Hub',
     title: 'Why Smart Shoppers Keep Coming Back',
+    intro:
+      'No hidden fees, no fake stock counts, no ‘sorry, it’s not available’ after you’ve paid. Just honest tech shopping, built for how Nigeria buys.',
     items: [
       {
         title: 'No hidden fees ever',
@@ -537,6 +682,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
       'Yes, email me new arrivals and price drops from Blazing Gadgets Hub. I can unsubscribe at any time.',
   },
   support: {
+    eyebrow: 'We’ve got you',
     title: 'Not sure which gadget is right for you?',
     body: 'Tell us how you’ll use it and your budget — we’ll recommend what fits and confirm delivery to your city before you pay.',
     primaryLabel: 'Contact Us',

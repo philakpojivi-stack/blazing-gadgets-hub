@@ -8,11 +8,14 @@ import {
   useTransform,
   type MotionValue,
 } from 'framer-motion';
+import { useStorefrontBuilder } from '@/components/storefront/StorefrontBuilderContext';
 
 interface HeroHookHeadingProps {
   text: string;
   className?: string;
   active?: boolean;
+  /** Builder field path, used by the visual page builder to target this heading. */
+  field?: string;
 }
 
 /**
@@ -21,20 +24,34 @@ interface HeroHookHeadingProps {
  * slide/3D motion with no blur on the letters. As the page scrolls down the
  * heading slides up; scrolling back up slides it down again.
  */
-export function HeroHookHeading({ text, className = '', active = true }: HeroHookHeadingProps) {
+export function HeroHookHeading({
+  text,
+  className = '',
+  active = true,
+  field,
+}: HeroHookHeadingProps) {
   const reduceMotion = useReducedMotion();
+  const inBuilder = useStorefrontBuilder();
   const { scrollY: pageScrollY } = useScroll();
   // Scroll-linked slide: scrolling down slides the heading up, scrolling back
   // up slides it down.
   const scrollSlideY = useTransform(pageScrollY, [0, 520], [0, -64]);
   const words = text.trim().split(/\s+/).filter(Boolean);
 
-  if (reduceMotion) {
-    return <h1 className={className}>{text}</h1>;
+  if (reduceMotion || inBuilder) {
+    return (
+      <h1 data-bg-field={field} className={className}>
+        {text}
+      </h1>
+    );
   }
 
   return (
-    <motion.h1 style={{ y: scrollSlideY }} className={`[perspective:900px] ${className}`}>
+    <motion.h1
+      data-bg-field={field}
+      style={{ y: scrollSlideY }}
+      className={`[perspective:900px] ${className}`}
+    >
       {words.map((word, index) => (
         <React.Fragment key={`${text}-${index}`}>
           <motion.span
@@ -82,6 +99,8 @@ interface RevealHeading3DProps {
   /** Heading level used for semantics. */
   as?: 'h1' | 'h2' | 'h3';
   delay?: number;
+  /** Builder field path, used by the visual page builder to target this text. */
+  field?: string;
 }
 
 interface SlideWordProps {
@@ -124,8 +143,10 @@ export function RevealHeading3D({
   className = '',
   as = 'h2',
   delay = 0,
+  field,
 }: RevealHeading3DProps) {
   const reduceMotion = useReducedMotion();
+  const inBuilder = useStorefrontBuilder();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const words = text.trim().split(/\s+/).filter(Boolean);
   const { scrollYProgress } = useScroll({
@@ -137,13 +158,18 @@ export function RevealHeading3D({
   );
   const Tag = as;
 
-  if (reduceMotion) {
-    return <Tag className={className}>{text}</Tag>;
+  if (reduceMotion || inBuilder) {
+    return (
+      <Tag data-bg-field={field} className={className}>
+        {text}
+      </Tag>
+    );
   }
 
   return (
     <Tag
       ref={headingRef as React.RefObject<HTMLHeadingElement>}
+      data-bg-field={field}
       className={`[perspective:800px] ${className}`}
     >
       {words.map((word, index) => (

@@ -72,6 +72,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
+  const isVisualBuilder = pathname?.startsWith('/admin/visual-builder');
+
+  // The visual builder is a full-bleed, Elementor-style workspace without the
+  // admin sidebar chrome. Admin authentication above still protects it.
+  if (isVisualBuilder) {
+    return <div className="min-h-screen bg-admin-content">{children}</div>;
+  }
+
   return (
     <div className="min-h-screen bg-admin-content flex">
       <AdminSidebar />

@@ -449,7 +449,16 @@ export function PlpClient({
         <nav aria-label="Breadcrumb" className="text-[12px] text-text-secondary mb-2">
           <a href="/" className="hover:text-royal_purple">Home</a>
           <span className="mx-1.5">/</span>
-          <span className="text-text-primary font-medium">
+          <span
+            className="text-text-primary font-medium"
+            data-bg-field={
+              filters.q
+                ? 'searchBreadcrumbPrefix'
+                : lockedDeals
+                ? 'dealsBreadcrumb'
+                : 'shopBreadcrumb'
+            }
+          >
             {filters.q
               ? `${content.searchBreadcrumbPrefix} "${filters.q}"`
               : lockedDeals
@@ -457,7 +466,18 @@ export function PlpClient({
               : content.shopBreadcrumb}
           </span>
         </nav>
-        <h1 className="font-display font-extrabold text-[28px] sm:text-[34px] leading-tight tracking-tight">
+        <h1
+          className="font-display font-extrabold text-[28px] sm:text-[34px] leading-tight tracking-tight"
+          data-bg-field={
+            filters.q
+              ? 'searchTitlePrefix'
+              : selectedCategory
+              ? undefined
+              : lockedDeals
+              ? 'dealsTitle'
+              : 'allProductsTitle'
+          }
+        >
           {filters.q
             ? `${content.searchTitlePrefix} "${filters.q}"`
             : selectedCategory
@@ -492,7 +512,14 @@ export function PlpClient({
               <p className="text-[13px] text-text-secondary">
                 {pending
                   ? 'Updating…'
-                  : `${total} ${total === 1 ? content.resultsSingular : content.resultsPlural}`}
+                  : (
+                    <>
+                      {total}{' '}
+                      <span data-bg-field={total === 1 ? 'resultsSingular' : 'resultsPlural'}>
+                        {total === 1 ? content.resultsSingular : content.resultsPlural}
+                      </span>
+                    </>
+                  )}
               </p>
             </div>
 
@@ -584,17 +611,17 @@ export function PlpClient({
 
           {initialProducts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-royal_purple/25 bg-background-lavender px-6 py-16 text-center">
-              <h2 className="font-display font-bold text-[20px] mb-2">{content.emptyTitle}</h2>
-              <p className="text-[14px] text-text-secondary max-w-md mx-auto mb-6">
+              <h2 data-bg-field="emptyTitle" className="font-display font-bold text-[20px] mb-2">{content.emptyTitle}</h2>
+              <p data-bg-field="emptyBody" className="text-[14px] text-text-secondary max-w-md mx-auto mb-6">
                 {content.emptyBody}
               </p>
               {activeFilterCount > 0 ? (
-                <Button variant="primary" onClick={clearAll}>
+                <Button variant="primary" onClick={clearAll} data-bg-field="clearFiltersLabel">
                   {content.clearFiltersLabel}
                 </Button>
               ) : (
                 <a href="/categories">
-                  <Button variant="primary">{content.browseCategoriesLabel}</Button>
+                  <Button variant="primary" data-bg-field="browseCategoriesLabel">{content.browseCategoriesLabel}</Button>
                 </a>
               )}
             </div>

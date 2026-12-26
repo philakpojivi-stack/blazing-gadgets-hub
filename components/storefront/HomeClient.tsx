@@ -33,7 +33,17 @@ import type {
   SocialPost,
   Testimonial,
 } from '@/types';
-import type { HomepageContent, SolutionItem, TrustBadge } from '@/lib/storefront-content';
+import type {
+  HomepageContent,
+  HomepageSectionId,
+  HomepageSectionSpacing,
+  SolutionItem,
+  TrustBadge,
+} from '@/lib/storefront-content';
+import {
+  HOMEPAGE_SECTION_META,
+  normalizeHomepageLayout,
+} from '@/lib/storefront-content';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { ProductRail } from '@/components/storefront/ProductRail';
 import { Tilt3DCard } from '@/components/storefront/Tilt3DCard';
@@ -43,13 +53,19 @@ import { HeroSlider, type HeroItem } from '@/components/storefront/home/HeroSlid
 import { SectionHeading } from '@/components/storefront/home/SectionHeading';
 import { FEATURED_PREVIEW_LIMIT } from '@/lib/featured';
 import {
+  heroEyebrow,
+  heroHook,
+  heroOverridePath,
+  heroSubheading,
+} from '@/lib/hero-copy';
+import {
   getCategoryDescendantIds,
   getChildCategories,
   getStorefrontCategoryGroups,
 } from '@/lib/categories';
 import { formatCurrency, getDiscountPercentage, isSaleActive } from '@/lib/utils';
 
-interface HomeClientProps {
+export interface HomeClientProps {
   settings: SiteSettings;
   slides: HeroSlide[];
   heroProducts?: Product[];
@@ -63,6 +79,43 @@ interface HomeClientProps {
   testimonials: Testimonial[];
   socialPosts: SocialPost[];
   content: HomepageContent;
+  selectedSection?: HomepageSectionId | null;
+}
+
+function BuilderSection({
+  id,
+  order,
+  visible,
+  spacing,
+  selected,
+  children,
+}: {
+  id: HomepageSectionId;
+  order: number;
+  visible: boolean;
+  spacing: HomepageSectionSpacing;
+  selected?: boolean;
+  children: React.ReactNode;
+}) {
+  if (!visible || children === null || children === undefined || children === false) return null;
+  return (
+    <div
+      data-bg-section={id}
+      data-bg-label={HOMEPAGE_SECTION_META[id].label}
+      data-bg-selected={selected ? 'true' : undefined}
+      data-bg-spacing={spacing}
+      style={{ order }}
+      className={`relative w-full ${
+        spacing === 'compact'
+          ? '-my-2 sm:-my-3'
+          : spacing === 'roomy'
+            ? 'py-3 sm:py-5'
+            : ''
+      }`}
+    >
+      {children}
+    </div>
+  );
 }
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -114,61 +167,6 @@ function Reveal({
   );
 }
 
-/** Benefit-led hero headline for a product (Correct Gadgets style hook). */
-function heroHook(product: Product): string {
-  const slug = `${product.slug} ${product.title}`.toLowerCase();
-  const cat = (product.category?.slug || '').toLowerCase();
-  if (/power.?bank|powerbank/.test(slug) || cat === 'power-banks-and-chargers') {
-    if (/charger|gan|adapter/.test(slug)) return 'One charger every device fully charged';
-    return 'Power that outlasts the outage';
-  }
-  if (/inverter|solar|ups|stabil/.test(slug) || cat === 'solar-and-inverters') {
-    return 'When NEPA leaves, your home stays on';
-  }
-  if (/laptop|notebook/.test(slug) || cat === 'laptops' || cat === 'laptop-computers') {
-    return 'Work faster study smarter never fall behind';
-  }
-  if (/earbud|headphone|speaker|sound/.test(slug) || cat === 'headphones-and-earbuds') {
-    return 'Big sound small budget zero wires';
-  }
-  if (/\btv\b|television|home theatre/.test(slug) || cat === 'tvs-and-home-theatre') {
-    return 'Movie night, minus the generator noise';
-  }
-  if (/mifi|pocket wifi|mobile wifi|hotspot|portable wifi/.test(slug)) {
-    return 'Fast Wi-Fi that goes wherever you go';
-  }
-  if (/router|broadband|\bwifi\b/.test(slug) || cat === 'routers-and-networking') {
-    return 'Reliable Wi-Fi for every room';
-  }
-  if (/watch|wearable|\bband\b/.test(slug) || cat === 'smartwatches-and-wearables') {
-    return 'Your health, your calls — right on your wrist';
-  }
-  if (/hub|dock|adapter/.test(slug) || cat === 'hubs-and-docking') {
-    return 'One port a whole workstation';
-  }
-  if (/memory|sd card|flash|microsd/.test(slug) || cat === 'memory-cards-and-flash') {
-    return 'Room for every photo, movie and memory';
-  }
-  if (/phone|smartphone|tablet/.test(slug) || cat === 'smartphones' || cat === 'tablets') {
-    return 'A big screen, a long battery and zero excuses';
-  }
-  return product.title;
-}
-
-/** Keep product-backed hero copy short and clean (never dump a full spec sheet). */
-function heroSubheading(product: Product): string {
-  const blurb = (product.short_description || '').replace(/\s+/g, ' ').trim();
-  const looksLikeSpecs =
-    blurb.length > 180 ||
-    /(?:^|\s)(?:model|processor|cpu|ram|memory|storage|display|battery|operating system|graphics)\s*:/i.test(
-      blurb
-    );
-  if (blurb && !looksLikeSpecs) return blurb;
-  const brand = product.brand ? `${product.brand} ` : '';
-  const category = (product.category?.name || 'gadget').toLowerCase();
-  return `Genuine ${brand}${category} with verified stock, clear Naira pricing and fast nationwide delivery.`;
-}
-
 /** Build hero slides from hero_slides rows, or fall back to real featured products. */
 function buildHeroItems(
   slides: HeroSlide[],
@@ -179,6 +177,8 @@ function buildHeroItems(
   if (slides.length > 0) {
     return slides.map((slide, idx) => ({
       id: slide.id || `slide-${idx}`,
+      source: 'slide' as const,
+      entityId: slide.id || null,
       eyebrow: slide.eyebrow || content.hero.eyebrow || settings.tagline,
       heading: slide.heading,
       subheading: slide.subheading || content.hero.description,
@@ -197,12 +197,14 @@ function buildHeroItems(
     return withImages.map((product) => {
       const onSale = isSaleActive(product);
       const price = product.sale_price ?? product.price;
+      const override = content.heroProductOverrides?.[product.id];
       return {
         id: `product-${product.id}`,
-        eyebrow: product.brand ? `Featured · ${product.brand}` : 'Featured',
+        source: 'product' as const,
+        eyebrow: override?.eyebrow?.trim() || heroEyebrow(product),
         productName: product.title,
-        heading: heroHook(product),
-        subheading: heroSubheading(product),
+        heading: override?.hook?.trim() || heroHook(product),
+        subheading: override?.subheading?.trim() || heroSubheading(product),
         image_url: product.images?.[0]?.image_url || null,
         image_alt: product.title,
         cta_text: 'Shop Now',
@@ -215,6 +217,11 @@ function buildHeroItems(
             ? formatCurrency(product.price, settings.currency_symbol, settings.currency_code)
             : null,
         badge: onSale ? 'Deal' : 'Featured',
+        fieldPaths: {
+          eyebrow: heroOverridePath(product.id, 'eyebrow'),
+          hook: heroOverridePath(product.id, 'hook'),
+          subheading: heroOverridePath(product.id, 'subheading'),
+        },
       };
     });
   }
@@ -222,6 +229,7 @@ function buildHeroItems(
   return [
     {
       id: 'fallback-hero',
+      source: 'fallback' as const,
       eyebrow: content.hero.eyebrow || settings.tagline,
       heading: `${content.hero.title} ${content.hero.titleHighlight}`.trim(),
       subheading: content.hero.description,
@@ -247,8 +255,24 @@ export function HomeClient({
   testimonials,
   socialPosts,
   content,
+  selectedSection = null,
 }: HomeClientProps) {
   const reduceMotion = useReducedMotion();
+
+  const sectionSettings = useMemo(() => normalizeHomepageLayout(content.layout), [content.layout]);
+  const sectionOrder = useMemo(
+    () =>
+      Object.fromEntries(
+        sectionSettings.map((setting, idx) => [setting.id, idx])
+      ) as Record<HomepageSectionId, number>,
+    [sectionSettings]
+  );
+  const sectionSetting = (id: HomepageSectionId) =>
+    sectionSettings.find((setting) => setting.id === id) ?? {
+      id,
+      visible: true,
+      spacing: 'normal' as const,
+    };
 
   const shopCategories = getStorefrontCategoryGroups(categories);
   const realBestSellers = bestSellers.filter((product) => (product.total_orders || 0) > 0);
@@ -279,54 +303,75 @@ export function HomeClient({
 
   const whyIcons = [Tag, ShieldCheck, Package, Truck, MessageCircle, FileText];
 
+  const builderSectionProps = (id: HomepageSectionId) => {
+    const setting = sectionSetting(id);
+    return {
+      id,
+      order: sectionOrder[id] ?? 0,
+      visible: setting.visible,
+      spacing: setting.spacing,
+      selected: selectedSection === id,
+    };
+  };
+
   return (
-    <div className="bg-white">
+    <div className="flex w-full flex-col bg-white">
       {/* ============================= HERO ============================= */}
-      <HeroSlider slides={heroItems} highlights={content.hero.highlights} />
+      <BuilderSection {...builderSectionProps('hero')}>
+        <HeroSlider slides={heroItems} highlights={content.hero.highlights} />
+      </BuilderSection>
 
       {/* ============================= TRUST STRIP ============================= */}
-      <section className="mx-auto max-w-container px-4 pt-6 sm:px-6 sm:pt-8 lg:px-10">
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4 rounded-2xl border border-ink-100 bg-white px-4 py-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-5 lg:gap-2">
-          {content.trustBadges.map((badge, idx) => (
-            <motion.div
-              key={`${badge.label}-${idx}`}
-              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.35, delay: idx * 0.05, ease: EASE_OUT }}
-              className={`group flex items-center gap-2.5 ${
-                idx === content.trustBadges.length - 1 && content.trustBadges.length % 2 === 1
-                  ? 'col-span-2 sm:col-span-1'
-                  : ''
-              }`}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:bg-brand-600 group-hover:text-white">
-                <TrustBadgeIcon icon={badge.icon} />
-              </span>
-              <span className="text-[11.5px] font-medium leading-snug text-ink-800 sm:text-[12.5px]">
-                {badge.label}
-              </span>
-            </motion.div>
-          ))}
-        </div>
-      </section>
+      <BuilderSection {...builderSectionProps('trustBadges')}>
+        <section className="mx-auto max-w-container px-4 pt-6 sm:px-6 sm:pt-8 lg:px-10">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4 rounded-2xl border border-ink-100 bg-white px-4 py-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-5 lg:gap-2">
+            {content.trustBadges.map((badge, idx) => (
+              <motion.div
+                key={`${badge.label}-${idx}`}
+                initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.35, delay: idx * 0.05, ease: EASE_OUT }}
+                className={`group flex items-center gap-2.5 ${
+                  idx === content.trustBadges.length - 1 && content.trustBadges.length % 2 === 1
+                    ? 'col-span-2 sm:col-span-1'
+                    : ''
+                }`}
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:bg-brand-600 group-hover:text-white">
+                  <TrustBadgeIcon icon={badge.icon} />
+                </span>
+                <span
+                  data-bg-field={`trustBadges.${idx}.label`}
+                  className="text-[11.5px] font-medium leading-snug text-ink-800 sm:text-[12.5px]"
+                >
+                  {badge.label}
+                </span>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+      </BuilderSection>
 
       {hasAnyProducts ? (
         <>
           {/* ============================= FEATURED PREVIEW GRID ============================= */}
-          {featuredPreview.length > 0 && (
-            <section id="featured" className="mx-auto max-w-container px-4 pt-8 sm:px-6 sm:pt-12 lg:px-10">
-              <SectionHeading
-                eyebrow={content.featured.eyebrow}
-                title={content.featured.title}
-                subtitle="A rotating preview of our hand-picked favourites - fresh featured picks refresh every 24 hours."
-                linkLabel={
-                  featured.length > FEATURED_PREVIEW_LIMIT
-                    ? `View all ${featured.length} featured`
-                    : 'View all featured'
-                }
-                linkHref="/featured"
-              />
+          <BuilderSection {...builderSectionProps('featured')}>
+            {featuredPreview.length > 0 && (
+              <section id="featured" className="mx-auto max-w-container px-4 pt-8 sm:px-6 sm:pt-12 lg:px-10">
+                <SectionHeading
+                  eyebrow={content.featured.eyebrow}
+                  title={content.featured.title}
+                  subtitle={content.featured.subtitle}
+                  linkLabel={
+                    featured.length > FEATURED_PREVIEW_LIMIT
+                      ? `View all ${featured.length} featured`
+                      : 'View all featured'
+                  }
+                  linkHref="/featured"
+                  fieldBase="featured"
+                  linkField={null}
+                />
               <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">
                 {featuredPreview.map((product, idx) => (
                   <ProductCard
@@ -351,20 +396,26 @@ export function HomeClient({
                 </div>
               )}
             </section>
-          )}
-
+            )}
+          </BuilderSection>
 
           {/* ============================= CATEGORIES ============================= */}
-          <section id="categories" className="mx-auto max-w-container px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
-            <SectionHeading
-              eyebrow={content.categories.eyebrow}
-              title={content.categories.title}
-              subtitle="Spread out by what you need — Phones and Tablets, Laptops, Electronics, Appliances, Solar and Power and Storage, Routers and MiFi, each with its own subcategories."
-              linkLabel={content.categories.linkLabel}
-              linkHref="/categories"
-            />
+          <BuilderSection {...builderSectionProps('categories')}>
+            <section id="categories" className="mx-auto max-w-container px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
+              <SectionHeading
+                eyebrow={content.categories.eyebrow}
+                title={content.categories.title}
+                subtitle={content.categories.subtitle}
+                linkLabel={content.categories.linkLabel}
+                linkHref="/categories"
+                fieldBase="categories"
+                linkField="categories.linkLabel"
+              />
             {shopCategories.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-ink-200 bg-ink-50/60 px-4 py-8 text-center text-[13px] text-ink-500">
+              <p
+                data-bg-field="categories.emptyText"
+                className="rounded-xl border border-dashed border-ink-200 bg-ink-50/60 px-4 py-8 text-center text-[13px] text-ink-500"
+              >
                 {content.categories.emptyText}
               </p>
             ) : (
@@ -424,13 +475,18 @@ export function HomeClient({
                 })}
               </div>
             )}
-          </section>
+            </section>
+          </BuilderSection>
 
           {/* ============================= PROMO BANNER ============================= */}
-          {promoBanner && (
+          <BuilderSection {...builderSectionProps('promo')}>
+            {promoBanner && (
             <section className="mx-auto max-w-container px-4 pb-10 sm:px-6 lg:px-10 lg:pb-14">
               <Reveal>
-                <div className="relative flex flex-col justify-between gap-5 overflow-hidden rounded-2xl bg-ink-900 p-6 text-white sm:flex-row sm:items-center sm:p-8 lg:p-10">
+                <div
+                  data-bg-entity="promo"
+                  className="relative flex flex-col justify-between gap-5 overflow-hidden rounded-2xl bg-ink-900 p-6 text-white sm:flex-row sm:items-center sm:p-8 lg:p-10"
+                >
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-brand-600/40 blur-3xl"
@@ -449,7 +505,10 @@ export function HomeClient({
                     />
                   )}
                   <div className="relative max-w-xl">
-                    <p className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-300">
+                    <p
+                      data-bg-field="promo.eyebrow"
+                      className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-300"
+                    >
                       <Tag className="h-3.5 w-3.5" />
                       {content.promo.eyebrow}
                     </p>
@@ -474,17 +533,22 @@ export function HomeClient({
                 </div>
               </Reveal>
             </section>
-          )}
+            )}
+          </BuilderSection>
 
           {/* ============================= SHOP BY NEED ============================= */}
-          <section className="mx-auto max-w-container px-4 pb-10 sm:px-6 lg:px-10 lg:pb-14">
-            <SectionHeading
-              eyebrow={content.solutions.eyebrow}
-              title={content.solutions.title}
-              subtitle={content.solutions.intro}
-              linkLabel={content.shopLinkLabel}
-              linkHref="/products"
-            />
+          <BuilderSection {...builderSectionProps('solutions')}>
+            <section className="mx-auto max-w-container px-4 pb-10 sm:px-6 lg:px-10 lg:pb-14">
+              <SectionHeading
+                eyebrow={content.solutions.eyebrow}
+                title={content.solutions.title}
+                subtitle={content.solutions.intro}
+                linkLabel={content.shopLinkLabel}
+                linkHref="/products"
+                fieldBase="solutions"
+                subtitleField="solutions.intro"
+                linkField="shopLinkLabel"
+              />
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
               {content.solutions.items.slice(0, 4).map((item, idx) => {
                 const Icon = solutionIcon(item);
@@ -527,6 +591,7 @@ export function HomeClient({
                         <Icon className="h-5 w-5" />
                       </span>
                       <span
+                        data-bg-field={`solutions.items.${idx}.audience`}
                         className={`relative text-[9.5px] font-bold uppercase tracking-[0.14em] sm:text-[10px] ${
                           dark ? 'text-brand-300' : 'text-brand-600'
                         }`}
@@ -534,6 +599,7 @@ export function HomeClient({
                         {item.audience}
                       </span>
                       <h3
+                        data-bg-field={`solutions.items.${idx}.title`}
                         className={`relative mt-1.5 font-display text-[15px] font-bold leading-tight tracking-tight sm:text-[17.5px] ${
                           dark ? 'text-white' : 'text-ink-900'
                         }`}
@@ -541,6 +607,7 @@ export function HomeClient({
                         {item.title}
                       </h3>
                       <p
+                        data-bg-field={`solutions.items.${idx}.description`}
                         className={`relative mt-2 hidden text-[12px] leading-relaxed line-clamp-3 sm:block sm:text-[12.5px] ${
                           dark ? 'text-white/65' : 'text-ink-500'
                         }`}
@@ -548,6 +615,7 @@ export function HomeClient({
                         {item.description}
                       </p>
                       <span
+                        data-bg-field={`solutions.items.${idx}.linkLabel`}
                         className={`relative mt-auto inline-flex items-center gap-1.5 pt-4 text-[11px] font-semibold leading-snug sm:text-[12px] ${
                           dark ? 'text-brand-300' : 'text-brand-700'
                         }`}
@@ -560,18 +628,22 @@ export function HomeClient({
                 );
               })}
             </div>
-          </section>
+            </section>
+          </BuilderSection>
 
           {/* ============================= NEW ARRIVALS RAIL ============================= */}
-          {newArrivals.length > 0 && (
+          <BuilderSection {...builderSectionProps('newArrivals')}>
+            {newArrivals.length > 0 && (
             <section className="mt-2 w-full bg-[#FAF8FD] py-10 sm:py-14">
               <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-10">
                 <SectionHeading
                   eyebrow={content.newArrivals.eyebrow}
                   title={content.newArrivals.title}
-                  subtitle="Be first to own the latest drops — new stock lands here before anywhere else."
+                  subtitle={content.newArrivals.subtitle}
                   linkLabel={content.newArrivals.linkLabel}
                   linkHref="/products?sort=newest"
+                  fieldBase="newArrivals"
+                  linkField="newArrivals.linkLabel"
                 />
                 <ProductRail
                   products={newArrivals}
@@ -581,28 +653,40 @@ export function HomeClient({
                 />
               </div>
             </section>
-          )}
+            )}
+          </BuilderSection>
 
           {/* ============================= DEALS ============================= */}
-          {deals.length > 0 && (
+          <BuilderSection {...builderSectionProps('deals')}>
+            {deals.length > 0 && (
             <section className="w-full bg-ink-900 py-10 text-white sm:py-14">
               <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-10">
                 <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <p className="mb-1.5 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-300 sm:text-[11px]">
+                    <p
+                      data-bg-field="deals.eyebrow"
+                      className="mb-1.5 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-300 sm:text-[11px]"
+                    >
                       <span className="h-px w-5 bg-brand-300" aria-hidden="true" />
                       {content.deals.eyebrow}
                     </p>
-                    <h2 className="font-display text-section font-bold tracking-tight text-white">
+                    <h2
+                      data-bg-field="deals.title"
+                      className="font-display text-section font-bold tracking-tight text-white"
+                    >
                       {content.deals.title}{' '}
                       <span className="text-brand-400">— up to -{maxDiscount > 0 ? maxDiscount : 20}% off</span>
                     </h2>
                   </div>
-                  <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-white/65 sm:text-[14px]">
-                    Price drops on the gadgets you’re already searching for — grab them before they’re gone.
+                  <p
+                    data-bg-field="deals.description"
+                    className="mt-2 max-w-xl text-[13px] leading-relaxed text-white/65 sm:text-[14px]"
+                  >
+                    {content.deals.description}
                   </p>
                   <Link
                     href="/deals"
+                    data-bg-field="deals.linkLabel"
                     className="group mt-3 inline-flex w-fit items-center gap-1 text-[12.5px] font-semibold text-brand-300 transition-colors hover:text-white sm:mt-0 sm:text-[13px]"
                   >
                     {content.deals.linkLabel}
@@ -622,16 +706,20 @@ export function HomeClient({
                 </div>
               </div>
             </section>
-          )}
+            )}
+          </BuilderSection>
 
           {/* ============================= BEST SELLERS RAIL ============================= */}
-          {realBestSellers.length > 0 && (
+          <BuilderSection {...builderSectionProps('bestSellers')}>
+            {realBestSellers.length > 0 && (
             <section className="mx-auto max-w-container px-4 pt-10 sm:px-6 sm:pt-14 lg:px-10">
               <SectionHeading
                 eyebrow={content.bestSellers.eyebrow}
                 title={content.bestSellers.title}
                 linkLabel={content.bestSellers.linkLabel}
                 linkHref="/products?sort=popular"
+                fieldBase="bestSellers"
+                linkField="bestSellers.linkLabel"
               />
               <ProductRail
                 products={realBestSellers}
@@ -640,10 +728,12 @@ export function HomeClient({
                 currencyCode={settings.currency_code}
               />
             </section>
-          )}
+            )}
+          </BuilderSection>
         </>
       ) : (
         /* ============================= EMPTY CATALOGUE ============================= */
+        <BuilderSection {...builderSectionProps('featured')}>
         <section className="mx-auto max-w-container px-4 py-10 sm:px-6 lg:px-10">
           <Reveal>
             <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-ink-200 bg-ink-50/60 px-5 py-10 text-center sm:px-8">
@@ -654,7 +744,10 @@ export function HomeClient({
                 <p className="font-display text-[18px] font-bold text-ink-900">
                   Fresh stock is on the way
                 </p>
-                <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-ink-500">
+                <p
+                  data-bg-field="featured.emptyText"
+                  className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-ink-500"
+                >
                   {content.featured.emptyText}
                 </p>
               </div>
@@ -681,22 +774,33 @@ export function HomeClient({
             </div>
           </Reveal>
         </section>
+        </BuilderSection>
       )}
 
       {/* ============================= WHY SHOP ============================= */}
+      <BuilderSection {...builderSectionProps('whyShop')}>
       <section className="mx-auto max-w-container px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
           <Reveal className="lg:col-span-4">
             <div className="lg:sticky lg:top-32">
-              <p className="mb-2 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-600 sm:text-[11px]">
+              <p
+                data-bg-field="whyShop.eyebrow"
+                className="mb-2 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-600 sm:text-[11px]"
+              >
                 <span className="h-px w-5 bg-brand-600" aria-hidden="true" />
                 {content.whyShop.eyebrow}
               </p>
-              <h2 className="font-display text-section font-bold tracking-tight text-ink-900">
+              <h2
+                data-bg-field="whyShop.title"
+                className="font-display text-section font-bold tracking-tight text-ink-900"
+              >
                 {content.whyShop.title}
               </h2>
-              <p className="mt-3 max-w-md text-[13.5px] leading-relaxed text-ink-500">
-                No hidden fees, no fake stock counts, no ‘sorry, it’s not available’ after you’ve paid. Just honest tech shopping, built for how Nigeria buys.
+              <p
+                data-bg-field="whyShop.intro"
+                className="mt-3 max-w-md text-[13.5px] leading-relaxed text-ink-500"
+              >
+                {content.whyShop.intro}
               </p>
               <div className="mt-5 flex flex-wrap gap-2.5">
                 <Link
@@ -736,10 +840,18 @@ export function HomeClient({
                     <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600 transition-colors duration-300 group-hover:bg-brand-600 group-hover:text-white">
                       <Icon className="h-[18px] w-[18px]" />
                     </span>
-                    <h3 className="font-display text-[14.5px] font-bold leading-snug text-ink-900 sm:text-[15.5px]">
+                    <h3
+                      data-bg-field={`whyShop.items.${idx}.title`}
+                      className="font-display text-[14.5px] font-bold leading-snug text-ink-900 sm:text-[15.5px]"
+                    >
                       {item.title}
                     </h3>
-                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-500">{item.body}</p>
+                    <p
+                      data-bg-field={`whyShop.items.${idx}.body`}
+                      className="mt-1.5 text-[12.5px] leading-relaxed text-ink-500"
+                    >
+                      {item.body}
+                    </p>
                   </div>
                 </Reveal>
               );
@@ -747,12 +859,18 @@ export function HomeClient({
           </div>
         </div>
       </section>
+      </BuilderSection>
 
       {/* ============================= TESTIMONIALS ============================= */}
+      <BuilderSection {...builderSectionProps('testimonials')}>
       {testimonials.length > 0 && (
         <section className="w-full bg-[#FAF8FD] py-10 sm:py-14">
           <div className="mx-auto max-w-container px-4 sm:px-6 lg:px-10">
-            <SectionHeading eyebrow={content.testimonials.eyebrow} title={content.testimonials.title} />
+            <SectionHeading
+              eyebrow={content.testimonials.eyebrow}
+              title={content.testimonials.title}
+              fieldBase="testimonials"
+            />
             <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {testimonials.map((t, idx) => (
                 <Tilt3DCard
@@ -762,7 +880,10 @@ export function HomeClient({
                   intensity={7}
                   className="relative h-full rounded-2xl border border-ink-100 bg-white p-5 transition-shadow duration-300 hover:shadow-[0_24px_44px_-26px_rgba(91,46,145,0.34)]"
                 >
-                  <figure className="relative flex h-full flex-col [transform-style:preserve-3d]">
+                  <figure
+                    data-bg-entity={`testimonial:${t.id}`}
+                    className="relative flex h-full flex-col [transform-style:preserve-3d]"
+                  >
                     <Quote
                       className="absolute right-4 top-4 h-8 w-8 text-brand-600/10 [transform:translateZ(26px)]"
                       aria-hidden="true"
@@ -795,11 +916,17 @@ export function HomeClient({
           </div>
         </section>
       )}
+      </BuilderSection>
 
       {/* ============================= SOCIAL ============================= */}
+      <BuilderSection {...builderSectionProps('social')}>
       {socialPosts.length > 0 && (
         <section className="mx-auto max-w-container px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
-          <SectionHeading eyebrow={content.social.eyebrow} title={content.social.title} />
+          <SectionHeading
+            eyebrow={content.social.eyebrow}
+            title={content.social.title}
+            fieldBase="social"
+          />
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {socialPosts.map((post, idx) => (
               <motion.a
@@ -807,6 +934,7 @@ export function HomeClient({
                 href={post.link_url || settings.social_instagram || '#'}
                 target={post.link_url || settings.social_instagram ? '_blank' : undefined}
                 rel="noopener noreferrer"
+                data-bg-entity={`social:${post.id}`}
                 initial={reduceMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true, margin: '-40px' }}
@@ -830,8 +958,10 @@ export function HomeClient({
           </div>
         </section>
       )}
+      </BuilderSection>
 
       {/* ============================= NEWSLETTER ============================= */}
+      <BuilderSection {...builderSectionProps('newsletter')}>
       <section className="mx-auto max-w-container px-4 pb-10 sm:px-6 lg:px-10 lg:pb-14">
         <Reveal>
           <div className="relative overflow-hidden rounded-2xl bg-brand-50 px-5 py-8 ring-1 ring-brand-100 sm:px-8 sm:py-10 lg:px-12">
@@ -845,14 +975,23 @@ export function HomeClient({
             />
             <div className="relative grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_240px]">
               <div>
-                <p className="mb-2 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-700 sm:text-[11px]">
+                <p
+                  data-bg-field="newsletter.eyebrow"
+                  className="mb-2 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-700 sm:text-[11px]"
+                >
                   <span className="h-px w-5 bg-brand-600" aria-hidden="true" />
                   {content.newsletter.eyebrow}
                 </p>
-                <h2 className="font-display text-section font-bold tracking-tight text-ink-900">
+                <h2
+                  data-bg-field="newsletter.title"
+                  className="font-display text-section font-bold tracking-tight text-ink-900"
+                >
                   {content.newsletter.title}
                 </h2>
-                <p className="mt-2.5 max-w-xl text-[13.5px] leading-relaxed text-ink-600 sm:text-[14px]">
+                <p
+                  data-bg-field="newsletter.body"
+                  className="mt-2.5 max-w-xl text-[13.5px] leading-relaxed text-ink-600 sm:text-[14px]"
+                >
                   {content.newsletter.body}
                 </p>
                 <div className="mt-5">
@@ -892,8 +1031,10 @@ export function HomeClient({
           </div>
         </Reveal>
       </section>
+      </BuilderSection>
 
       {/* ============================= SUPPORT STRIP ============================= */}
+      <BuilderSection {...builderSectionProps('support')}>
       <section className="mx-auto max-w-container px-4 pb-12 sm:px-6 lg:px-10 lg:pb-16">
         <Reveal>
           <div className="relative overflow-hidden rounded-2xl bg-ink-900 px-5 py-7 text-white sm:px-8 sm:py-9 lg:px-10">
@@ -907,20 +1048,30 @@ export function HomeClient({
             />
             <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
               <div className="max-w-xl">
-                <p className="mb-2 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-300">
+                <p
+                  data-bg-field="support.eyebrow"
+                  className="mb-2 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-brand-300"
+                >
                   <BadgeCheck className="h-3.5 w-3.5" />
-                  We’ve got you
+                  {content.support.eyebrow}
                 </p>
-                <h2 className="font-display text-[22px] font-bold leading-tight tracking-tight sm:text-[27px]">
+                <h2
+                  data-bg-field="support.title"
+                  className="font-display text-[22px] font-bold leading-tight tracking-tight sm:text-[27px]"
+                >
                   {content.support.title}
                 </h2>
-                <p className="mt-2 text-[13px] leading-relaxed text-white/65 sm:text-[13.5px]">
+                <p
+                  data-bg-field="support.body"
+                  className="mt-2 text-[13px] leading-relaxed text-white/65 sm:text-[13.5px]"
+                >
                   {content.support.body}
                 </p>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row md:shrink-0">
                 <Link
                   href={content.support.primaryHref || '/contact'}
+                  data-bg-field="support.primaryLabel"
                   className="group inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-[13px] font-semibold text-ink-900 transition-colors hover:bg-brand-500 hover:text-white"
                 >
                   {content.support.primaryLabel}
@@ -931,6 +1082,7 @@ export function HomeClient({
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-bg-field="support.whatsappLabel"
                     className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/5 px-5 text-[13px] font-semibold text-white transition-colors hover:bg-white/15"
                   >
                     <MessageCircle className="h-4 w-4" />
@@ -942,6 +1094,7 @@ export function HomeClient({
           </div>
         </Reveal>
       </section>
+      </BuilderSection>
     </div>
   );
 }

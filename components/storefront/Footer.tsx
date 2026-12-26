@@ -36,9 +36,15 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
       }
     : DEFAULT_FOOTER_CONTENT;
   // Autosaved drafts may temporarily include blank rows; skip them when rendering.
-  const companyLinks = copy.companyLinks.filter((link) => link.label?.trim() && link.href?.trim());
-  const helpLinks = copy.helpLinks.filter((link) => link.label?.trim() && link.href?.trim());
-  const payments = copy.payments.filter((label) => label?.trim());
+  const companyLinks = copy.companyLinks
+    .map((link, idx) => ({ link, idx }))
+    .filter(({ link }) => link.label?.trim() && link.href?.trim());
+  const helpLinks = copy.helpLinks
+    .map((link, idx) => ({ link, idx }))
+    .filter(({ link }) => link.label?.trim() && link.href?.trim());
+  const payments = copy.payments
+    .map((label, idx) => ({ label, idx }))
+    .filter(({ label }) => label?.trim());
 
   const socialLinks = [
     { href: settings.social_instagram, label: 'Instagram', Icon: Instagram },
@@ -98,7 +104,10 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
               </span>
             </Link>
 
-            <p className="max-w-sm text-[13.5px] leading-relaxed text-white/60">
+            <p
+              data-bg-field="description"
+              className="max-w-sm text-[13.5px] leading-relaxed text-white/60"
+            >
               {copy.description}
             </p>
 
@@ -141,13 +150,17 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
 
           {/* Shop */}
           <div className="space-y-3.5 lg:col-span-3">
-            <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold">
+            <h3
+              data-bg-field="shopTitle"
+              className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold"
+            >
               {copy.shopTitle}
             </h3>
             <ul className="grid grid-cols-1 gap-2.5 text-[13.5px] sm:grid-cols-1">
               <li>
                 <Link
                   href="/products"
+                  data-bg-field="shopAllLabel"
                   className="inline-flex text-white/65 transition-colors hover:translate-x-0.5 hover:text-white"
                 >
                   {copy.shopAllLabel}
@@ -168,14 +181,18 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
 
           {/* Company */}
           <div className="space-y-3.5 lg:col-span-2">
-            <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold">
+            <h3
+              data-bg-field="companyTitle"
+              className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold"
+            >
               {copy.companyTitle}
             </h3>
             <ul className="space-y-2.5 text-[13.5px]">
-              {companyLinks.map((link, idx) => (
+              {companyLinks.map(({ link, idx }) => (
                 <li key={`${link.href}-${idx}`}>
                   <Link
                     href={link.href}
+                    data-bg-field={`companyLinks.${idx}.label`}
                     className="inline-flex text-white/65 transition-colors hover:translate-x-0.5 hover:text-white"
                   >
                     {link.label}
@@ -187,14 +204,18 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
 
           {/* Help & policies */}
           <div className="space-y-3.5 lg:col-span-3">
-            <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold">
+            <h3
+              data-bg-field="helpTitle"
+              className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-champagne_gold"
+            >
               {copy.helpTitle}
             </h3>
             <ul className="space-y-2.5 text-[13.5px]">
-              {helpLinks.map((link, idx) => (
+              {helpLinks.map(({ link, idx }) => (
                 <li key={`${link.href}-${idx}`}>
                   <Link
                     href={link.href}
+                    data-bg-field={`helpLinks.${idx}.label`}
                     className="inline-flex text-white/65 transition-colors hover:translate-x-0.5 hover:text-white"
                   >
                     {link.label}
@@ -224,12 +245,14 @@ export function Footer({ settings, categories = [], content }: FooterProps) {
 
         <div className="mt-11 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-[12.5px] text-white/50 md:flex-row">
           <p className="text-center md:text-left">
-            &copy; {year} {settings.site_name}. {copy.rightsText}
+            &copy; {year} {settings.site_name}.{' '}
+            <span data-bg-field="rightsText">{copy.rightsText}</span>
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            {payments.map((label, idx) => (
+            {payments.map(({ label, idx }) => (
               <span
                 key={`${label}-${idx}`}
+                data-bg-field={`payments.${idx}`}
                 className="rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/65"
               >
                 {label}

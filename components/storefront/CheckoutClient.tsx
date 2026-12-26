@@ -33,7 +33,7 @@ import {
   formatCurrency,
   getShippingCostForMethod,
 } from '@/lib/utils';
-import type { ShippingMethod, SiteSettings } from '@/types';
+import type { CartItem, ShippingMethod, SiteSettings } from '@/types';
 import type { CheckoutContent } from '@/lib/storefront-content';
 import {
   getDeliveryZoneForState,
@@ -49,15 +49,19 @@ export interface PaymentOptions {
   pay_on_delivery: boolean;
 }
 
+type PaymentMethod = 'paystack' | 'flutterwave' | 'bank_transfer' | 'pay_on_delivery';
+type CheckoutStep = 1 | 2 | 'pod';
+
 interface CheckoutClientProps {
   shippingMethods: ShippingMethod[];
   settings: SiteSettings;
   paymentOptions: PaymentOptions;
   content: CheckoutContent;
+  /** Builder-only preview items; disables cart mutations while previewing. */
+  previewItems?: CartItem[];
+  /** Builder-only initial step so both checkout steps can be previewed. */
+  initialStep?: CheckoutStep;
 }
-
-type PaymentMethod = 'paystack' | 'flutterwave' | 'bank_transfer' | 'pay_on_delivery';
-type CheckoutStep = 1 | 2 | 'pod';
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   paystack: 'Paystack',
@@ -80,15 +84,24 @@ export function CheckoutClient({
   settings,
   paymentOptions,
   content,
+  previewItems,
+  initialStep = 1,
 }: CheckoutClientProps) {
   const router = useRouter();
-  const { items, subtotal, clearCart, closeCart } = useCart();
+  const cart = useCart();
+  const previewMode = previewItems !== undefined;
+  const items = previewMode ? previewItems : cart.items;
+  const subtotal = previewMode
+    ? items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+    : cart.subtotal;
+  const clearCart = previewMode ? () => undefined : cart.clearCart;
+  const closeCart = previewMode ? () => undefined : cart.closeCart;
   const { user, profile } = useAuth();
 
   const symbol = settings.currency_symbol || '₦';
   const code = settings.currency_code || 'NGN';
 
-  const [step, setStep] = useState<CheckoutStep>(1);
+  const [step, setStep] = useState<CheckoutStep>(initialStep);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [podError, setPodError] = useState<string | null>(null);
@@ -97,14 +110,14 @@ export function CheckoutClient({
   );
 
   const [form, setForm] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    state: '',
-    city: '',
-    lga: '',
-    addressLine1: '',
-    addressLine2: '',
+    fullName: previewMode ? 'Ada Obi' : '',
+    email: previewMode ? 'ada@example.com' : '',
+    phone: previewMode ? '0803 123 4567' : '',
+    state: previewMode ? 'Lagos' : '',
+    city: previewMode ? 'Ikeja' : '',
+    lga: previewMode ? 'Ikeja' : '',
+    addressLine1: previewMode ? '12 Example Street' : '',
+    addressLine2: previewMode ? '' : '',
     deliveryInstructions: '',
   });
 
@@ -123,7 +136,9 @@ export function CheckoutClient({
   });
 
   const [selectedShippingId, setSelectedShippingId] = useState(shippingMethods[0]?.id || '');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(
+    initialStep === 2 && paymentOptions.bank_transfer ? 'bank_transfer' : null
+  );
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -462,14 +477,14 @@ export function CheckoutClient({
   if (items.length === 0 && !submitting) {
     return (
       <div className="max-w-container mx-auto px-5 sm:px-6 lg:px-10 py-20 lg:py-28 text-center">
-        <h1 className="font-display font-extrabold text-[30px] sm:text-[36px] text-text-primary mb-3">
+        <h1 data-bg-field="emptyTitle" className="font-display font-extrabold text-[30px] sm:text-[36px] text-text-primary mb-3">
           {content.emptyTitle}
         </h1>
-        <p className="text-[15px] text-text-secondary mb-8">
+        <p data-bg-field="emptyBody" className="text-[15px] text-text-secondary mb-8">
           {content.emptyBody}
         </p>
         <Link href="/products">
-          <Button variant="primary" size="lg">
+          <Button variant="primary" size="lg" data-bg-field="emptyCta">
             {content.emptyCta}
           </Button>
         </Link>
@@ -479,9 +494,9 @@ export function CheckoutClient({
 
   const stepNumber = step === 'pod' ? 3 : step;
   const stepItems = [
-    { n: 1, label: content.deliveryStepLabel },
-    { n: 2, label: content.paymentStepLabel },
-    ...(step === 'pod' ? [{ n: 3, label: 'Pay on Delivery' }] : []),
+    { n: 1, label: content.deliveryStepLabel, field: 'deliveryStepLabel' },
+    { n: 2, label: content.paymentStepLabel, field: 'paymentStepLabel' },
+    ...(step === 'pod' ? [{ n: 3, label: 'Pay on Delivery', field: '' }] : []),
   ];
 
   return (
@@ -496,10 +511,10 @@ export function CheckoutClient({
 
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
         <div>
-          <h1 className="font-display font-extrabold text-[30px] sm:text-[38px] tracking-tight text-text-primary">
+          <h1 data-bg-field="title" className="font-display font-extrabold text-[30px] sm:text-[38px] tracking-tight text-text-primary">
             {content.title}
           </h1>
-          <p className="text-[14px] text-text-secondary mt-1">
+          <p data-bg-field={user ? 'accountNote' : 'guestNote'} className="text-[14px] text-text-secondary mt-1">
             {user ? content.accountNote : content.guestNote}
           </p>
         </div>
@@ -530,7 +545,7 @@ export function CheckoutClient({
                   >
                     {done ? <Check className="w-3.5 h-3.5" /> : item.n}
                   </motion.span>
-                  <span className="whitespace-nowrap">{item.label}</span>
+                  <span data-bg-field={item.field || undefined} className="whitespace-nowrap">{item.label}</span>
                 </span>
               </li>
             );
@@ -543,10 +558,10 @@ export function CheckoutClient({
           {step === 1 && (
             <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-5 sm:p-7 space-y-6">
               <div>
-                <h2 className="font-display font-bold text-[20px] text-text-primary mb-1">
+                <h2 data-bg-field="contactTitle" className="font-display font-bold text-[20px] text-text-primary mb-1">
                   {content.contactTitle}
                 </h2>
-                <p className="text-[13px] text-text-secondary">
+                <p data-bg-field="contactBody" className="text-[13px] text-text-secondary">
                   {content.contactBody}
                 </p>
               </div>
@@ -778,10 +793,10 @@ export function CheckoutClient({
               <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-5 sm:p-7 space-y-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h2 className="font-display font-bold text-[20px] text-text-primary mb-1">
+                    <h2 data-bg-field="paymentTitle" className="font-display font-bold text-[20px] text-text-primary mb-1">
                       {content.paymentTitle}
                     </h2>
-                    <p className="text-[13px] text-text-secondary">
+                    <p data-bg-field="paymentBody" className="text-[13px] text-text-secondary">
                       {content.paymentBody}
                     </p>
                   </div>
@@ -792,10 +807,10 @@ export function CheckoutClient({
 
                 {availablePayments.length === 0 ? (
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 space-y-3">
-                    <p className="text-[14px] font-semibold text-amber-900">
+                    <p data-bg-field="noPaymentsTitle" className="text-[14px] font-semibold text-amber-900">
                       {content.noPaymentsTitle}
                     </p>
-                    <p className="text-[13px] text-amber-800 leading-relaxed">
+                    <p data-bg-field="noPaymentsBody" className="text-[13px] text-amber-800 leading-relaxed">
                       {content.noPaymentsBody}
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -896,7 +911,7 @@ export function CheckoutClient({
                         Pay the delivery agent when your order arrives.
                       </li>
                     </ol>
-                    <p className="pt-1">{content.payOnDeliveryNote}</p>
+                    <p data-bg-field="payOnDeliveryNote" className="pt-1">{content.payOnDeliveryNote}</p>
                     {settings.pay_on_delivery_note && (
                       <p className="pt-1 whitespace-pre-line font-medium text-text-primary">
                         {settings.pay_on_delivery_note}
@@ -907,14 +922,14 @@ export function CheckoutClient({
 
                 {paymentMethod === 'bank_transfer' && paymentOptions.bank_transfer && (
                   <div className="rounded-xl bg-background-lavender border border-border-subtle p-4 text-[13px] text-text-secondary space-y-1">
-                    <p className="font-semibold text-text-primary">{content.bankTransferDetailsTitle}</p>
+                    <p data-bg-field="bankTransferDetailsTitle" className="font-semibold text-text-primary">{content.bankTransferDetailsTitle}</p>
                     {settings.bank_name && <p>Bank: {settings.bank_name}</p>}
                     {settings.bank_account_name && <p>Account name: {settings.bank_account_name}</p>}
                     {settings.bank_account_number && <p>Account number: {settings.bank_account_number}</p>}
                     {settings.bank_transfer_instructions && (
                       <p className="whitespace-pre-line pt-1">{settings.bank_transfer_instructions}</p>
                     )}
-                    <p className="pt-1">
+                    <p data-bg-field="bankTransferNote" className="pt-1">
                       {content.bankTransferNote}
                     </p>
                   </div>
@@ -1011,10 +1026,10 @@ export function CheckoutClient({
                       <Banknote className="w-3.5 h-3.5" /> Pay on Delivery
                     </span>
                     <h2 className="font-display font-bold text-[20px] text-text-primary mb-1">
-                      {content.payOnDeliveryFormTitle}
+                      <span data-bg-field="payOnDeliveryFormTitle">{content.payOnDeliveryFormTitle}</span>
                     </h2>
                     <p className="text-[13px] text-text-secondary leading-relaxed">
-                      {content.payOnDeliveryFormBody}
+                      <span data-bg-field="payOnDeliveryFormBody">{content.payOnDeliveryFormBody}</span>
                     </p>
                   </div>
                 </div>
@@ -1024,7 +1039,7 @@ export function CheckoutClient({
                     <Banknote className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[12px] text-text-secondary">{content.payOnDeliveryAmountLabel}</p>
+                    <p data-bg-field="payOnDeliveryAmountLabel" className="text-[12px] text-text-secondary">{content.payOnDeliveryAmountLabel}</p>
                     <p className="font-display text-[22px] font-bold text-text-primary leading-tight">
                       {formatCurrency(total, symbol, code)}
                     </p>
@@ -1179,7 +1194,7 @@ export function CheckoutClient({
 
                 <div className="rounded-xl bg-background-lavender border border-border-subtle p-4 text-[12.5px] text-text-secondary flex items-start gap-2">
                   <Clock className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />
-                  <span>{content.payOnDeliveryFormNote}</span>
+                  <span data-bg-field="payOnDeliveryFormNote">{content.payOnDeliveryFormNote}</span>
                 </div>
 
                 <input
@@ -1217,7 +1232,13 @@ export function CheckoutClient({
                     ) : (
                       <MessageCircle className="w-4 h-4" />
                     )}
-                    {submitting ? 'Submitting Order…' : content.payOnDeliverySubmitLabel}
+                    {submitting ? (
+                      'Submitting Order…'
+                    ) : (
+                      <span data-bg-field="payOnDeliverySubmitLabel">
+                        {content.payOnDeliverySubmitLabel}
+                      </span>
+                    )}
                   </Button>
                 </div>
               </form>
@@ -1229,7 +1250,7 @@ export function CheckoutClient({
         <aside className="lg:col-span-5">
           <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
             <h2 className="font-display font-bold text-[19px] text-text-primary">
-              {content.summaryTitle} ({items.reduce((n, i) => n + i.quantity, 0)})
+              <span data-bg-field="summaryTitle">{content.summaryTitle}</span> ({items.reduce((n, i) => n + i.quantity, 0)})
             </h2>
 
             <ul className="space-y-3.5 max-h-80 overflow-y-auto pr-1">
@@ -1340,7 +1361,7 @@ export function CheckoutClient({
                 <span>{formatCurrency(total, symbol, code)}</span>
               </div>
               <p className="text-[11px] text-text-secondary leading-relaxed pt-1">
-                {content.totalNote}
+                <span data-bg-field="totalNote">{content.totalNote}</span>
               </p>
             </div>
           </div>

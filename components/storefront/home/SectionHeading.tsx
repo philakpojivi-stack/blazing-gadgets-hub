@@ -14,6 +14,13 @@ interface SectionHeadingProps {
   linkHref?: string;
   light?: boolean;
   align?: 'left' | 'center';
+  /** Builder field base, e.g. "featured" -> featured.eyebrow / featured.title. */
+  fieldBase?: string;
+  /** Optional explicit builder paths when they differ from the field base. */
+  eyebrowField?: string;
+  titleField?: string;
+  subtitleField?: string;
+  linkField?: string | null;
 }
 
 /** Section header with eyebrow + display title + optional "See All →" link. */
@@ -25,6 +32,11 @@ export function SectionHeading({
   linkHref,
   light = false,
   align = 'left',
+  fieldBase,
+  eyebrowField,
+  titleField,
+  subtitleField,
+  linkField,
 }: SectionHeadingProps) {
   const reduceMotion = useReducedMotion();
   return (
@@ -39,6 +51,7 @@ export function SectionHeading({
     >
       <div className={align === 'center' ? 'max-w-2xl' : 'max-w-2xl'}>
         <p
+          data-bg-field={eyebrowField || (fieldBase ? `${fieldBase}.eyebrow` : undefined)}
           className={`mb-1.5 inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] sm:text-[11px] ${
             light ? 'text-brand-300' : 'text-brand-600'
           }`}
@@ -52,12 +65,14 @@ export function SectionHeading({
         <RevealHeading3D
           as="h2"
           text={title}
+          field={titleField || (fieldBase ? `${fieldBase}.title` : undefined)}
           className={`font-display text-section font-bold tracking-tight ${
             light ? 'text-white' : 'text-ink-900'
           }`}
         />
         {subtitle && (
           <p
+            data-bg-field={subtitleField || (fieldBase ? `${fieldBase}.subtitle` : undefined)}
             className={`mt-2 max-w-2xl text-[13px] leading-relaxed sm:text-[14px] ${
               light ? 'text-white/70' : 'text-ink-500'
             }`}
@@ -69,6 +84,11 @@ export function SectionHeading({
       {linkLabel && linkHref && (
         <Link
           href={linkHref}
+          data-bg-field={
+            linkField === null
+              ? undefined
+              : linkField || (fieldBase ? `${fieldBase}.linkLabel` : undefined)
+          }
           className={`group inline-flex w-fit shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-[12.5px] font-semibold transition-colors sm:text-[13px] ${
             light
               ? 'text-brand-300 hover:text-white'

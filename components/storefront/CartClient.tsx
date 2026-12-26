@@ -7,16 +7,25 @@ import { ArrowRight, ImageIcon, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 
 import { useCart } from '@/context/CartContext';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/utils';
-import type { SiteSettings } from '@/types';
+import type { CartItem, SiteSettings } from '@/types';
 import type { CartContent } from '@/lib/storefront-content';
 
 interface CartClientProps {
   settings: Pick<SiteSettings, 'currency_symbol' | 'currency_code'>;
   content: CartContent;
+  /** Builder-only preview items; disables cart mutations while previewing. */
+  previewItems?: CartItem[];
 }
 
-export function CartClient({ settings, content }: CartClientProps) {
-  const { items, removeItem, updateQuantity, subtotal } = useCart();
+export function CartClient({ settings, content, previewItems }: CartClientProps) {
+  const cart = useCart();
+  const previewMode = previewItems !== undefined;
+  const items = previewMode ? previewItems : cart.items;
+  const subtotal = previewMode
+    ? items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+    : cart.subtotal;
+  const removeItem = previewMode ? () => undefined : cart.removeItem;
+  const updateQuantity = previewMode ? () => undefined : cart.updateQuantity;
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -75,14 +84,14 @@ export function CartClient({ settings, content }: CartClientProps) {
         <div className="w-20 h-20 rounded-full bg-soft_lavender_grey flex items-center justify-center mx-auto mb-6">
           <ShoppingBag className="w-9 h-9 text-royal_purple stroke-[1.5]" />
         </div>
-        <h1 className="font-display font-extrabold text-[30px] sm:text-[36px] text-text-primary mb-3">
+        <h1 data-bg-field="emptyTitle" className="font-display font-extrabold text-[30px] sm:text-[36px] text-text-primary mb-3">
           {content.emptyTitle}
         </h1>
-        <p className="text-[15px] text-text-secondary max-w-md mx-auto mb-8">
+        <p data-bg-field="emptyBody" className="text-[15px] text-text-secondary max-w-md mx-auto mb-8">
           {content.emptyBody}
         </p>
         <Link href="/products">
-          <Button variant="primary" size="lg">
+          <Button variant="primary" size="lg" data-bg-field="emptyCta">
             {content.emptyCta}
           </Button>
         </Link>
@@ -99,7 +108,7 @@ export function CartClient({ settings, content }: CartClientProps) {
         <span className="mx-1.5">/</span>
         <span className="text-text-primary font-medium">Cart</span>
       </nav>
-      <h1 className="font-display font-extrabold text-[30px] sm:text-[38px] tracking-tight text-text-primary mb-8">
+      <h1 data-bg-field="title" className="font-display font-extrabold text-[30px] sm:text-[38px] tracking-tight text-text-primary mb-8">
         {content.title}
       </h1>
 
@@ -179,13 +188,13 @@ export function CartClient({ settings, content }: CartClientProps) {
             href="/products"
             className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-royal_purple hover:underline pt-2"
           >
-            ← {content.continueLabel}
+            ← <span data-bg-field="continueLabel">{content.continueLabel}</span>
           </Link>
         </div>
 
         <aside className="lg:col-span-4">
           <div className="bg-white rounded-2xl border border-border-subtle shadow-card p-5 sm:p-6 space-y-5 sticky top-24">
-            <h2 className="font-display font-bold text-[20px] text-text-primary">{content.summaryTitle}</h2>
+            <h2 data-bg-field="summaryTitle" className="font-display font-bold text-[20px] text-text-primary">{content.summaryTitle}</h2>
 
             {appliedCoupon ? (
               <div className="flex items-center justify-between rounded-xl bg-royal_purple-soft px-3.5 py-2.5 text-[13px]">
@@ -211,6 +220,7 @@ export function CartClient({ settings, content }: CartClientProps) {
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
                       placeholder={content.couponPlaceholder}
+                      data-bg-field="couponPlaceholder"
                       aria-label="Coupon code"
                       className="w-full h-10 pl-9 pr-3 text-[14px] border border-border-subtle rounded-lg focus:outline-none focus:border-royal_purple"
                     />
@@ -256,7 +266,7 @@ export function CartClient({ settings, content }: CartClientProps) {
                 <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
-            <p className="text-[12px] text-text-secondary text-center leading-relaxed">
+            <p data-bg-field="notice" className="text-[12px] text-text-secondary text-center leading-relaxed">
               {content.notice}
             </p>
           </div>

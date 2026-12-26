@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ExternalLink, Settings } from 'lucide-react';
+import { ExternalLink, PanelsTopLeft, Settings } from 'lucide-react';
 import { HomepageEditor } from '@/components/admin/HomepageEditor';
 import { PagesEditor } from '@/components/admin/PagesEditor';
 import { NavigationEditor } from '@/components/admin/NavigationEditor';
@@ -35,6 +35,13 @@ export default function AdminStorefrontPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/visual-builder"
+            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-royal_purple text-white text-[13px] font-semibold hover:bg-royal_purple-hover shadow-sm"
+          >
+            <PanelsTopLeft className="w-4 h-4" />
+            Open Visual Builder
+          </Link>
           <Link
             href="/"
             target="_blank"
