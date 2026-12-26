@@ -1,0 +1,108 @@
+[
+  {
+    "categorySlug": "routers-and-networking",
+    "sourceShop": "Airtel eShop",
+    "sourceUrl": "https://eshop.airtel.com.ng/product-detail?product=27790&category=eShop-Device",
+    "sourceReferer": "https://eshop.airtel.com.ng/",
+    "name": "Airtel Smart Router",
+    "brand": "Airtel",
+    "sku": "AIR-rou010",
+    "sourceSku": "rou010",
+    "sourcePrice": 25000,
+    "sourceListPrice": 25000,
+    "description": "Smart Router + (Plus Unlimited Ultra 20 Bundle Offer for 30 days)\nYou get 100GB and 2GB daily upon exhaustion of initial bundle value, valid for 30 days.\nAllows the user to access streaming apps on a non-smart TV.\nConnect multiple devices in a home setting.\nComes with 1 Ethernet port, AV port, and HDMI port.\n\nDevice Activation will be attempted at your delivery address. If it fails, you will be advised of nearest Airtel shop to visit for your QUICK device activation.\n\nAirtel will provision your Unlimited data bundle within 48 hours of completing your device KYC and Activation. Please note that the provisioning may take longer than 48 hours if there are any network issues.",
+    "specifications": [
+      {
+        "label": "Category",
+        "value": "Routers"
+      }
+    ],
+    "images": [
+      "https://d3mm28fi9q0tvt.cloudfront.net/mcom/20251024172212.png",
+      "https://d3mm28fi9q0tvt.cloudfront.net/mcom/20251024172219.png",
+      "https://d3mm28fi9q0tvt.cloudfront.net/mcom/20251024172225.png"
+    ]
+  },
+  {
+    "categorySlug": "mifi-devices",
+    "sourceShop": "Airtel eShop",
+    "sourceUrl": "https://eshop.airtel.com.ng/product-detail?product=28172&category=eShop-Device",
+    "sourceReferer": "https://eshop.airtel.com.ng/",
+    "name": "Airtel 4G Pocket MiFi",
+    "brand": "Airtel",
+    "sku": "AIR-marc4",
+    "sourceSku": "marc4",
+    "sourcePrice": 15000,
+    "sourceListPrice": 15000,
+    "description": "N15,000 Free 30GB Data Upon Activation.\nEnjoy 4G Super Speeds.\nSupports up to 10 connections.\nUp to 8 hours battery backup.\nFits in Pocket.\n\nDevice Activation will be attempted at your delivery address. If it fails, you will be advised of nearest Airtel shop to visit for your QUICK device activation.",
+    "specifications": [
+      {
+        "label": "Category",
+        "value": "MiFi Devices"
+      },
+      {
+        "label": "Network",
+        "value": "4G"
+      }
+    ],
+    "images": [
+      "https://d3mm28fi9q0tvt.cloudfront.net/mcom/20251024172048.png",
+      "https://d3mm28fi9q0tvt.cloudfront.net/mcom/20251024172104.png",
+      "https://d3mm28fi9q0tvt.cloudfront.net/mcom/20251024172124.png"
+    ]
+  },
+  {
+    "categorySlug": "mifi-devices",
+    "sourceShop": "MTN eShop",
+    "sourceUrl": "https://shop.mtn.ng/4g-mifi",
+    "sourceReferer": "https://shop.mtn.ng/",
+    "name": "MTN 4G Broadband MiFi",
+    "brand": "MTN",
+    "sku": "MTN-4G-MIFI",
+    "sourceSku": null,
+    "sourcePrice": 11999.1,
+    "sourceListPrice": 15000,
+    "description": "Enjoy 30GB upon device activation\nConnects up to 10 Wi-Fi-enabled devices at the same time\nInternal battery for mobility\nConnect anywhere across the country, in 4G and 3G coverage areas, at superfast speeds",
+    "specifications": [
+      {
+        "label": "Category",
+        "value": "MiFi Devices"
+      },
+      {
+        "label": "Network",
+        "value": "4G / 3G"
+      }
+    ],
+    "images": [
+      "https://backend-shop.mtn.ng/media/catalog/product/m/t/mtn-broadband-mifi-whites_1_1.png",
+      "https://backend-shop.mtn.ng/media/catalog/product/l/a/layer_7_2x_1_1.png",
+      "https://backend-shop.mtn.ng/media/catalog/product/l/a/layer_4_2x_1_1.png"
+    ]
+  },
+  {
+    "categorySlug": "mifi-devices",
+    "sourceShop": "MTN eShop",
+    "sourceUrl": "https://shop.mtn.ng/5g-mifi",
+    "sourceReferer": "https://shop.mtn.ng/",
+    "name": "MTN 5G MiFi",
+    "brand": "MTN",
+    "sku": "MTN-5G-MIFI",
+    "sourceSku": null,
+    "sourcePrice": 55999.3,
+    "sourceListPrice": 70000,
+    "description": "The MTN 5G MiFi is a high-speed, portable broadband Wi-Fi device, perfect for use on the go. It can connect up to 10 Wi-Fi-enabled devices simultaneously, including smartphones, tablets, laptops, computers, game consoles, smart TVs, and more all at the same time.\n\nBenefits:\n\nFREE 120GB data (valid for 30 days)\nSuperfast online streaming experience, heavy downloads/uploads\n50% data bonus for 6 months.",
+    "specifications": [
+      {
+        "label": "Category",
+        "value": "MiFi Devices"
+      },
+      {
+        "label": "Network",
+        "value": "5G"
+      }
+    ],
+    "images": [
+      "https://backend-shop.mtn.ng/media/catalog/product/5/g/5g_mifi__5.png"
+    ]
+  }
+]
