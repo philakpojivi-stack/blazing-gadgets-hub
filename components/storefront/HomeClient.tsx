@@ -134,7 +134,13 @@ function heroHook(product: Product): string {
   if (/\btv\b|television|home theatre/.test(slug) || cat === 'tvs-and-home-theatre') {
     return 'Movie night, minus the generator noise';
   }
-  if (/watch|band|wearable/.test(slug) || cat === 'smartwatches-and-wearables') {
+  if (/mifi|pocket wifi|mobile wifi|hotspot|portable wifi/.test(slug)) {
+    return 'Fast Wi-Fi that goes wherever you go';
+  }
+  if (/router|broadband|\bwifi\b/.test(slug) || cat === 'routers-and-networking') {
+    return 'Reliable Wi-Fi for every room';
+  }
+  if (/watch|wearable|\bband\b/.test(slug) || cat === 'smartwatches-and-wearables') {
     return 'Your health, your calls — right on your wrist';
   }
   if (/hub|dock|adapter/.test(slug) || cat === 'hubs-and-docking') {
