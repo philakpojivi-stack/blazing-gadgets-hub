@@ -1,43 +1,73 @@
 [
   {
     "categorySlug": "smartphones",
-    "sourceUrl": "https://www.jumia.com.ng/poco-c81-pro-6.9-4gb-ram-128gb-rom-android-15-black-419852123.html",
-    "name": "Poco C81 Pro 6.9\" 4GB RAM / 128GB ROM Android 15 - Black",
-    "brand": "Poco",
-    "sku": "PO424MP759YGZNAFAMZ",
-    "sourcePrice": 177316.84,
+    "sourceUrl": "https://www.jumia.com.ng/camon-slim-nano-sim-6.78-256gb-rom-8gb-ram-50mp-rear32mp-front-5600mah-van-gogh-blue-tecno-mpg12125002.html",
+    "name": "Tecno Camon Slim 6.78\" 8GB RAM / 256GB ROM Android 16 - Van Gogh Blue",
+    "brand": "Tecno",
+    "sku": "TE339MP86NJJ2NAFAMZ",
+    "sourcePrice": 649999,
     "category": "Android Phones",
-    "description": "Immersive 6.9'' Display4GB+128GBPowerful Octacore ProcessorRear Camera; 13MP main cameraFront Camera: 8MP front camera6000mAh battery, 15w ChargingDual SIM + microSD3.5mm headphone jack Xiaomi HyperOS 3",
+    "description": "Tecno Camon Slim (Van Gogh Blue) combines an ultra-slim 7.5mm body with a 6.78-inch AMOLED display, 144Hz refresh rate and 1224 x 2720 resolution. Powered by the MediaTek Helio G200 Ultimate processor with 8GB RAM and 256GB storage, it runs Android 16 with HIOS 16. Capture photos with the 50MP OIS rear camera and 32MP selfie camera, and stay powered with a 5600mAh battery and 60W wired charging.",
     "additionalProperty": [
       {
         "label": "SKU",
-        "value": "PO424MP759YGZNAFAMZ"
+        "value": "TE339MP86NJJ2NAFAMZ"
       },
       {
         "label": "GTIN Barcode",
-        "value": "05512121565832"
-      },
-      {
-        "label": "Product Line",
-        "value": "FINET Comms - AC"
+        "value": "00195566165857"
       },
       {
         "label": "Model",
-        "value": "C81 Pro"
+        "value": "Camon Slim"
       },
       {
         "label": "Weight (kg)",
-        "value": "0.2"
+        "value": "0.5"
       },
       {
         "label": "Color",
-        "value": "Black"
+        "value": "Van Gogh Blue"
+      },
+      {
+        "label": "Display",
+        "value": "6.78\" AMOLED, 144Hz, 1224 x 2720"
+      },
+      {
+        "label": "Processor",
+        "value": "MediaTek Helio G200 Ultimate (6 nm)"
+      },
+      {
+        "label": "Memory",
+        "value": "8GB RAM / 256GB ROM"
+      },
+      {
+        "label": "Operating System",
+        "value": "Android 16, HIOS 16"
+      },
+      {
+        "label": "Rear Camera",
+        "value": "50MP with OIS"
+      },
+      {
+        "label": "Front Camera",
+        "value": "32MP"
+      },
+      {
+        "label": "Battery",
+        "value": "5600mAh, 60W wired charging"
+      },
+      {
+        "label": "SIM",
+        "value": "Dual Nano-SIM"
+      },
+      {
+        "label": "Dimensions",
+        "value": "162.4 x 77.2 x 7.5 mm"
       }
     ],
     "images": [
-      "https://ng.jumia.is/unsafe/fit-in/680x680/filters:fill(white)/product/32/1258914/1.jpg?5127",
-      "https://ng.jumia.is/unsafe/fit-in/680x680/filters:fill(white)/product/32/1258914/2.jpg?5127",
-      "https://ng.jumia.is/unsafe/fit-in/680x680/filters:fill(white)/product/32/1258914/3.jpg?5127"
+      "https://ng.jumia.is/unsafe/fit-in/680x680/filters:fill(white)/product/94/9055024/1.jpg"
     ]
   },
   {
