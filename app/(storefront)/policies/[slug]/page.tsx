@@ -71,7 +71,7 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                       : 'text-text-secondary hover:bg-soft_lavender_grey hover:text-text-primary'
                   }`}
                 >
-                  {POLICY_LABELS[slug]}
+                  {policies[slug]?.title || POLICY_LABELS[slug]}
                 </Link>
               ))}
             </div>
@@ -81,7 +81,7 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
         <article className="lg:col-span-9 min-w-0 max-w-3xl">
           <div className="space-y-2 pb-6 border-b border-border-subtle mb-8">
             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple">
-              Last Updated: {policy.updated}
+              {policies.lastUpdatedLabel || 'Last Updated:'} {policy.updated}
             </p>
             <h1 className="font-display font-extrabold text-[30px] sm:text-[38px] leading-tight tracking-tight text-text-primary">
               {policy.title}

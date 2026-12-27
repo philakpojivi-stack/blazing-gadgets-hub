@@ -725,7 +725,7 @@ export function SitePageBuilder({
               onClickCapture={handleCanvasClickCapture}
               onKeyDownCapture={handleCanvasKeyDownCapture}
               onSubmitCapture={(event) => event.preventDefault()}
-              className="vb-canvas relative mx-auto w-full max-w-[1320px] select-none overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-30px_rgba(31,27,36,0.45)] ring-1 ring-black/5"
+              className="vb-canvas relative mx-auto w-full max-w-[1320px] overflow-hidden rounded-2xl bg-white shadow-[0_24px_60px_-30px_rgba(31,27,36,0.45)] ring-1 ring-black/5"
             >
               <StorefrontBuilderContext.Provider value={true}>
                 <div className="flex min-h-[70vh] flex-col bg-background-primary">
@@ -736,6 +736,7 @@ export function SitePageBuilder({
                     <Header
                       settings={effectiveSettings}
                       navLinks={effectiveNavigation.links}
+                      primaryLinks={effectiveNavigation.primaryLinks}
                       navUi={effectiveNavigation.ui}
                       categories={preview.categories}
                     />

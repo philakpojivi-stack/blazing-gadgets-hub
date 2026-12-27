@@ -39,13 +39,28 @@ import {
 interface HeaderProps {
   settings: SiteSettings;
   navLinks?: NavLinkItem[];
-  navUi?: NavigationContent['ui'];
+  primaryLinks?: NavLinkItem[];
+  navUi?: Partial<NavigationContent['ui']>;
   categories?: Category[];
 }
 
 /** Legacy purple values stored in older settings rows map to the new ink bar. */
 function announcementColor(raw?: string | null) {
   return (raw || '').trim() || '#5B2E91';
+}
+
+function BrandName({ name, highlightClass }: { name: string; highlightClass: string }) {
+  const match = /gadgets/i.exec(name);
+  if (!match || match.index === undefined) return <>{name}</>;
+  return (
+    <>
+      {name.slice(0, match.index)}
+      <span className={highlightClass}>
+        {name.slice(match.index, match.index + match[0].length)}
+      </span>
+      {name.slice(match.index + match[0].length)}
+    </>
+  );
 }
 
 function BrandMark({
@@ -57,13 +72,14 @@ function BrandMark({
   tone?: 'dark' | 'light';
   alwaysShowName?: boolean;
 }) {
+  const siteName = settings.site_name || 'Blazing Gadgets Hub';
   return (
-    <span className="flex items-center gap-2.5">
+    <span data-bg-ignore="true" className="flex items-center gap-2.5">
       {settings.logo_url ? (
         <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white ring-1 ring-ink-100 sm:h-11 sm:w-11">
           <Image
             src={settings.logo_url}
-            alt={settings.site_name}
+            alt={siteName}
             fill
             sizes="44px"
             className="object-contain p-0.5"
@@ -72,7 +88,7 @@ function BrandMark({
         </span>
       ) : (
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-600 font-display text-[20px] font-bold text-white shadow-sm">
-          B
+          {siteName.trim().charAt(0).toUpperCase() || 'B'}
         </span>
       )}
       <span className={`${alwaysShowName ? 'flex' : 'hidden sm:flex'} min-w-0 flex-col leading-none`}>
@@ -81,7 +97,10 @@ function BrandMark({
             tone === 'light' ? 'text-white' : 'text-ink-900'
           }`}
         >
-          Blazing <span className={tone === 'light' ? 'text-brand-300' : 'text-brand-600'}>Gadgets</span> Hub
+          <BrandName
+            name={siteName}
+            highlightClass={tone === 'light' ? 'text-brand-300' : 'text-brand-600'}
+          />
         </span>
         <span
           className={`mt-1 text-[9px] font-semibold uppercase tracking-[0.16em] lg:text-[9.5px] ${
@@ -95,20 +114,34 @@ function BrandMark({
   );
 }
 
-function SearchTrigger({ onClick }: { onClick: () => void }) {
+function SearchTrigger({
+  onClick,
+  placeholder,
+  buttonLabel,
+}: {
+  onClick: () => void;
+  placeholder: string;
+  buttonLabel: string;
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="Search products, brands and categories"
+      aria-label={placeholder}
       className="group flex h-11 w-full items-center gap-2 rounded-lg border border-ink-200 bg-[#F7F4FB] pl-3.5 pr-1.5 text-left transition-all duration-200 hover:border-ink-300 hover:bg-white focus:bg-white sm:h-12 sm:pl-4"
     >
       <Search className="h-[18px] w-[18px] shrink-0 text-ink-400 transition-colors group-hover:text-brand-600" />
-      <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-500 sm:text-[13.5px]">
-        Search products, brands and categories
+      <span
+        data-bg-field="ui.searchPlaceholder"
+        className="min-w-0 flex-1 truncate text-[12.5px] text-ink-500 sm:text-[13.5px]"
+      >
+        {placeholder}
       </span>
-      <span className="btn-glow ripple-effect inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-brand-600 px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-brand-700 sm:h-9 sm:px-5 sm:text-[13px]">
-        Search
+      <span
+        data-bg-field="ui.searchButton"
+        className="btn-glow ripple-effect inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-brand-600 px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-brand-700 sm:h-9 sm:px-5 sm:text-[13px]"
+      >
+        {buttonLabel}
         <ChevronRight className="hidden h-3.5 w-3.5 sm:block" />
       </span>
     </button>
@@ -124,7 +157,13 @@ function CategoryParamSync({ onChange }: { onChange: (slug: string | null) => vo
   return null;
 }
 
-export function Header({ settings, navLinks = [], navUi, categories = [] }: HeaderProps) {
+export function Header({
+  settings,
+  navLinks = [],
+  primaryLinks = DEFAULT_NAVIGATION_CONTENT.primaryLinks,
+  navUi,
+  categories = [],
+}: HeaderProps) {
   const ui = {
     ...DEFAULT_NAVIGATION_CONTENT.ui,
     ...(navUi || {}),
@@ -212,12 +251,13 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
       ? getCategoryDescendantIds(categories, cat.id).includes(active.id)
       : activeCategory === cat.slug;
   };
-  const primaryLinks = [
-    { label: 'Home', href: '/' },
-    { label: 'Deals', href: '/deals' },
-    { label: 'Support', href: '/faq' },
-    { label: 'Contact Us', href: '/contact' },
-  ];
+  const visiblePrimaryLinks = primaryLinks
+    .map((link, idx) => ({ ...link, idx }))
+    .filter((link) => link.label.trim() && link.href.trim());
+  const homeLink =
+    visiblePrimaryLinks.find((link) => link.href.trim() === '/') ??
+    visiblePrimaryLinks[0] ??
+    null;
   const announcementLink = settings.announcement_bar_link;
   const announcementText = settings.announcement_bar_text;
   const noticeItems = [announcementText, ...DEFAULT_DELIVERY_NOTICES].filter(Boolean);
@@ -286,16 +326,20 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
             <Link
               href="/"
               aria-label="Home"
+              data-bg-field={homeLink ? `primaryLinks.${homeLink.idx}.label` : undefined}
               className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-white/10 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/20"
             >
               <Home className="h-3.5 w-3.5" />
-              Home
+              {homeLink?.label || 'Home'}
             </Link>
           </div>
 
           {/* Desktop: tagline · message · quick links */}
           <div className="relative mx-auto hidden min-h-[38px] max-w-container items-center justify-between gap-4 px-6 py-1.5 text-[11.5px] md:flex lg:px-10">
-            <p className="flex shrink-0 items-center gap-1.5 font-semibold text-white/90">
+            <p
+              data-bg-ignore="true"
+              className="flex shrink-0 items-center gap-1.5 font-semibold text-white/90"
+            >
               <Sparkles className="h-3.5 w-3.5 text-brand-400" />
               {settings.tagline || 'Smart Tech. Better Life.'}
             </p>
@@ -307,18 +351,20 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
             <Link
               href="/"
               aria-label="Home"
+              data-bg-field={homeLink ? `primaryLinks.${homeLink.idx}.label` : undefined}
               className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-white/10 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/20 lg:hidden"
             >
               <Home className="h-3.5 w-3.5" />
-              Home
+              {homeLink?.label || 'Home'}
             </Link>
             <div className="hidden shrink-0 items-center gap-4 text-[11px] font-medium text-white/70 lg:flex">
               <Link
                 href="/"
+                data-bg-field={homeLink ? `primaryLinks.${homeLink.idx}.label` : undefined}
                 className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-white"
               >
                 <Home className="h-3.5 w-3.5 text-brand-400" />
-                Home
+                {homeLink?.label || 'Home'}
               </Link>
               {utilityLinks.map((link) => (
                 <Link
@@ -337,7 +383,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 className="inline-flex items-center gap-1.5 whitespace-nowrap transition-colors hover:text-white"
               >
                 <Truck className="h-3.5 w-3.5" />
-                Track Order
+                <span data-bg-field="ui.trackOrder">{ui.trackOrder}</span>
               </Link>
             </div>
           </div>
@@ -390,7 +436,9 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   className="inline-flex h-14 min-w-[50px] flex-col items-center justify-center gap-1 rounded-lg px-1.5 text-ink-700 transition-colors hover:bg-ink-50 hover:text-brand-700"
                 >
                   <User className="h-[19px] w-[19px]" />
-                  <span className="text-[11px] font-semibold leading-none">Account</span>
+                  <span data-bg-field="ui.accountCaption" className="text-[11px] font-semibold leading-none">
+                    {ui.accountCaption}
+                  </span>
                 </Link>
                 <Link
                   href="/account/wishlist"
@@ -398,7 +446,9 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   className="inline-flex h-14 min-w-[50px] flex-col items-center justify-center gap-1 rounded-lg px-1.5 text-ink-700 transition-colors hover:bg-ink-50 hover:text-brand-700"
                 >
                   <Heart className="h-[19px] w-[19px]" />
-                  <span className="text-[11px] font-semibold leading-none">Wishlist</span>
+                  <span data-bg-field="ui.wishlist" className="text-[11px] font-semibold leading-none">
+                    {ui.wishlist}
+                  </span>
                 </Link>
                 <motion.button
                   type="button"
@@ -418,14 +468,20 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                       </span>
                     )}
                   </span>
-                  <span className="text-[11px] font-semibold leading-none">Cart</span>
+                  <span data-bg-field="ui.cartLabel" className="text-[11px] font-semibold leading-none">
+                    {ui.cartLabel}
+                  </span>
                 </motion.button>
               </div>
             </div>
 
             {/* ---- Mobile search ---- */}
             <div className="pb-3 lg:hidden">
-              <SearchTrigger onClick={() => setSearchOpen(true)} />
+              <SearchTrigger
+                onClick={() => setSearchOpen(true)}
+                placeholder={ui.searchPlaceholder}
+                buttonLabel={ui.searchButton}
+              />
             </div>
 
             {/* ---- Desktop row: brand · primary nav · search · actions ---- */}
@@ -434,16 +490,17 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 <BrandMark settings={settings} />
               </Link>
 
-              <nav aria-label="Primary" className="hidden shrink-0 items-center gap-6 xl:flex 2xl:gap-7">
-                {primaryLinks.map((link) => {
+              <nav aria-label="Primary" className="hidden shrink-0 items-center gap-5 xl:flex 2xl:gap-7">
+                {visiblePrimaryLinks.map((link) => {
                   const active =
                     link.href === '/'
                       ? pathname === '/'
                       : pathname === link.href || pathname.startsWith(`${link.href}/`);
                   return (
                     <Link
-                      key={link.href}
+                      key={`${link.href}-${link.idx}`}
                       href={link.href}
+                      data-bg-field={`primaryLinks.${link.idx}.label`}
                       aria-current={active ? 'page' : undefined}
                       className={`relative whitespace-nowrap text-[13.5px] font-medium transition-colors ${
                         active ? 'text-brand-700' : 'text-ink-700 hover:text-brand-700'
@@ -462,7 +519,11 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
               </nav>
 
               <div className="min-w-0 max-w-[600px] flex-1">
-                <SearchTrigger onClick={() => setSearchOpen(true)} />
+                <SearchTrigger
+                  onClick={() => setSearchOpen(true)}
+                  placeholder={ui.searchPlaceholder}
+                  buttonLabel={ui.searchButton}
+                />
               </div>
 
               <div className="ml-auto flex shrink-0 items-center gap-0.5 xl:gap-1">
@@ -475,8 +536,18 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                     <Heart className="h-[18px] w-[18px]" />
                   </span>
                   <span className="text-left leading-tight">
-                    <span className="block text-[10px] font-medium text-ink-500">Saved</span>
-                    <span className="block text-[12px] font-semibold text-ink-900">Wishlist</span>
+                    <span
+                      data-bg-field="ui.savedLabel"
+                      className="block text-[10px] font-medium text-ink-500"
+                    >
+                      {ui.savedLabel}
+                    </span>
+                    <span
+                      data-bg-field="ui.wishlist"
+                      className="block text-[12px] font-semibold text-ink-900"
+                    >
+                      {ui.wishlist}
+                    </span>
                   </span>
                 </Link>
 
@@ -489,9 +560,17 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                     <User className="h-[18px] w-[18px]" />
                   </span>
                   <span className="text-left leading-tight">
-                    <span className="block text-[10px] font-medium text-ink-500">Account</span>
-                    <span className="block text-[12px] font-semibold text-ink-900">
-                      {user ? 'My Account' : 'Sign In'}
+                    <span
+                      data-bg-field="ui.accountCaption"
+                      className="block text-[10px] font-medium text-ink-500"
+                    >
+                      {ui.accountCaption}
+                    </span>
+                    <span
+                      data-bg-field={user ? 'ui.myAccount' : 'ui.signIn'}
+                      className="block text-[12px] font-semibold text-ink-900"
+                    >
+                      {user ? ui.myAccount : ui.signIn}
                     </span>
                   </span>
                 </Link>
@@ -517,9 +596,19 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                     )}
                   </span>
                   <span className="text-left leading-tight">
-                    <span className="block text-[10px] font-medium text-ink-500">Your cart</span>
-                    <span className="block text-[12px] font-semibold text-ink-900">
-                      {itemCount > 0 ? `Cart (${itemCount > 99 ? '99+' : itemCount})` : 'Cart'}
+                    <span
+                      data-bg-field="ui.cartCaption"
+                      className="block text-[10px] font-medium text-ink-500"
+                    >
+                      {ui.cartCaption}
+                    </span>
+                    <span
+                      data-bg-field="ui.cartLabel"
+                      className="block text-[12px] font-semibold text-ink-900"
+                    >
+                      {itemCount > 0
+                        ? `${ui.cartLabel} (${itemCount > 99 ? '99+' : itemCount})`
+                        : ui.cartLabel}
                     </span>
                   </span>
                   <AnimatePresence>
@@ -567,7 +656,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   }`}
                 >
                   <LayoutGrid className="h-4 w-4" />
-                  All Categories
+                  <span data-bg-field="ui.allCategories">{ui.allCategories}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-200 ${
                       categoriesOpen ? 'rotate-180' : ''
@@ -595,7 +684,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                             : 'text-ink-400 group-hover:text-brand-600'
                         }`}
                       />
-                      {cat.name}
+                      <span data-bg-ignore="true">{cat.name}</span>
                       {hasChildren && (
                         <ChevronDown
                           className={`h-3 w-3 transition-transform duration-200 ${
@@ -664,25 +753,35 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                     <div className="mx-4 max-h-[68vh] overflow-y-auto rounded-b-2xl border border-t-0 border-ink-100 bg-white p-5 shadow-[0_24px_50px_-24px_rgba(31,27,36,0.35)] sm:mx-6 sm:p-6 lg:mx-10">
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <p className="font-display text-[15px] font-bold text-ink-900">
-                            Browse all categories
+                          <p
+                            data-bg-field="ui.browseCategoriesTitle"
+                            className="font-display text-[15px] font-bold text-ink-900"
+                          >
+                            {ui.browseCategoriesTitle}
                           </p>
-                          <p className="text-[12px] text-ink-500">
-                            Find the right product by what you need it for.
+                          <p
+                            data-bg-field="ui.browseCategoriesSubtitle"
+                            className="text-[12px] text-ink-500"
+                          >
+                            {ui.browseCategoriesSubtitle}
                           </p>
                         </div>
                         <Link
                           href="/categories"
                           onClick={() => setCategoriesOpen(false)}
+                          data-bg-field="ui.viewAllCategories"
                           className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-600 hover:underline"
                         >
-                          View all categories
+                          {ui.viewAllCategories}
                           <ChevronRight className="h-3.5 w-3.5" />
                         </Link>
                       </div>
                       {shopCategories.length === 0 ? (
-                        <p className="rounded-xl bg-ink-50 px-4 py-6 text-center text-[13px] text-ink-500">
-                          Categories will appear here once they are added.
+                        <p
+                          data-bg-field="ui.categoriesEmptyText"
+                          className="rounded-xl bg-ink-50 px-4 py-6 text-center text-[13px] text-ink-500"
+                        >
+                          {ui.categoriesEmptyText}
                         </p>
                       ) : (
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -775,10 +874,14 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                           </span>
                           <div>
                             <p className="font-display text-[15px] font-bold text-ink-900">
-                              {openCategory.name}
+                              <span data-bg-ignore="true">{openCategory.name}</span>
                             </p>
                             <p className="max-w-xl text-[12px] leading-relaxed text-ink-500">
-                              {openCategory.description || 'Choose a subcategory to browse.'}
+                              {openCategory.description || (
+                                <span data-bg-field="ui.subcategoryEmptyText">
+                                  {ui.subcategoryEmptyText}
+                                </span>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -788,7 +891,8 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                             onClick={() => setOpenCategoryId(null)}
                             className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-1.5 text-[12px] font-semibold text-white transition-colors hover:bg-brand-700"
                           >
-                            View all {openCategory.name}
+                            <span data-bg-field="ui.viewAllPrefix">{ui.viewAllPrefix}</span>{' '}
+                            <span data-bg-ignore="true">{openCategory.name}</span>
                             <ChevronRight className="h-3.5 w-3.5" />
                           </Link>
                           <button
@@ -901,8 +1005,11 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                     <X className="h-5 w-5" />
                   </button>
                 </div>
-                <p className="relative mt-5 max-w-[250px] text-[12.5px] leading-relaxed text-white/70">
-                  Practical technology, clear Naira pricing and delivery across Nigeria.
+                <p
+                  data-bg-field="ui.mobileMenuIntro"
+                  className="relative mt-5 max-w-[250px] text-[12.5px] leading-relaxed text-white/70"
+                >
+                  {ui.mobileMenuIntro}
                 </p>
               </div>
 
@@ -936,7 +1043,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                         onClick={closeMobileMenu}
                         className="text-[12px] font-semibold text-brand-600"
                       >
-                        View all
+                        <span data-bg-field="ui.viewAllPrefix">{ui.viewAllPrefix}</span>
                       </Link>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -966,7 +1073,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                                 selected || isOpen ? 'text-brand-700' : 'text-ink-900'
                               }`}
                             >
-                              {cat.name}
+                              <span data-bg-ignore="true">{cat.name}</span>
                             </span>
                             {hasChildren && (
                               <ChevronDown
@@ -1021,7 +1128,8 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                                       onClick={closeMobileMenu}
                                       className="flex items-center justify-between rounded-lg px-2 py-2 text-[12px] font-semibold text-brand-700 transition-colors hover:bg-white"
                                     >
-                                      View all {cat.name}
+                                      <span data-bg-field="ui.viewAllPrefix">{ui.viewAllPrefix}</span>{' '}
+                                      <span data-bg-ignore="true">{cat.name}</span>
                                       <ChevronRight className="h-3.5 w-3.5" />
                                     </Link>
                                     <div className="mt-0.5 space-y-0.5">
@@ -1070,11 +1178,17 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                 )}
 
                 <div className="mt-6 rounded-xl border border-ink-100 bg-ink-50/70 p-4">
-                  <p className="font-display text-[13px] font-bold text-ink-900">
-                    Need a hand choosing?
+                  <p
+                    data-bg-field="ui.mobileHelpTitle"
+                    className="font-display text-[13px] font-bold text-ink-900"
+                  >
+                    {ui.mobileHelpTitle}
                   </p>
-                  <p className="mt-1 text-[12px] leading-relaxed text-ink-500">
-                    Confirm availability, compatibility or delivery before you order.
+                  <p
+                    data-bg-field="ui.mobileHelpBody"
+                    className="mt-1 text-[12px] leading-relaxed text-ink-500"
+                  >
+                    {ui.mobileHelpBody}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {whatsappHref && (
@@ -1086,7 +1200,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1FA855] px-3.5 text-[12px] font-semibold text-white"
                       >
                         <MessageCircle className="h-4 w-4" />
-                        WhatsApp
+                        <span data-bg-field="ui.whatsappLabel">{ui.whatsappLabel}</span>
                       </a>
                     )}
                     <Link
@@ -1094,7 +1208,7 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                       onClick={closeMobileMenu}
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3.5 text-[12px] font-semibold text-ink-900"
                     >
-                      Contact us
+                      <span data-bg-field="ui.contactLabel">{ui.contactLabel}</span>
                     </Link>
                   </div>
                 </div>
@@ -1118,6 +1232,15 @@ export function Header({ settings, navLinks = [], navUi, categories = [] }: Head
                   <Heart className="h-4 w-4 text-brand-600" />
                   <span data-bg-field="ui.wishlist">{ui.wishlist}</span>
                 </Link>
+                {user && (
+                  <Link
+                    href="/admin"
+                    onClick={closeMobileMenu}
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-ink-200 px-3 text-[12px] font-semibold text-ink-700"
+                  >
+                    <span data-bg-field="ui.admin">{ui.admin}</span>
+                  </Link>
+                )}
               </div>
             </motion.aside>
           </div>

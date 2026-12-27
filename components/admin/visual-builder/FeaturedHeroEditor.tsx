@@ -104,8 +104,8 @@ export function FeaturedHeroEditor({
           Featured items
         </h4>
         <p className="mt-0.5 text-[11.5px] leading-snug text-text-secondary">
-          Edit the hook text for each automatic featured slide. Leave a field blank to use
-          the automatic copy.
+          Fields show the copy currently live on the storefront. Edit any field to save an
+          override, or clear it to restore the automatic copy.
         </p>
       </div>
 
@@ -121,9 +121,17 @@ export function FeaturedHeroEditor({
           const hookPath = heroOverridePath(product.id, 'hook');
           const eyebrowPath = heroOverridePath(product.id, 'eyebrow');
           const subheadingPath = heroOverridePath(product.id, 'subheading');
-          const hookValue = String(getValueAtPath(content, hookPath) ?? '');
-          const eyebrowValue = String(getValueAtPath(content, eyebrowPath) ?? '');
-          const subheadingValue = String(getValueAtPath(content, subheadingPath) ?? '');
+          const rawHook = String(getValueAtPath(content, hookPath) ?? '');
+          const rawEyebrow = String(getValueAtPath(content, eyebrowPath) ?? '');
+          const rawSubheading = String(getValueAtPath(content, subheadingPath) ?? '');
+          // Show the copy that is actually rendered on the storefront as a real
+          // editable value (not an empty grey placeholder) so editors can click
+          // and rewrite the hero hook immediately.
+          const hookValue = rawHook.trim() ? rawHook : heroHook(product);
+          const eyebrowValue = rawEyebrow.trim() ? rawEyebrow : heroEyebrow(product);
+          const subheadingValue = rawSubheading.trim()
+            ? rawSubheading
+            : heroSubheading(product);
 
           return (
             <div
@@ -148,7 +156,7 @@ export function FeaturedHeroEditor({
                   type="text"
                   aria-label={`Featured item ${index + 1} hook headline`}
                   value={hookValue}
-                  placeholder={heroHook(product)}
+                  placeholder="Hero hook headline"
                   onChange={(e) => updateField(hookPath, e.target.value)}
                   className={inputClass}
                 />
@@ -160,7 +168,7 @@ export function FeaturedHeroEditor({
                   type="text"
                   aria-label={`Featured item ${index + 1} eyebrow`}
                   value={eyebrowValue}
-                  placeholder={heroEyebrow(product)}
+                  placeholder="Hero eyebrow"
                   onChange={(e) => updateField(eyebrowPath, e.target.value)}
                   className={inputClass}
                 />
@@ -176,7 +184,7 @@ export function FeaturedHeroEditor({
                   rows={2}
                   aria-label={`Featured item ${index + 1} subheading`}
                   value={subheadingValue}
-                  placeholder={heroSubheading(product)}
+                  placeholder="Hero subheading"
                   onChange={(e) => updateField(subheadingPath, e.target.value)}
                   className={textareaClass}
                 />

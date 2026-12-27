@@ -87,7 +87,7 @@ function StringListField({
         <p className="text-[11.5px] text-text-secondary">No items yet.</p>
       )}
       {items.map((item, index) => (
-        <div key={index} className="flex items-center gap-1.5">
+        <div key={index} data-field-path={`${field.path}.${index}`} className="flex items-center gap-1.5">
           <input
             type="text"
             aria-label={`${field.label} ${index + 1}`}
@@ -126,6 +126,7 @@ function TrustBadgesField({ field, content, onUpdate }: BuilderFieldProps) {
       {items.map((item, index) => (
         <div
           key={index}
+          data-field-path={`${field.path}.${index}.label`}
           className="rounded-lg border border-border-subtle bg-ink-50/40 p-2"
         >
           <div className="flex items-center gap-1.5">
@@ -200,7 +201,7 @@ function SolutionsField({ field, content, onUpdate }: BuilderFieldProps) {
               onClick={() => commit(items.filter((_, i) => i !== index))}
             />
           </div>
-          <div>
+          <div data-field-path={`${field.path}.${index}.audience`}>
             <MiniLabel>Audience label</MiniLabel>
             <input
               type="text"
@@ -209,7 +210,7 @@ function SolutionsField({ field, content, onUpdate }: BuilderFieldProps) {
               className={inputClass}
             />
           </div>
-          <div>
+          <div data-field-path={`${field.path}.${index}.title`}>
             <MiniLabel>Title</MiniLabel>
             <input
               type="text"
@@ -218,7 +219,7 @@ function SolutionsField({ field, content, onUpdate }: BuilderFieldProps) {
               className={inputClass}
             />
           </div>
-          <div>
+          <div data-field-path={`${field.path}.${index}.description`}>
             <MiniLabel>Description</MiniLabel>
             <textarea
               rows={2}
@@ -228,7 +229,7 @@ function SolutionsField({ field, content, onUpdate }: BuilderFieldProps) {
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <div>
+            <div data-field-path={`${field.path}.${index}.linkLabel`}>
               <MiniLabel>Link label</MiniLabel>
               <input
                 type="text"
@@ -237,7 +238,7 @@ function SolutionsField({ field, content, onUpdate }: BuilderFieldProps) {
                 className={inputClass}
               />
             </div>
-            <div>
+            <div data-field-path={`${field.path}.${index}.href`}>
               <MiniLabel>Link URL</MiniLabel>
               <input
                 type="text"
@@ -299,22 +300,26 @@ function WhyItemsField({ field, content, onUpdate }: BuilderFieldProps) {
               onClick={() => commit(items.filter((_, i) => i !== index))}
             />
           </div>
-          <input
-            type="text"
-            aria-label={`Reason ${index + 1} title`}
-            value={item.title}
-            placeholder="Reason title"
-            onChange={(e) => updateField(index, 'title', e.target.value)}
-            className={inputClass}
-          />
-          <textarea
-            rows={2}
-            aria-label={`Reason ${index + 1} body`}
-            value={item.body}
-            placeholder="Reason description"
-            onChange={(e) => updateField(index, 'body', e.target.value)}
-            className={textareaClass}
-          />
+          <div data-field-path={`${field.path}.${index}.title`}>
+            <input
+              type="text"
+              aria-label={`Reason ${index + 1} title`}
+              value={item.title}
+              placeholder="Reason title"
+              onChange={(e) => updateField(index, 'title', e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div data-field-path={`${field.path}.${index}.body`}>
+            <textarea
+              rows={2}
+              aria-label={`Reason ${index + 1} body`}
+              value={item.body}
+              placeholder="Reason description"
+              onChange={(e) => updateField(index, 'body', e.target.value)}
+              className={textareaClass}
+            />
+          </div>
         </div>
       ))}
       <AddButton

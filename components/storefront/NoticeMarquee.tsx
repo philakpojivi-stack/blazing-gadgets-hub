@@ -38,6 +38,7 @@ export function NoticeMarquee({
     <div
       role="marquee"
       aria-label={ariaLabel}
+      data-bg-ignore="true"
       className={`marquee-paused relative flex min-w-0 items-center overflow-hidden ${className}`}
     >
       {/* Decorative, continuously scrolling copy — hidden from screen readers. */}

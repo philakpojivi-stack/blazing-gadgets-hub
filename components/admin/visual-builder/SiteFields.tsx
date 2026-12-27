@@ -210,7 +210,7 @@ function StringListControl({ field, content, onUpdate }: InnerControlProps) {
     <div className="space-y-1.5">
       {items.length === 0 && <p className="text-[11.5px] text-text-secondary">No items yet.</p>}
       {items.map((item, index) => (
-        <div key={index} className="flex items-center gap-1.5">
+        <div key={index} data-field-path={`${field.path}.${index}`} className="flex items-center gap-1.5">
           <input
             type="text"
             aria-label={`${field.label} ${index + 1}`}
@@ -254,7 +254,7 @@ function LinkListControl({ field, content, onUpdate }: InnerControlProps) {
             />
           </div>
           <div className="space-y-1.5">
-            <div>
+            <div data-field-path={`${field.path}.${index}.label`}>
               <MiniLabel>Label</MiniLabel>
               <input
                 type="text"
@@ -272,7 +272,7 @@ function LinkListControl({ field, content, onUpdate }: InnerControlProps) {
                 className={inputClass}
               />
             </div>
-            <div>
+            <div data-field-path={`${field.path}.${index}.href`}>
               <MiniLabel>URL</MiniLabel>
               <input
                 type="text"

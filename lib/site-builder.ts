@@ -1053,10 +1053,18 @@ const POLICIES_SCHEMA = buildSchemaFromDefaults(DEFAULT_POLICIES_CONTENT as unkn
 });
 
 const NAVIGATION_SCHEMA = buildSchemaFromDefaults(DEFAULT_NAVIGATION_CONTENT as unknown as Record<string, unknown>, {
-  groupTitles: { links: 'Menu links', ui: 'Header & menu labels' },
+  groupTitles: {
+    links: 'Mobile & quick menu links',
+    primaryLinks: 'Desktop primary navigation',
+    ui: 'Header & menu labels',
+  },
   meta: {
     links: {
       itemLabel: 'Menu link',
+      addItem: { label: 'New link', href: '/products' },
+    },
+    primaryLinks: {
+      itemLabel: 'Primary link',
       addItem: { label: 'New link', href: '/products' },
     },
   },

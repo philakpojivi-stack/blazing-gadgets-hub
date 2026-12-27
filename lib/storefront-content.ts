@@ -30,6 +30,8 @@ export interface HeroFallbackContent {
   primaryHref: string;
   secondaryLabel: string;
   secondaryHref: string;
+  /** Button label on automatic hero slides built from featured products. */
+  productCtaLabel: string;
   highlights: string[];
   panelEyebrow: string;
   panelTitle: string;
@@ -127,7 +129,10 @@ export interface HomepageContent {
     title: string;
     subtitle: string;
     linkLabel: string;
+    emptyTitle: string;
     emptyText: string;
+    emptyCtaLabel: string;
+    emptyWhatsappLabel: string;
   };
   newArrivals: {
     eyebrow: string;
@@ -162,6 +167,9 @@ export interface HomepageContent {
     eyebrow: string;
     title: string;
     intro: string;
+    primaryLabel: string;
+    primaryHref: string;
+    whatsappLabel: string;
     items: WhyShopItem[];
   };
   testimonials: {
@@ -180,6 +188,9 @@ export interface HomepageContent {
     buttonText: string;
     successText: string;
     consentLabel: string;
+    mockupEyebrow: string;
+    mockupTitle: string;
+    mockupNote: string;
   };
   support: {
     eyebrow: string;
@@ -210,6 +221,7 @@ export interface FooterContent {
 
 export interface NavigationContent {
   links: NavLinkItem[];
+  primaryLinks: NavLinkItem[];
   ui: {
     viewAllCategories: string;
     shopByCategory: string;
@@ -217,6 +229,24 @@ export interface NavigationContent {
     myAccount: string;
     wishlist: string;
     admin: string;
+    allCategories: string;
+    searchPlaceholder: string;
+    searchButton: string;
+    savedLabel: string;
+    accountCaption: string;
+    cartCaption: string;
+    cartLabel: string;
+    trackOrder: string;
+    browseCategoriesTitle: string;
+    browseCategoriesSubtitle: string;
+    categoriesEmptyText: string;
+    subcategoryEmptyText: string;
+    viewAllPrefix: string;
+    mobileMenuIntro: string;
+    mobileHelpTitle: string;
+    mobileHelpBody: string;
+    whatsappLabel: string;
+    contactLabel: string;
   };
 }
 
@@ -290,6 +320,7 @@ export type PolicySlug = 'shipping' | 'returns' | 'warranty' | 'privacy' | 'term
 
 export interface PoliciesContent {
   sidebarTitle: string;
+  lastUpdatedLabel: string;
   support: {
     textBefore: string;
     linkLabel: string;
@@ -530,6 +561,7 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
     primaryHref: '/products',
     secondaryLabel: 'Browse categories',
     secondaryHref: '#categories',
+    productCtaLabel: 'Shop Now',
     highlights: ['Pay on delivery', 'Verified in-stock items', 'Doorstep delivery nationwide'],
     panelEyebrow: 'Shop by need',
     panelTitle: 'Everyday tech essentials',
@@ -564,7 +596,10 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
     subtitle:
       'A rotating preview of our hand-picked favourites - fresh featured picks refresh every 24 hours.',
     linkLabel: 'See All Products',
+    emptyTitle: 'Fresh stock is on the way',
     emptyText: 'Featured products will appear here as soon as they are published.',
+    emptyCtaLabel: 'Explore the whole shop',
+    emptyWhatsappLabel: 'Ask on WhatsApp',
   },
   newArrivals: {
     eyebrow: 'Just Landed',
@@ -636,6 +671,9 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
     title: 'Why Smart Shoppers Keep Coming Back',
     intro:
       'No hidden fees, no fake stock counts, no ‘sorry, it’s not available’ after you’ve paid. Just honest tech shopping, built for how Nigeria buys.',
+    primaryLabel: 'Contact Us',
+    primaryHref: '/contact',
+    whatsappLabel: 'WhatsApp us',
     items: [
       {
         title: 'No hidden fees ever',
@@ -680,6 +718,9 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
     successText: 'You’re in. Watch your inbox for new stock and price drops.',
     consentLabel:
       'Yes, email me new arrivals and price drops from Blazing Gadgets Hub. I can unsubscribe at any time.',
+    mockupEyebrow: 'Deals first',
+    mockupTitle: 'New stock & price drops',
+    mockupNote: 'One email. Zero spam.',
   },
   support: {
     eyebrow: 'We’ve got you',
@@ -741,6 +782,12 @@ export const DEFAULT_NAVIGATION_CONTENT: NavigationContent = {
     { label: 'About Us', href: '/about' },
     { label: 'Contact', href: '/contact' },
   ],
+  primaryLinks: [
+    { label: 'Home', href: '/' },
+    { label: 'Deals', href: '/deals' },
+    { label: 'Support', href: '/faq' },
+    { label: 'Contact Us', href: '/contact' },
+  ],
   ui: {
     viewAllCategories: 'View all categories',
     shopByCategory: 'Shop by Category',
@@ -748,6 +795,24 @@ export const DEFAULT_NAVIGATION_CONTENT: NavigationContent = {
     myAccount: 'My Account',
     wishlist: 'Wishlist',
     admin: 'Admin',
+    allCategories: 'All Categories',
+    searchPlaceholder: 'Search products, brands and categories',
+    searchButton: 'Search',
+    savedLabel: 'Saved',
+    accountCaption: 'Account',
+    cartCaption: 'Your cart',
+    cartLabel: 'Cart',
+    trackOrder: 'Track Order',
+    browseCategoriesTitle: 'Browse all categories',
+    browseCategoriesSubtitle: 'Find the right product by what you need it for.',
+    categoriesEmptyText: 'Categories will appear here once they are added.',
+    subcategoryEmptyText: 'Choose a subcategory to browse.',
+    viewAllPrefix: 'View all',
+    mobileMenuIntro: 'Practical technology, clear Naira pricing and delivery across Nigeria.',
+    mobileHelpTitle: 'Need a hand choosing?',
+    mobileHelpBody: 'Confirm availability, compatibility or delivery before you order.',
+    whatsappLabel: 'WhatsApp',
+    contactLabel: 'Contact us',
   },
 };
 
@@ -840,6 +905,7 @@ export const DEFAULT_CONTACT_CONTENT: ContactContent = {
 
 export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
   sidebarTitle: 'Policies',
+  lastUpdatedLabel: 'Last Updated:',
   support: {
     textBefore: 'Have a question about this policy?',
     linkLabel: 'Contact our support team',

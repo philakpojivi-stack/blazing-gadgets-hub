@@ -25,6 +25,9 @@ export function NavigationEditor() {
   const [links, setLinks] = useState<NavigationContent['links']>(
     DEFAULT_NAVIGATION_CONTENT.links
   );
+  const [primaryLinks, setPrimaryLinks] = useState<NavigationContent['primaryLinks']>(
+    DEFAULT_NAVIGATION_CONTENT.primaryLinks
+  );
   const [ui, setUi] = useState<NavigationContent['ui']>(DEFAULT_NAVIGATION_CONTENT.ui);
 
   useEffect(() => {
@@ -34,7 +37,8 @@ export function NavigationEditor() {
       if (!isSupabaseConfigured()) {
         if (active && draft) {
           setLinks(draft.links);
-          setUi(draft.ui);
+          setPrimaryLinks(draft.primaryLinks ?? DEFAULT_NAVIGATION_CONTENT.primaryLinks);
+          setUi({ ...DEFAULT_NAVIGATION_CONTENT.ui, ...draft.ui });
         }
         setLoading(false);
         return;
@@ -53,6 +57,7 @@ export function NavigationEditor() {
             draft ?? data?.content ?? null
           );
           setLinks(merged.links);
+          setPrimaryLinks(merged.primaryLinks);
           setUi(merged.ui);
         }
       } catch (err) {
@@ -63,7 +68,8 @@ export function NavigationEditor() {
           );
           if (draft) {
             setLinks(draft.links);
-            setUi(draft.ui);
+            setPrimaryLinks(draft.primaryLinks ?? DEFAULT_NAVIGATION_CONTENT.primaryLinks);
+            setUi({ ...DEFAULT_NAVIGATION_CONTENT.ui, ...draft.ui });
           }
         }
       } finally {
@@ -82,9 +88,18 @@ export function NavigationEditor() {
     );
   };
 
+  const updatePrimaryLink = (
+    index: number,
+    patch: Partial<{ label: string; href: string }>
+  ) => {
+    setPrimaryLinks((prev) =>
+      prev.map((link, idx) => (idx === index ? { ...link, ...patch } : link))
+    );
+  };
+
   const navigationContent = useMemo<NavigationContent>(
-    () => ({ links, ui }),
-    [links, ui]
+    () => ({ links, primaryLinks, ui }),
+    [links, primaryLinks, ui]
   );
 
   const auto = useAutoSave<NavigationContent>({
@@ -142,7 +157,65 @@ export function NavigationEditor() {
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-display text-[18px] font-bold text-text-primary">Navigation Links</h3>
+        <div>
+          <h3 className="font-display text-[18px] font-bold text-text-primary">
+            Desktop Primary Links
+          </h3>
+          <p className="text-[12px] text-text-secondary">
+            The main row of links shown beside the logo on large screens.
+          </p>
+        </div>
+        {primaryLinks.length === 0 && (
+          <p className="text-[13px] text-text-secondary">
+            No primary links. Add one below.
+          </p>
+        )}
+        {primaryLinks.map((link, idx) => (
+          <div key={idx} className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+            <div className="sm:w-56">
+              <Input
+                label="Link Label"
+                value={link.label}
+                onChange={(e) => updatePrimaryLink(idx, { label: e.target.value })}
+              />
+            </div>
+            <div className="flex-1">
+              <Input
+                label="Link URL"
+                value={link.href}
+                onChange={(e) => updatePrimaryLink(idx, { href: e.target.value })}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setPrimaryLinks((prev) => prev.filter((_, i) => i !== idx))}
+              className="h-11 px-3 rounded-lg border border-border-subtle text-text-secondary hover:text-destructive hover:border-destructive/40 cursor-pointer inline-flex items-center justify-center"
+              title="Remove link"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() =>
+            setPrimaryLinks((prev) => [...prev, { label: 'New Link', href: '/products' }])
+          }
+          className="text-[13px] font-medium text-royal_purple hover:underline cursor-pointer inline-flex items-center gap-1"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add primary link
+        </button>
+      </div>
+
+      <div className="space-y-3 pt-5 border-t border-border-subtle">
+        <div>
+          <h3 className="font-display text-[18px] font-bold text-text-primary">
+            Mobile &amp; Quick Links
+          </h3>
+          <p className="text-[12px] text-text-secondary">
+            Shown in the mobile menu drawer and the announcement-bar quick links.
+          </p>
+        </div>
         {links.length === 0 && (
           <p className="text-[13px] text-text-secondary">
             No navigation links. Add one below.

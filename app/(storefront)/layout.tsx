@@ -33,6 +33,7 @@ export default async function StorefrontLayout({
       <Header
         settings={settings}
         navLinks={navigation.links}
+        primaryLinks={navigation.primaryLinks}
         navUi={navigation.ui}
         categories={categories}
       />

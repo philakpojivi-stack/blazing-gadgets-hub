@@ -52,6 +52,11 @@ export const BUILDER_SECTION_SCHEMAS: Record<HomepageSectionId, BuilderSectionSc
         ],
       },
       {
+        title: 'Featured item button',
+        hint: 'Button label shown on the automatic hero slides built from featured products.',
+        fields: [{ path: 'hero.productCtaLabel', label: 'Button label' }],
+      },
+      {
         title: 'Secondary button',
         hint: 'The outlined button beside the primary hero button.',
         fields: [
@@ -91,13 +96,19 @@ export const BUILDER_SECTION_SCHEMAS: Record<HomepageSectionId, BuilderSectionSc
           { path: 'featured.eyebrow', label: 'Eyebrow' },
           { path: 'featured.title', label: 'Title' },
           { path: 'featured.subtitle', label: 'Subtitle', kind: 'textarea', rows: 2 },
+          { path: 'featured.linkLabel', label: 'View all button label' },
         ],
       },
       {
         title: 'Empty state',
         hint: 'Only shown when the entire catalogue has no products yet.',
         collapsible: true,
-        fields: [{ path: 'featured.emptyText', label: 'Empty state text', kind: 'textarea', rows: 2 }],
+        fields: [
+          { path: 'featured.emptyTitle', label: 'Empty state title' },
+          { path: 'featured.emptyText', label: 'Empty state text', kind: 'textarea', rows: 2 },
+          { path: 'featured.emptyCtaLabel', label: 'Shop button label' },
+          { path: 'featured.emptyWhatsappLabel', label: 'WhatsApp button label' },
+        ],
       },
     ],
   },
@@ -188,11 +199,14 @@ export const BUILDER_SECTION_SCHEMAS: Record<HomepageSectionId, BuilderSectionSc
   whyShop: {
     groups: [
       {
-        title: 'Section heading',
+        title: 'Section heading & buttons',
         fields: [
           { path: 'whyShop.eyebrow', label: 'Eyebrow' },
           { path: 'whyShop.title', label: 'Title' },
           { path: 'whyShop.intro', label: 'Intro text', kind: 'textarea', rows: 3 },
+          { path: 'whyShop.primaryLabel', label: 'Primary button label' },
+          { path: 'whyShop.primaryHref', label: 'Primary button link', kind: 'url' },
+          { path: 'whyShop.whatsappLabel', label: 'WhatsApp button label' },
         ],
       },
       {
@@ -238,6 +252,16 @@ export const BUILDER_SECTION_SCHEMAS: Record<HomepageSectionId, BuilderSectionSc
           { path: 'newsletter.buttonText', label: 'Button label' },
           { path: 'newsletter.consentLabel', label: 'Consent label', kind: 'textarea', rows: 2 },
           { path: 'newsletter.successText', label: 'Success message' },
+        ],
+      },
+      {
+        title: 'Email preview card copy',
+        hint: 'Small text inside the decorative email illustration beside the signup form.',
+        collapsible: true,
+        fields: [
+          { path: 'newsletter.mockupEyebrow', label: 'Preview eyebrow' },
+          { path: 'newsletter.mockupTitle', label: 'Preview title' },
+          { path: 'newsletter.mockupNote', label: 'Preview note' },
         ],
       },
     ],

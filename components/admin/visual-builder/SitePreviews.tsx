@@ -192,10 +192,7 @@ export function AboutPreview({ content }: { content: AboutContent }) {
           />
         </div>
       ) : (
-        <div
-          data-bg-field="image_url"
-          className="flex aspect-[16/7] w-full items-center justify-center rounded-2xl border border-dashed border-border-subtle bg-soft_lavender_grey text-[13px] text-text-secondary"
-        >
+        <div className="flex aspect-[16/7] w-full items-center justify-center rounded-2xl border border-dashed border-border-subtle bg-soft_lavender_grey text-[13px] text-text-secondary">
           <span data-bg-field="image_alt">
             {content.image_alt || 'Add a hero image URL in the inspector'}
           </span>
@@ -304,11 +301,16 @@ export function PoliciesPreview({
   return (
     <div className="mx-auto max-w-container px-5 py-10 sm:px-6 lg:px-10 lg:py-16">
       <nav aria-label="Breadcrumb" className="mb-5 text-[12px] text-text-secondary">
-        <Link href="/" className="hover:text-royal_purple">
+        <Link href="/" data-bg-ignore="true" className="hover:text-royal_purple">
           Home
         </Link>
-        <span className="mx-1.5">/</span>
-        <span className="font-medium text-text-primary">{policy.title}</span>
+        <span data-bg-ignore="true" className="mx-1.5">/</span>
+        <span
+          data-bg-field={`${slug}.title`}
+          className="font-medium text-text-primary"
+        >
+          {policy.title}
+        </span>
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
@@ -324,13 +326,14 @@ export function PoliciesPreview({
               {POLICY_SLUGS.map((item) => (
                 <span
                   key={item}
+                  data-bg-field={`${item}.title`}
                   className={`rounded-lg px-3 py-2 text-[14px] font-medium ${
                     item === slug
                       ? 'bg-royal_purple text-white'
                       : 'text-text-secondary'
                   }`}
                 >
-                  {policy.title && item === slug ? POLICY_LABELS[item] : POLICY_LABELS[item]}
+                  {content[item]?.title || POLICY_LABELS[item]}
                 </span>
               ))}
             </div>
@@ -340,7 +343,9 @@ export function PoliciesPreview({
         <article className="min-w-0 max-w-3xl lg:col-span-9">
           <div className="mb-8 space-y-2 border-b border-border-subtle pb-6">
             <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-royal_purple">
-              Last Updated:{' '}
+              <span data-bg-field="lastUpdatedLabel">
+                {content.lastUpdatedLabel || 'Last Updated:'}
+              </span>{' '}
               <span data-bg-field={`${slug}.updated`}>{policy.updated}</span>
             </p>
             <h1
@@ -379,7 +384,7 @@ export function PoliciesPreview({
               {content.support?.linkLabel || 'Contact our support team'}
             </span>
             <span data-bg-field="support.textAfter">{content.support?.textAfter}</span>
-            <span className="sr-only">{content.support?.linkHref}</span>
+            <span className="sr-only" data-bg-ignore="true">{content.support?.linkHref}</span>
           </div>
         </article>
       </div>
@@ -391,70 +396,117 @@ export function PoliciesPreview({
 /* Navigation preview                                                         */
 /* -------------------------------------------------------------------------- */
 
+const NAV_UI_LABELS: Record<string, string> = {
+  viewAllCategories: 'View all categories label',
+  shopByCategory: 'Shop by category label',
+  signIn: 'Sign in label',
+  myAccount: 'My account label',
+  wishlist: 'Wishlist label',
+  admin: 'Admin label',
+  allCategories: 'All categories button label',
+  searchPlaceholder: 'Search placeholder',
+  searchButton: 'Search button label',
+  savedLabel: 'Saved caption',
+  accountCaption: 'Account caption',
+  cartCaption: 'Cart caption',
+  cartLabel: 'Cart label',
+  trackOrder: 'Track order label',
+  browseCategoriesTitle: 'Browse categories heading',
+  browseCategoriesSubtitle: 'Browse categories subtitle',
+  categoriesEmptyText: 'Categories empty state',
+  subcategoryEmptyText: 'Subcategory empty state',
+  viewAllPrefix: 'View all prefix',
+  mobileMenuIntro: 'Mobile menu intro',
+  mobileHelpTitle: 'Mobile help heading',
+  mobileHelpBody: 'Mobile help body',
+  whatsappLabel: 'WhatsApp button label',
+  contactLabel: 'Contact button label',
+};
+
+function NavLinkPreviewList({
+  items,
+  base,
+}: {
+  items: NavigationContent['links'];
+  base: 'links' | 'primaryLinks';
+}) {
+  if (items.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-border-subtle px-3 py-4 text-center text-[12.5px] text-text-secondary">
+        No links yet — click “Add” in the inspector.
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-2">
+      {items.map((link, idx) => (
+        <li
+          key={idx}
+          className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-ink-50/40 px-3 py-2.5"
+        >
+          <span
+            data-bg-field={`${base}.${idx}.label`}
+            className="text-[13px] font-semibold text-text-primary"
+          >
+            {link.label || 'Untitled link'}
+          </span>
+          <span
+            data-bg-field={`${base}.${idx}.href`}
+            className="truncate text-[12px] text-text-secondary"
+          >
+            {link.href || '/products'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function NavigationPreview({ content }: { content: NavigationContent }) {
-  const uiLabels: Array<{ key: keyof NavigationContent['ui']; label: string }> = [
-    { key: 'viewAllCategories', label: 'View all categories label' },
-    { key: 'shopByCategory', label: 'Shop by category label' },
-    { key: 'signIn', label: 'Sign in label' },
-    { key: 'myAccount', label: 'My account label' },
-    { key: 'wishlist', label: 'Wishlist label' },
-    { key: 'admin', label: 'Admin label' },
-  ];
+  const uiKeys = Object.keys(content.ui) as Array<keyof NavigationContent['ui']>;
   return (
     <div className="mx-auto max-w-container px-5 py-10 sm:px-6 lg:px-10">
       <PreviewNote>Header menu preview</PreviewNote>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-1 font-display text-[17px] font-bold text-text-primary">
-            Menu links
+            Desktop primary navigation
           </h2>
           <p className="mb-4 text-[12.5px] leading-relaxed text-text-secondary">
-            Shown in the mobile menu and the announcement-bar quick links. The Home, Shop and
-            Categories labels are fixed in the header navigation.
+            Shown in the main desktop navigation bar. Edit labels or URLs in the inspector.
           </p>
-          <ul className="space-y-2">
-            {content.links.map((link, idx) => (
-              <li
-                key={idx}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-ink-50/40 px-3 py-2.5"
-              >
-                <span
-                  data-bg-field={`links.${idx}.label`}
-                  className="text-[13px] font-semibold text-text-primary"
-                >
-                  {link.label || 'Untitled link'}
-                </span>
-                <span
-                  data-bg-field={`links.${idx}.href`}
-                  className="truncate text-[12px] text-text-secondary"
-                >
-                  {link.href || '/products'}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <NavLinkPreviewList items={content.primaryLinks || []} base="primaryLinks" />
         </Card>
         <Card>
+          <h2 className="mb-1 font-display text-[17px] font-bold text-text-primary">
+            Mobile &amp; quick menu links
+          </h2>
+          <p className="mb-4 text-[12.5px] leading-relaxed text-text-secondary">
+            Shown in the mobile menu drawer and the announcement-bar quick links.
+          </p>
+          <NavLinkPreviewList items={content.links || []} base="links" />
+        </Card>
+        <Card className="lg:col-span-2">
           <h2 className="mb-1 font-display text-[17px] font-bold text-text-primary">
             Header labels
           </h2>
           <p className="mb-4 text-[12.5px] leading-relaxed text-text-secondary">
-            Button and menu labels used across the storefront header.
+            Button, search and menu labels used across the storefront header.
           </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {uiLabels.map((item) => (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {uiKeys.map((key) => (
               <div
-                key={item.key}
+                key={key}
                 className="rounded-xl border border-border-subtle bg-ink-50/40 px-3 py-2.5"
               >
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-text-secondary">
-                  {item.label}
+                  {NAV_UI_LABELS[key] || key}
                 </p>
                 <p
-                  data-bg-field={`ui.${item.key}`}
-                  className="mt-0.5 text-[13px] font-semibold text-text-primary"
+                  data-bg-field={`ui.${key}`}
+                  className="mt-0.5 whitespace-pre-line break-words text-[13px] font-semibold text-text-primary"
                 >
-                  {content.ui[item.key]}
+                  {content.ui[key]}
                 </p>
               </div>
             ))}
@@ -473,10 +525,12 @@ function PreviewInput({
   label,
   field,
   placeholder,
+  placeholderField,
 }: {
   label: string;
   field: string;
   placeholder?: string;
+  placeholderField: string;
 }) {
   return (
     <div>
@@ -484,7 +538,7 @@ function PreviewInput({
         <span data-bg-field={field}>{label}</span>
       </label>
       <div className="flex h-12 items-center rounded-xl border border-border-subtle bg-white px-4 text-[14px] text-text-secondary/70">
-        <span data-bg-field={placeholder}>{placeholder}</span>
+        <span data-bg-field={placeholderField}>{placeholder}</span>
       </div>
     </div>
   );
@@ -560,11 +614,13 @@ export function OrderPreview({ content }: { content: OrderContent }) {
             label={content.lookupOrderLabel}
             field="lookupOrderLabel"
             placeholder={content.lookupOrderPlaceholder}
+            placeholderField="lookupOrderPlaceholder"
           />
           <PreviewInput
             label={content.lookupEmailLabel}
             field="lookupEmailLabel"
             placeholder={content.lookupEmailPlaceholder}
+            placeholderField="lookupEmailPlaceholder"
           />
           <p className="text-[12.5px] text-destructive">
             <span data-bg-field="lookupNotFoundError">{content.lookupNotFoundError}</span>
@@ -607,17 +663,20 @@ export function OrderPreview({ content }: { content: OrderContent }) {
               label={content.bankPayerLabel}
               field="bankPayerLabel"
               placeholder={content.bankPayerPlaceholder}
+              placeholderField="bankPayerPlaceholder"
             />
             <PreviewInput
               label={content.bankRefLabel}
               field="bankRefLabel"
               placeholder={content.bankRefPlaceholder}
+              placeholderField="bankRefPlaceholder"
             />
           </div>
           <PreviewInput
             label={content.bankProofLabel}
             field="bankProofLabel"
             placeholder={content.bankProofPlaceholder}
+            placeholderField="bankProofPlaceholder"
           />
           <p
             data-bg-field="bankProofNote"
@@ -629,6 +688,7 @@ export function OrderPreview({ content }: { content: OrderContent }) {
             label={content.bankNoteLabel}
             field="bankNoteLabel"
             placeholder={content.bankNotePlaceholder}
+            placeholderField="bankNotePlaceholder"
           />
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex h-10 items-center rounded-lg bg-royal_purple px-4 text-[13px] font-semibold text-white">

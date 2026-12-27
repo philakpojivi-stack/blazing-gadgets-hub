@@ -207,7 +207,7 @@ function buildHeroItems(
         subheading: override?.subheading?.trim() || heroSubheading(product),
         image_url: product.images?.[0]?.image_url || null,
         image_alt: product.title,
-        cta_text: 'Shop Now',
+        cta_text: content.hero.productCtaLabel || 'Shop Now',
         cta_link: `/products/${product.slug}`,
         secondary_cta_text: content.hero.secondaryLabel,
         secondary_cta_link: content.hero.secondaryHref || '#categories',
@@ -363,14 +363,10 @@ export function HomeClient({
                   eyebrow={content.featured.eyebrow}
                   title={content.featured.title}
                   subtitle={content.featured.subtitle}
-                  linkLabel={
-                    featured.length > FEATURED_PREVIEW_LIMIT
-                      ? `View all ${featured.length} featured`
-                      : 'View all featured'
-                  }
+                  linkLabel={content.featured.linkLabel}
                   linkHref="/featured"
                   fieldBase="featured"
-                  linkField={null}
+                  linkField="featured.linkLabel"
                 />
               <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 lg:gap-5">
                 {featuredPreview.map((product, idx) => (
@@ -388,9 +384,10 @@ export function HomeClient({
                 <div className="mt-6 flex justify-center sm:mt-8">
                   <Link
                     href="/featured"
+                    data-bg-field="featured.linkLabel"
                     className="group inline-flex h-11 items-center gap-2 rounded-lg border border-ink-200 bg-white px-5 text-[13px] font-semibold text-ink-900 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:text-brand-700"
                   >
-                    View all {featured.length} featured products
+                    {content.featured.linkLabel}
                     <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </Link>
                 </div>
@@ -741,8 +738,11 @@ export function HomeClient({
                 <Package className="h-7 w-7" />
               </span>
               <div>
-                <p className="font-display text-[18px] font-bold text-ink-900">
-                  Fresh stock is on the way
+                <p
+                  data-bg-field="featured.emptyTitle"
+                  className="font-display text-[18px] font-bold text-ink-900"
+                >
+                  {content.featured.emptyTitle}
                 </p>
                 <p
                   data-bg-field="featured.emptyText"
@@ -754,9 +754,10 @@ export function HomeClient({
               <div className="flex flex-wrap justify-center gap-2.5">
                 <Link
                   href="/products"
+                  data-bg-field="featured.emptyCtaLabel"
                   className="btn-glow inline-flex h-11 items-center gap-2 rounded-lg bg-brand-600 px-5 text-[13px] font-semibold text-white"
                 >
-                  {content.shopLinkLabel}
+                  {content.featured.emptyCtaLabel}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 {whatsappHref && (
@@ -764,10 +765,11 @@ export function HomeClient({
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-bg-field="featured.emptyWhatsappLabel"
                     className="inline-flex h-11 items-center gap-2 rounded-lg border border-ink-200 bg-white px-5 text-[13px] font-semibold text-ink-900"
                   >
                     <MessageCircle className="h-4 w-4 text-brand-600" />
-                    Ask on WhatsApp
+                    {content.featured.emptyWhatsappLabel}
                   </a>
                 )}
               </div>
@@ -804,10 +806,11 @@ export function HomeClient({
               </p>
               <div className="mt-5 flex flex-wrap gap-2.5">
                 <Link
-                  href={content.support.primaryHref || '/contact'}
+                  href={content.whyShop.primaryHref || '/contact'}
+                  data-bg-field="whyShop.primaryLabel"
                   className="btn-glow ripple-effect group inline-flex h-11 items-center gap-2 rounded-lg bg-ink-900 px-5 text-[13px] font-semibold text-white transition-colors hover:bg-brand-600"
                 >
-                  {content.support.primaryLabel}
+                  {content.whyShop.primaryLabel}
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Link>
                 {whatsappHref && (
@@ -815,10 +818,11 @@ export function HomeClient({
                     href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
+                    data-bg-field="whyShop.whatsappLabel"
                     className="inline-flex h-11 items-center gap-2 rounded-lg border border-ink-200 bg-white px-5 text-[13px] font-semibold text-ink-900 transition-colors hover:border-brand-300 hover:text-brand-700"
                   >
                     <MessageCircle className="h-4 w-4 text-brand-600" />
-                    WhatsApp us
+                    {content.whyShop.whatsappLabel}
                   </a>
                 )}
               </div>
@@ -1007,8 +1011,11 @@ export function HomeClient({
               <div className="relative mx-auto hidden h-[180px] w-[230px] lg:block" aria-hidden="true">
                 <div className="hero-float absolute left-1/2 top-1/2 flex h-[140px] w-[196px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-ink-100 bg-white p-4 shadow-[0_28px_50px_-24px_rgba(91,46,145,0.3)] [transform:translate(-50%,-50%)_rotate(-5deg)]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-brand-600">
-                      Deals first
+                    <span
+                      data-bg-field="newsletter.mockupEyebrow"
+                      className="text-[9px] font-bold uppercase tracking-[0.16em] text-brand-600"
+                    >
+                      {content.newsletter.mockupEyebrow}
                     </span>
                     <Sparkles className="h-3.5 w-3.5 text-brand-500" />
                   </div>
@@ -1017,10 +1024,18 @@ export function HomeClient({
                       <Mail className="h-5 w-5" />
                     </span>
                     <div>
-                      <p className="font-display text-[12.5px] font-bold leading-tight text-ink-900">
-                        New stock &amp; price drops
+                      <p
+                        data-bg-field="newsletter.mockupTitle"
+                        className="font-display text-[12.5px] font-bold leading-tight text-ink-900"
+                      >
+                        {content.newsletter.mockupTitle}
                       </p>
-                      <p className="mt-0.5 text-[10px] text-ink-500">One email. Zero spam.</p>
+                      <p
+                        data-bg-field="newsletter.mockupNote"
+                        className="mt-0.5 text-[10px] text-ink-500"
+                      >
+                        {content.newsletter.mockupNote}
+                      </p>
                     </div>
                   </div>
                   <div className="mt-4 h-2 w-2/3 rounded-full bg-ink-100" />

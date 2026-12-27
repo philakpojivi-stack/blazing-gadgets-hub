@@ -91,7 +91,15 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
 
   /* ---------- pointer drag / swipe ---------- */
   const onPointerDown = (e: React.PointerEvent) => {
-    if (count <= 1 || e.pointerType === 'mouse' && e.button !== 0) return;
+    if (count <= 1 || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // Let visitors highlight/copy hero text with a mouse; swiping still works
+    // on touch screens and dragging the product image still moves the slider.
+    if (
+      e.pointerType === 'mouse' &&
+      (e.target as HTMLElement | null)?.closest('h1, p, a, button, ul, li')
+    ) {
+      return;
+    }
     dragStartX.current = e.clientX;
     draggedRef.current = false;
     setIsDragging(true);
@@ -157,7 +165,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
           {/* ---------- Sliding track ---------- */}
           <div
             ref={trackRef}
-            className="relative flex cursor-grab select-none touch-pan-y active:cursor-grabbing"
+            className="relative flex cursor-grab touch-pan-y active:cursor-grabbing"
             style={{
               transform: trackTransform,
               transition: isDragging ? 'none' : 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -173,8 +181,12 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
           >
             {safeSlides.map((slide, i) => {
               const active = i === index;
-              const fallbackField = (name: string) =>
-                slide.source === 'fallback' ? `hero.${name}` : undefined;
+              const primaryField =
+                slide.source === 'fallback'
+                  ? 'hero.primaryLabel'
+                  : slide.source === 'product'
+                    ? 'hero.productCtaLabel'
+                    : undefined;
               const eyebrowField =
                 slide.source === 'fallback' ? 'hero.eyebrow' : slide.fieldPaths?.eyebrow;
               const headingField =
@@ -238,7 +250,7 @@ export function HeroSlider({ slides, highlights = [] }: HeroSliderProps) {
                         <Link
                           href={slide.cta_link || '/products'}
                           tabIndex={active ? 0 : -1}
-                          data-bg-field={fallbackField('primaryLabel')}
+                          data-bg-field={primaryField}
                           className="btn-glow ripple-effect group inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-brand-600 px-6 text-[13.5px] font-semibold text-white transition-colors hover:bg-brand-700 sm:h-12 sm:px-7 sm:text-[14px]"
                         >
                           {slide.cta_text || 'Shop Now'}
