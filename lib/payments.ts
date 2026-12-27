@@ -35,6 +35,7 @@ export async function initializePaystackTransaction(params: {
       currency: 'NGN',
       reference: params.reference,
       callback_url: params.callbackUrl,
+      channels: ['card'],
       metadata: params.metadata || {},
     }),
     cache: 'no-store',

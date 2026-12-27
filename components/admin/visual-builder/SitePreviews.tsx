@@ -885,7 +885,7 @@ function SettingsRow({
 
 export function SettingsPreview({ settings }: { settings: SiteSettings }) {
   const enabledPayments = [
-    settings.paystack_enabled !== false && 'Paystack',
+    settings.paystack_enabled !== false && 'Card / Debit Card (Paystack)',
     settings.flutterwave_enabled !== false && 'Flutterwave',
     settings.bank_transfer_enabled !== false && 'Bank transfer',
     settings.pay_on_delivery_enabled !== false && 'Pay on delivery',
@@ -1065,7 +1065,7 @@ export function SettingsPreview({ settings }: { settings: SiteSettings }) {
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      ['paystack_enabled', 'Paystack', settings.paystack_enabled !== false],
+                      ['paystack_enabled', 'Card / Debit Card (Paystack)', settings.paystack_enabled !== false],
                       ['flutterwave_enabled', 'Flutterwave', settings.flutterwave_enabled !== false],
                       ['bank_transfer_enabled', 'Bank transfer', settings.bank_transfer_enabled !== false],
                       ['pay_on_delivery_enabled', 'Pay on delivery', settings.pay_on_delivery_enabled !== false],

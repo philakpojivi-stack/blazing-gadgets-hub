@@ -385,7 +385,10 @@ export default function AdminSettingsPage() {
 
         {integration && (
           <div className="flex flex-wrap gap-2">
-            <StatusBadge ok={integration.paystackConfigured} label="Paystack API keys" />
+            <StatusBadge
+              ok={integration.paystackConfigured}
+              label="Paystack card payments (PAYSTACK_SECRET_KEY)"
+            />
             <StatusBadge
               ok={integration.flutterwaveConfigured}
               label="Flutterwave API keys"
@@ -410,8 +413,8 @@ export default function AdminSettingsPage() {
           <Toggle
             checked={settings.paystack_enabled !== false}
             onChange={(v) => setSettings({ ...settings, paystack_enabled: v })}
-            label="Enable Paystack"
-            description="Cards, bank, USSD via Paystack (requires server keys)."
+            label="Enable Card / Debit Card (Paystack)"
+            description="Debit and credit card payments via Paystack. Requires PAYSTACK_SECRET_KEY in server environment variables."
           />
           <Toggle
             checked={settings.flutterwave_enabled !== false}

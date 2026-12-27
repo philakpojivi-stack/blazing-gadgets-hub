@@ -64,7 +64,7 @@ interface CheckoutClientProps {
 }
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
-  paystack: 'Paystack',
+  paystack: 'Card / Debit Card (Paystack)',
   flutterwave: 'Flutterwave',
   bank_transfer: 'Bank Transfer',
   pay_on_delivery: 'Pay on Delivery',
@@ -865,7 +865,7 @@ export function CheckoutClient({
                             </span>
                             <span className="block text-[12px] text-text-secondary mt-0.5 leading-relaxed">
                               {method === 'paystack' &&
-                                'Pay securely with card, bank or USSD on Paystack. You will be redirected to complete payment.'}
+                                'Pay securely with your debit or credit card via Paystack. You will be redirected to Paystack to complete payment.'}
                               {method === 'flutterwave' &&
                                 'Pay securely with card, bank transfer or USSD on Flutterwave. You will be redirected to complete payment.'}
                               {method === 'bank_transfer' &&

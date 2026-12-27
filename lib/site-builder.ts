@@ -1156,7 +1156,7 @@ const SETTINGS_SCHEMA: SitePageSchema = {
       title: 'Payment methods',
       hint: 'Toggle which payment options customers can choose at checkout.',
       fields: [
-        { path: 'paystack_enabled', label: 'Enable Paystack', kind: 'boolean' },
+        { path: 'paystack_enabled', label: 'Enable Card / Debit Card (Paystack)', kind: 'boolean' },
         { path: 'flutterwave_enabled', label: 'Enable Flutterwave', kind: 'boolean' },
         { path: 'bank_transfer_enabled', label: 'Enable bank transfer', kind: 'boolean' },
         { path: 'pay_on_delivery_enabled', label: 'Enable pay on delivery', kind: 'boolean' },
