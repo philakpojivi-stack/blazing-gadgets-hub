@@ -910,7 +910,8 @@ export function PdpClient({
                     </div>
                   </div>
                   <p className="mt-2 text-[11.5px] leading-relaxed text-text-secondary">
-                    Pickup in Lagos is free. Your exact delivery fee is confirmed at checkout.
+                    Door delivery is available nationwide. Your exact delivery fee is confirmed at
+                    checkout.
                   </p>
                 </>
               )}

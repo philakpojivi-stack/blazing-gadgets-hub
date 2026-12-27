@@ -110,8 +110,7 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                 Door Delivery Rates by Location
               </h2>
               <p className="mb-4 text-[14px] leading-relaxed text-text-secondary">
-                Door delivery is charged once per order based on your delivery state. Pickup in
-                Lagos is free.
+                Door delivery is charged once per order based on your delivery state.
               </p>
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
                 <table className="w-full min-w-[480px] text-left text-[13.5px]">
@@ -145,16 +144,6 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                         </td>
                       </tr>
                     ))}
-                    <tr className="border-t border-border-subtle">
-                      <th scope="row" className="px-4 py-3 font-semibold text-text-primary">
-                        Pickup (Lagos)
-                      </th>
-                      <td className="px-4 py-3 font-semibold text-success">Free</td>
-                      <td className="px-4 py-3 text-text-secondary">
-                        Confirmed after order review
-                      </td>
-                      <td className="px-4 py-3 text-text-secondary">—</td>
-                    </tr>
                   </tbody>
                 </table>
               </div>

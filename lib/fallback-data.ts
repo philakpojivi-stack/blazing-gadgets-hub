@@ -474,7 +474,7 @@ export const DEFAULT_SOCIAL_POSTS: SocialPost[] = [];
 
 /**
  * Regional door delivery rates (see lib/delivery-zones.ts).
- * Keep names aligned with DELIVERY_ZONES and migration 017.
+ * Keep names aligned with DELIVERY_ZONES and migration 034.
  */
 export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = [
   {
@@ -482,7 +482,7 @@ export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = [
     name: 'Lagos Delivery',
     description:
       'Door delivery within Lagos. Final delivery cost may be confirmed for special locations.',
-    price: 1600,
+    price: 2500,
     estimated_delivery: '1–2 business days after order confirmation',
     free_shipping_threshold: null,
     is_active: true,
@@ -509,15 +509,5 @@ export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = [
     free_shipping_threshold: null,
     is_active: true,
     sort_order: 2,
-  },
-  {
-    id: 'ship-pickup',
-    name: 'Pickup (Lagos)',
-    description: 'Pickup arrangement at our Lagos pickup point, confirmed by our team after order review.',
-    price: 0,
-    estimated_delivery: 'Pickup details confirmed after order review',
-    free_shipping_threshold: null,
-    is_active: true,
-    sort_order: 3,
   },
 ];

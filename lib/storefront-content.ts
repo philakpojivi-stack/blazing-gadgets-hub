@@ -868,7 +868,7 @@ export const DEFAULT_FAQ_CONTENT: FaqContent = {
     },
     {
       q: 'How much does delivery cost?',
-      a: 'Door delivery costs ₦1,600 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Pickup in Lagos is free. Delivery fees apply to every door-delivery order, whatever the cart value. Choose your state on a product page or at checkout to see your fee before you pay.',
+      a: 'Door delivery costs ₦2,500 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Delivery fees apply to every order, whatever the cart value. Choose your state on a product page or at checkout to see your fee before you pay.',
     },
     {
       q: 'Can I order without creating an account?',
@@ -918,7 +918,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
     sections: [
       {
         heading: 'Delivery Coverage',
-        body: 'We deliver to all 36 states and the FCT. Door delivery fees are based on your delivery state (see the rate table below), and Pickup in Lagos is free. The exact delivery fee is shown at checkout before you place an order.',
+        body: 'We deliver by door delivery to all 36 states and the FCT. Delivery fees are based on your delivery state (see the rate table below). The exact delivery fee is shown at checkout before you place an order.',
       },
       {
         heading: 'Order Processing',
@@ -926,7 +926,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
       },
       {
         heading: 'Delivery Charges & Timing',
-        body: 'Door delivery is charged once per order based on your delivery state — ₦1,600 in Lagos, ₦5,000 for the South East, South West, South South and Middle Belt, and ₦7,500 for the Far North. Delivery timelines in the rate table below start after order confirmation.',
+        body: 'Door delivery is charged once per order based on your delivery state — ₦2,500 in Lagos, ₦5,000 for the South East, South West, South South and Middle Belt, and ₦7,500 for the Far North. Delivery timelines in the rate table below start after order confirmation.',
       },
       {
         heading: 'Payment on Delivery',
@@ -1058,7 +1058,7 @@ export const DEFAULT_PRODUCT_CONTENT: ProductContent = {
   outOfStockLabel: 'Out of Stock',
   whatsappEnquiryLabel: 'WhatsApp Enquiry',
   secureNote: 'Secure checkout — we never store card details',
-  deliveryNote: 'Door delivery from ₦1,600 · Pickup in Lagos',
+  deliveryNote: 'Door delivery from ₦2,500',
   overviewTitle: 'Product Overview',
   overviewEmpty:
     'A detailed description for this product has not been added yet. Contact our team if you need more information before ordering.',

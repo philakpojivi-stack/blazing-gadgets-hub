@@ -4,11 +4,11 @@ import type { ShippingMethod } from '@/types';
  * Location-based door delivery pricing for Blazing Gadgets Hub.
  *
  * Flat door-delivery rates by destination (always charged — no free threshold):
- *   Lagos                                                     ₦1,600
+ *   Lagos                                                     ₦2,500
  *   South East, South West, South South & Middle Belt        ₦5,000
  *   Far North                                                 ₦7,500
  *
- * Keep the matching `shipping_methods` rows in migration 017
+ * Keep the matching `shipping_methods` rows in migration 034
  * (methodName, price, estimated_delivery, free_shipping_threshold) aligned
  * with this table; the server recalculates every order from those rows.
  */
@@ -32,7 +32,7 @@ export const DELIVERY_ZONES: readonly DeliveryZone[] = [
     label: 'Lagos',
     methodName: 'Lagos Delivery',
     states: ['Lagos'],
-    price: 1600,
+    price: 2500,
     estimatedDelivery: '1–2 business days',
     freeShippingThreshold: null,
   },

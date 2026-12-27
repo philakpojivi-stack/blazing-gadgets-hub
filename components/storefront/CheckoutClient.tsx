@@ -192,7 +192,7 @@ export function CheckoutClient({
     ? getZoneByMethodName(activeShipping.name)
     : null;
   // Door-delivery fees are always charged for the destination zone, whatever
-  // the cart value. Pickup stays free (its configured price is ₦0).
+  // the cart value.
   const shippingCost = activeShipping
     ? activeShippingZone
       ? Number(activeShipping.price)
@@ -687,8 +687,7 @@ export function CheckoutClient({
                       <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-border-subtle bg-background-lavender p-3.5 text-[13px] text-text-secondary">
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-royal_purple" />
                         <span>
-                          Select your state above to see your door delivery fee. You can also choose
-                          Lagos pickup below.
+                          Select your state above to see your door delivery fee.
                         </span>
                       </div>
                     )}
@@ -698,7 +697,7 @@ export function CheckoutClient({
                         <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-royal_purple" />
                         <span>
                           Door delivery to {deliveryZone.label} is not available right now. Please
-                          choose Lagos pickup below or contact support.
+                          contact support.
                         </span>
                       </div>
                     )}
@@ -766,8 +765,7 @@ export function CheckoutClient({
                     {deliveryZone && doorMethod && (
                       <p className="text-[12px] text-text-secondary leading-relaxed">
                         Door delivery to {deliveryZone.label} is{' '}
-                        {formatCurrency(Number(doorMethod.price), symbol, code)} per order. Pickup in
-                        Lagos is free.
+                        {formatCurrency(Number(doorMethod.price), symbol, code)} per order.
                       </p>
                     )}
                   </>
