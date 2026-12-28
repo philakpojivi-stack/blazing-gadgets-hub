@@ -113,14 +113,9 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                 Delivery Fees & Timeline
               </h2>
               <p className="text-[15px] leading-relaxed text-text-secondary">
-                Delivery charges are calculated at checkout from your state route from Lagos and the
-                items in your order. A single small or medium item is charged the route rate for
-                your state; two or more small or medium items are charged double that rate. Heavy
-                items in Appliances, Electronics and Solar &amp; Power (estimated at 15 kg or more)
-                are charged ₦7,150 per item to Middle Belt / North Central states and ₦8,650 per
-                item to Far North states, while other states charge the normal route rate per heavy
-                item. The final delivery fee is confirmed before you complete your purchase, so
-                there are no surprise charges.
+                Delivery charges are calculated at checkout from your delivery location and the
+                items in your order. The final delivery fee is confirmed before you complete your
+                purchase, so there are no surprise charges.
               </p>
               <p className="text-[15px] leading-relaxed text-text-secondary">
                 Delivery timelines begin after your order is confirmed and payment is received.

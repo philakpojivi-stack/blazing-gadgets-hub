@@ -866,7 +866,7 @@ export const DEFAULT_FAQ_CONTENT: FaqContent = {
     },
     {
       q: 'How much does delivery cost?',
-      a: 'Door delivery is priced for each of the 36 states and the FCT based on its route from Lagos. Small and medium items are charged the state route rate for one item, or double that rate when two or more are ordered. Heavy items in Appliances, Electronics and Solar & Power (estimated at 15 kg or more, such as fridges, washing machines, air conditioners and generators) are charged a flat ₦7,150 per item to Middle Belt / North Central states and ₦8,650 per item to Far North states; to other states they are charged the normal route rate per item. Lagos starts at ₦2,000. Choose your state on a product page or at checkout to see your exact delivery fee before you pay.',
+      a: 'Door delivery fees are calculated for each of the 36 states and the FCT based on your delivery location and the items in your order. Lagos starts at ₦2,000. Choose your state on a product page or at checkout to see your exact delivery fee before you pay.',
     },
     {
       q: 'How does Pay on Delivery work outside Lagos?',
@@ -928,7 +928,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
       },
       {
         heading: 'Delivery Charges & Timing',
-        body: 'Door delivery is charged once per order using your state route rate. A single small or medium item is charged the route rate; two or more small or medium items are charged double the route rate. Heavy items in the Appliances, Electronics and Solar & Power categories with an estimated weight of 15 kg or more (such as fridges, freezers, washing machines, air conditioners and generators) are charged a flat ₦7,150 per item to Middle Belt / North Central states and ₦8,650 per item to Far North states. Heavy items sent to Lagos, South West, South East or South South are charged the normal state route rate per item. Delivery timelines start after order confirmation.',
+        body: 'Door delivery is charged once per order based on your delivery state and the items in your order. The exact delivery fee is shown at checkout before you place your order. Delivery timelines start after order confirmation.',
       },
       {
         heading: 'Payment on Delivery',

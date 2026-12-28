@@ -480,7 +480,7 @@ export const DEFAULT_SOCIAL_POSTS: SocialPost[] = [];
 export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = DELIVERY_ZONES.map((zone, index) => ({
   id: `ship-${zone.id}`,
   name: zone.methodName,
-  description: `Door delivery to ${zone.label} (${zone.hub}, about ${zone.distanceKm} km from Lagos). Fee is based on distance from Lagos and shipment size.`,
+  description: `Door delivery to ${zone.label} (${zone.hub}, about ${zone.distanceKm} km from Lagos). Final delivery fee is confirmed at checkout based on your delivery location and items.`,
   price: zone.baseFee,
   estimated_delivery: `${zone.estimatedDelivery} after order confirmation`,
   free_shipping_threshold: null,

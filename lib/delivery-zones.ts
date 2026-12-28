@@ -11,12 +11,14 @@ import type { ShippingMethod } from '@/types';
  * when two or more small/medium items are ordered, that route rate is doubled.
  * Heavy items (Appliances, Electronics and Solar & Power items estimated at
  * 15 kg+, such as fridges, washing machines, air conditioners and generators)
- * are charged a flat ₦7,150 per item to Middle Belt / North Central states and
- * ₦8,650 per item to Far North states. Heavy items sent to Lagos, South West,
- * South East or South South are charged the normal state route rate per item.
+ * use the same northern heavy-item calculation in eastern routes: a flat
+ * ₦7,150 per item within the 950 km distance band (Middle Belt / North Central
+ * and East — South East plus South South) and ₦8,650 per item for Far North
+ * routes. An East route beyond 950 km adds the same ₦1,500 long-distance step.
+ * Lagos and South West keep the normal state route rate per item.
  *
- * Weight estimation is internal only; the customer sees the final delivery
- * fee, not the estimated parcel weight.
+ * Weight, distance-band and heavy-item rules are internal pricing inputs only;
+ * the customer sees the final delivery fee and never the calculation.
  *
  * Billable weight is estimated from the parcel contents (see
  * `estimateOrderParcel`) so the storefront, checkout and server all agree.
@@ -253,12 +255,31 @@ export const FAR_NORTH_STATES: readonly string[] = [
   'Borno',
 ];
 
-export type DeliveryRegion = 'middle-belt' | 'far-north' | 'other';
+/** South East + South South states: heavy items use the same northern calculation. */
+export const EAST_STATES: readonly string[] = [
+  'Abia',
+  'Anambra',
+  'Ebonyi',
+  'Enugu',
+  'Imo',
+  'Akwa Ibom',
+  'Bayelsa',
+  'Cross River',
+  'Delta',
+  'Edo',
+  'Rivers',
+];
+
+/** Routes beyond this distance use the Far North long-distance heavy step. */
+export const HEAVY_ITEM_LONG_DISTANCE_KM = 950;
+
+export type DeliveryRegion = 'middle-belt' | 'far-north' | 'east' | 'other';
 
 /** Classify a route into the heavy-item pricing region. */
 export function getDeliveryRegion(zone: DeliveryZone): DeliveryRegion {
   if (MIDDLE_BELT_STATES.includes(zone.state)) return 'middle-belt';
   if (FAR_NORTH_STATES.includes(zone.state)) return 'far-north';
+  if (EAST_STATES.includes(zone.state)) return 'east';
   return 'other';
 }
 
@@ -270,16 +291,28 @@ export function isFarNorthZone(zone: DeliveryZone): boolean {
   return getDeliveryRegion(zone) === 'far-north';
 }
 
+export function isEastZone(zone: DeliveryZone): boolean {
+  return getDeliveryRegion(zone) === 'east';
+}
+
 /**
- * Single heavy-item delivery fee for a route:
+ * Single heavy-item delivery fee for a route (internal pricing only):
  * - Middle Belt / North Central: ₦7,150
+ * - East (South East + South South): ₦7,150 within the 950 km band; routes
+ *   beyond 950 km add the same ₦1,500 long-distance step as Far North
  * - Far North: ₦8,650 (₦7,150 + ₦1,500)
- * - Lagos, South West, South East and South South: the normal route rate
+ * - Lagos and South West: the normal route rate
  */
 export function getHeavyItemUnitFee(zone: DeliveryZone): number {
   const region = getDeliveryRegion(zone);
   if (region === 'middle-belt') return HEAVY_ITEM_DELIVERY_RATE;
   if (region === 'far-north') return HEAVY_ITEM_DELIVERY_RATE + FAR_NORTH_HEAVY_EXTRA;
+  if (region === 'east') {
+    return (
+      HEAVY_ITEM_DELIVERY_RATE +
+      (zone.distanceKm > HEAVY_ITEM_LONG_DISTANCE_KM ? FAR_NORTH_HEAVY_EXTRA : 0)
+    );
+  }
   return zone.baseFee;
 }
 
@@ -537,8 +570,9 @@ export function estimateOrderWeightKg(lines: ParcelLine[]): number {
  * Door-delivery fee for a route and parcel.
  *
  * - Each heavy item (Appliances, Electronics, Solar & Power at 15 kg+) is
- *   charged its single-item heavy fee: ₦7,150 in Middle Belt / North Central,
- *   ₦8,650 in Far North, and the normal state route rate elsewhere.
+ *   charged its single-item heavy fee: ₦7,150 in Middle Belt / North Central
+ *   and East within the 950 km band, ₦8,650 in Far North (and East beyond
+ *   950 km), and the normal state route rate in Lagos and South West.
  * - One small/medium item is charged the normal state route rate; two or more
  *   small/medium items are charged double that route rate.
  * - Heavy and small/medium portions of a mixed cart are added together.
