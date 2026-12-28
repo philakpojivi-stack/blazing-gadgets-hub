@@ -8,8 +8,6 @@ import {
   type PoliciesContent,
   type PolicySlug,
 } from '@/lib/storefront-content';
-import { DELIVERY_ZONES } from '@/lib/delivery-zones';
-import { formatCurrency } from '@/lib/utils';
 
 export const revalidate = 0;
 
@@ -107,63 +105,29 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
           </div>
 
           {params.slug === 'shipping' && (
-            <section className="mt-10" aria-labelledby="delivery-rates-heading">
+            <section className="mt-10 space-y-2.5" aria-labelledby="delivery-rates-heading">
               <h2
                 id="delivery-rates-heading"
-                className="mb-2 font-display font-bold text-[20px] text-text-primary"
+                className="font-display font-bold text-[20px] text-text-primary"
               >
-                Door Delivery Rates by State
+                Delivery Fees & Timeline
               </h2>
-              <p className="mb-4 text-[14px] leading-relaxed text-text-secondary">
-                Every state and the FCT has its own route rate based on distance from our Lagos hub.
-                Your final delivery fee also depends on shipment size and is shown at checkout once
-                you select your state.
+              <p className="text-[15px] leading-relaxed text-text-secondary">
+                Delivery charges are calculated at checkout based on your delivery location and the
+                size of your order. Orders containing multiple items or bulky items may attract an
+                additional handling fee. The final delivery fee is confirmed before you complete
+                your purchase, so there are no surprise charges.
               </p>
-              <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                <table className="w-full min-w-[520px] text-left text-[13.5px]">
-                  <thead className="bg-soft_lavender_grey text-text-primary">
-                    <tr>
-                      <th scope="col" className="px-4 py-3 font-semibold">
-                        State / route
-                      </th>
-                      <th scope="col" className="px-4 py-3 font-semibold">
-                        Standard delivery fee
-                      </th>
-                      <th scope="col" className="px-4 py-3 font-semibold">
-                        Est. delivery
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {DELIVERY_ZONES.map((zone) => (
-                      <tr key={zone.id} className="border-t border-border-subtle">
-                        <th
-                          scope="row"
-                          className="px-4 py-3 font-semibold text-text-primary"
-                        >
-                          {zone.label}
-                          <span className="block text-[11.5px] font-normal text-text-secondary">
-                            {zone.hub} · about{' '}
-                            {zone.distanceKm.toLocaleString('en-NG')} km from Lagos
-                          </span>
-                        </th>
-                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-royal_purple">
-                          {formatCurrency(zone.price, '₦', 'NGN')}
-                        </td>
-                        <td className="px-4 py-3 text-text-secondary">
-                          {zone.estimatedDelivery}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-3 text-[12.5px] leading-relaxed text-text-secondary">
-                Fees are shown in Naira and added once per order. Borno (Maiduguri) is a dedicated
-                route billed separately from every other state. Delivery timelines start after
-                order confirmation and payment. For Pay on Delivery outside Lagos, the delivery
-                fee is paid online by card before dispatch and the remaining balance is paid on
-                delivery; Lagos Pay on Delivery orders are paid in full on delivery.
+              <p className="text-[15px] leading-relaxed text-text-secondary">
+                Delivery timelines begin after your order is confirmed and payment is received.
+                Orders within Lagos are typically delivered in 1–2 business days, while other states
+                and the FCT are usually delivered in 2–5 business days. Remote destinations may
+                require additional time.
+              </p>
+              <p className="text-[15px] leading-relaxed text-text-secondary">
+                For Pay on Delivery orders outside Lagos, the delivery fee is paid online by card
+                before dispatch and the remaining balance is paid on delivery. Lagos Pay on Delivery
+                orders are paid in full on delivery.
               </p>
             </section>
           )}
