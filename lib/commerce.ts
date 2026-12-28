@@ -240,7 +240,7 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     couponCode = couponResult.code;
   }
 
-  // Shipping method + GIG-style route/weight door delivery pricing
+  // Shipping method + route/weight door delivery pricing
   const { data: methodRows, error: methodError } = await admin
     .from('shipping_methods')
     .select('*')

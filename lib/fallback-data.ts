@@ -474,7 +474,7 @@ export const DEFAULT_TESTIMONIALS: Testimonial[] = [];
 export const DEFAULT_SOCIAL_POSTS: SocialPost[] = [];
 
 /**
- * Per-state GIG-style door delivery rates (see lib/delivery-zones.ts).
+ * Per-state door delivery rates (see lib/delivery-zones.ts).
  * Keep names aligned with DELIVERY_ZONES and migration 037.
  */
 export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = DELIVERY_ZONES.map((zone, index) => ({
