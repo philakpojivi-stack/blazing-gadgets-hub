@@ -764,12 +764,10 @@ export const DEFAULT_FOOTER_CONTENT: FooterContent = {
   rightsText: 'All rights reserved.',
 };
 
-/** Percentage of the order total paid upfront for deliveries outside Lagos. */
-export const OUTSIDE_LAGOS_UPFRONT_PERCENT = 10;
-
 /** Scrolling payment + delivery policy notices for the top strip (CG checkout-marquee style). */
 export const DEFAULT_DELIVERY_NOTICES: string[] = [
-  `Every delivery outside Lagos requires a ${OUTSIDE_LAGOS_UPFRONT_PERCENT}% upfront payment — the balance is paid when your order arrives.`,
+  'Standard GIG Logistics door delivery rates per state from Lagos across all 36 states and the FCT. See our Shipping & Delivery policy.',
+  'Pay on Delivery outside Lagos: pay the delivery fee online by card before dispatch; the balance is paid on delivery.',
   'Keep your phone available, our team will call to confirm your order before dispatch.',
 ];
 
@@ -864,11 +862,15 @@ export const DEFAULT_FAQ_CONTENT: FaqContent = {
     },
     {
       q: 'What payment methods do you support?',
-      a: 'Checkout supports the payment methods enabled for our store, including Paystack, Flutterwave, bank transfer and Pay on Delivery where available. With Pay on Delivery, you fill a short delivery form and continue on WhatsApp to confirm your order, then pay when it arrives.',
+      a: 'Checkout shows the payment methods enabled for our store, including Paystack card payments, Flutterwave, bank transfer and Pay on Delivery where available. With Pay on Delivery, you fill a short delivery form and continue on WhatsApp to confirm your order, then pay when it arrives. Pay on Delivery orders outside Lagos require the delivery fee to be paid online by card before dispatch; the balance is paid on delivery.',
     },
     {
       q: 'How much does delivery cost?',
-      a: 'Door delivery costs ₦2,500 within Lagos, ₦5,000 to the South East, South West, South South and Middle Belt, and ₦7,500 to the Far North. Delivery fees apply to every order, whatever the cart value. Choose your state on a product page or at checkout to see your fee before you pay.',
+      a: 'Door delivery is priced for each of the 36 states and the FCT based on its route from Lagos and the weight of your parcel: a base fee covers the first kilogram, and each extra kilogram is charged at that state’s per-kg rate. Lagos starts at ₦2,500 for the first kg. Choose your state on a product page or at checkout to see your exact delivery fee before you pay. See our Shipping & Delivery policy for the full rate table.',
+    },
+    {
+      q: 'How does Pay on Delivery work outside Lagos?',
+      a: 'For Pay on Delivery orders outside Lagos, the delivery fee is paid online by debit or credit card through Paystack before dispatch. The remaining balance (items and any other charges) is paid to the delivery agent when your order arrives.',
     },
     {
       q: 'Can I order without creating an account?',
@@ -918,7 +920,7 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
     sections: [
       {
         heading: 'Delivery Coverage',
-        body: 'We deliver by door delivery to all 36 states and the FCT. Delivery fees are based on your delivery state (see the rate table below). The exact delivery fee is shown at checkout before you place an order.',
+        body: 'We deliver by door delivery to all 36 states and the FCT. Each state (and Borno/Maiduguri separately) has its own route rate based on road distance from our Lagos hub. The exact delivery fee for your state and parcel weight is shown at checkout before you place an order.',
       },
       {
         heading: 'Order Processing',
@@ -926,11 +928,11 @@ export const DEFAULT_POLICIES_CONTENT: PoliciesContent = {
       },
       {
         heading: 'Delivery Charges & Timing',
-        body: 'Door delivery is charged once per order based on your delivery state — ₦2,500 in Lagos, ₦5,000 for the South East, South West, South South and Middle Belt, and ₦7,500 for the Far North. Delivery timelines in the rate table below start after order confirmation.',
+        body: 'Door delivery is charged once per order using a weight-based structure for your state route: the base fee covers the first 1 kg, and each additional kg is billed at that state’s per-kg rate. Parcel weight is estimated from the items in your cart. The rate table below lists every state route. Delivery timelines start after order confirmation.',
       },
       {
         heading: 'Payment on Delivery',
-        body: `Cash on Delivery orders over ₦50,000 are confirmed by a call before dispatch. Every delivery outside Lagos requires a ${OUTSIDE_LAGOS_UPFRONT_PERCENT}% upfront payment — the balance is paid when your order arrives.`,
+        body: 'Pay on Delivery within Lagos lets you pay the full order total when your order arrives. For Pay on Delivery outside Lagos, the delivery fee must be paid online by card through Paystack before dispatch; the remaining balance is paid on delivery. Bank transfer and online card orders pay the full total upfront.',
       },
       {
         heading: 'Order Updates',

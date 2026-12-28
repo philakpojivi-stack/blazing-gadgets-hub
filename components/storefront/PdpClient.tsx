@@ -37,7 +37,12 @@ import {
 } from '@/components/storefront/SolarInverterShowcase';
 import { WhatsAppButton } from '@/components/storefront/WhatsAppButton';
 import { useProductVariant } from '@/hooks/useProductVariant';
-import { getDeliveryZoneForState } from '@/lib/delivery-zones';
+import {
+  HEAVY_ITEM_RATE_PER_KG,
+  calculateDeliveryFee,
+  estimateOrderParcel,
+  getDeliveryZoneForState,
+} from '@/lib/delivery-zones';
 import { parseVideoEmbed } from '@/lib/video-url';
 import { NIGERIAN_STATES, formatCurrency, formatDate } from '@/lib/utils';
 
@@ -150,6 +155,15 @@ export function PdpClient({
   const currencyCode = settings.currency_code || 'NGN';
   const deliveryZone =
     getDeliveryZoneForState(deliveryState) || getDeliveryZoneForState('Lagos');
+  const parcel = useMemo(
+    () => estimateOrderParcel([{ title: product.title, quantity }]),
+    [product.title, quantity]
+  );
+  const parcelWeightKg = parcel.billableWeightKg;
+  const heavyWeightKg = parcel.billableHeavyWeightKg;
+  const doorDeliveryFee = deliveryZone
+    ? calculateDeliveryFee(deliveryZone, parcelWeightKg, heavyWeightKg)
+    : 0;
 
   const buildCartItem = () => ({
     productId: product.id,
@@ -242,7 +256,7 @@ export function PdpClient({
   const descriptionIsHtml = Boolean(product.description && /<[a-z][\s\S]*>/i.test(product.description));
 
   return (
-    <div className="max-w-container mx-auto px-5 sm:px-6 lg:px-10 py-6 lg:py-10">
+    <div className="max-w-container mx-auto px-5 sm:px-6 lg:px-10 pt-6 pb-24 lg:py-10">
       {/* Breadcrumbs */}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-secondary mb-6">
         <Link href="/" className="hover:text-royal_purple">Home</Link>
@@ -892,26 +906,33 @@ export function PdpClient({
                         Door delivery to {deliveryZone.label}
                       </p>
                       <p className="font-display text-[20px] font-bold leading-tight text-text-primary">
-                        {formatCurrency(deliveryZone.price, currencySymbol, currencyCode)}
+                        {formatCurrency(doorDeliveryFee, currencySymbol, currencyCode)}
                       </p>
                     </div>
                     <div className="text-left text-[11.5px] leading-snug text-text-secondary sm:text-right">
                       <p>{deliveryZone.estimatedDelivery}</p>
-                      {deliveryZone.freeShippingThreshold != null && (
-                        <p>
-                          Free from{' '}
-                          {formatCurrency(
-                            deliveryZone.freeShippingThreshold,
-                            currencySymbol,
-                            currencyCode
-                          )}
-                        </p>
-                      )}
+                      <p>
+                        {heavyWeightKg > 0
+                          ? `Heavy/bulky ${heavyWeightKg} kg × ${formatCurrency(
+                              HEAVY_ITEM_RATE_PER_KG,
+                              currencySymbol,
+                              currencyCode
+                            )}/kg`
+                          : 'Standard GIG Logistics rate'}{' '}
+                        · ~{deliveryZone.distanceKm.toLocaleString('en-NG')} km from Lagos
+                      </p>
                     </div>
                   </div>
                   <p className="mt-2 text-[11.5px] leading-relaxed text-text-secondary">
-                    Door delivery is available nationwide. Your exact delivery fee is confirmed at
-                    checkout.
+                    {heavyWeightKg > 0
+                      ? `Estimated parcel ${parcelWeightKg} kg — heavy/bulky items are billed at ${formatCurrency(
+                          HEAVY_ITEM_RATE_PER_KG,
+                          currencySymbol,
+                          currencyCode
+                        )}/kg nationwide.`
+                      : 'Weight-based door delivery rate from our Lagos hub.'}
+                    {deliveryZone.state !== 'Lagos' &&
+                      ' Pay on Delivery outside Lagos requires the delivery fee online by card before dispatch; the balance is paid on delivery.'}
                   </p>
                 </>
               )}
@@ -961,6 +982,28 @@ export function PdpClient({
           </div>
         </section>
       )}
+
+      {/* STICKY MOBILE ADD-TO-CART BAR */}
+      <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden bg-white/95 backdrop-blur-md border-t border-border-subtle px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(31,27,36,0.2)] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-[0.08em] text-text-secondary truncate">
+            {product.title}
+          </p>
+          <p className="font-display font-extrabold text-[17px] text-text-primary leading-tight">
+            {formatCurrency(price, currencySymbol, currencyCode)}
+          </p>
+        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!productPurchasable}
+          onClick={handleAddToCart}
+          className="shrink-0 h-11 px-5"
+        >
+          <ShoppingCart className="w-4 h-4" />
+          {productPurchasable ? 'Add to Cart' : 'Out of Stock'}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -28,7 +28,9 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
     const { data: order } = await admin
       .from('orders')
-      .select('id, order_number, public_token, payment_status, payment_provider, payment_reference')
+      .select(
+        'id, order_number, public_token, payment_status, payment_provider, payment_reference, total, upfront_amount, amount_paid, upfront_paid_at'
+      )
       .eq('order_number', orderNumber)
       .maybeSingle();
 
@@ -46,7 +48,21 @@ export async function POST(request: Request) {
     }
 
     const provider = order.payment_provider;
-    if (provider !== 'paystack' && provider !== 'flutterwave') {
+    const upfrontFlow =
+      provider === 'pay_on_delivery' && Number(order.upfront_amount || 0) > 0;
+
+    if (upfrontFlow && order.upfront_paid_at) {
+      return NextResponse.json({
+        status: 'upfront_paid',
+        orderNumber: order.order_number,
+        publicToken: order.public_token,
+        message: 'Delivery fee has already been confirmed. The balance is due on delivery.',
+        amountPaid: Number(order.amount_paid || 0),
+        balanceDue: Math.max(0, Number(order.total || 0) - Number(order.amount_paid || 0)),
+      });
+    }
+
+    if (!upfrontFlow && provider !== 'paystack' && provider !== 'flutterwave') {
       return NextResponse.json({
         status: 'pending',
         orderNumber: order.order_number,
@@ -54,10 +70,14 @@ export async function POST(request: Request) {
         message:
           provider === 'bank_transfer'
             ? 'Bank transfers are confirmed manually by our team after verification.'
+            : provider === 'pay_on_delivery'
+            ? 'This Pay on Delivery order is paid when it arrives. No online payment is due now.'
             : 'This order does not use an online payment gateway.',
       });
     }
 
+    // Outside-Lagos Pay on Delivery uses Paystack to collect the delivery fee.
+    const gatewayProvider = upfrontFlow ? 'paystack' : provider;
     const reference = order.payment_reference;
     if (!reference) {
       // Fall back to the most recent payment record for this order.
@@ -65,7 +85,7 @@ export async function POST(request: Request) {
         .from('payments')
         .select('reference')
         .eq('order_id', order.id)
-        .eq('provider', provider)
+        .eq('provider', gatewayProvider)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -83,6 +103,8 @@ export async function POST(request: Request) {
         orderNumber: result.orderNumber || order.order_number,
         publicToken: result.publicToken || order.public_token,
         message: result.message || null,
+        amountPaid: result.amountPaid,
+        balanceDue: result.balanceDue,
       });
     }
 
@@ -92,6 +114,8 @@ export async function POST(request: Request) {
       orderNumber: result.orderNumber || order.order_number,
       publicToken: result.publicToken || order.public_token,
       message: result.message || null,
+      amountPaid: result.amountPaid,
+      balanceDue: result.balanceDue,
     });
   } catch (err) {
     console.error('Payment verification error:', err);

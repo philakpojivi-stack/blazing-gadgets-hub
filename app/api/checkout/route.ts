@@ -128,6 +128,15 @@ export async function POST(request: Request) {
       return bad('Please enter your full delivery address.');
     }
 
+    // Outside-Lagos Pay on Delivery orders must pay the delivery fee online
+    // (via Paystack card) before dispatch; the balance is paid on delivery.
+    const requiresUpfrontDeliveryFee =
+      paymentMethod === 'pay_on_delivery' &&
+      !isPickup &&
+      quote.deliveryState !== null &&
+      quote.deliveryState !== 'Lagos' &&
+      quote.shippingCost > 0;
+
     // Check payment method availability.
     if (paymentMethod === 'paystack') {
       if (settings.paystack_enabled === false || !isPaystackConfigured()) {
@@ -156,6 +165,13 @@ export async function POST(request: Request) {
         return bad(
           'Pay on Delivery is not available right now because our WhatsApp line is not configured. Please choose another payment method or contact support.'
         );
+      }
+      if (requiresUpfrontDeliveryFee) {
+        if (settings.paystack_enabled === false || !isPaystackConfigured()) {
+          return bad(
+            'Pay on Delivery outside Lagos requires the delivery fee to be paid online by card, but card payment is not available right now. Please choose another payment method or contact support.'
+          );
+        }
       }
     }
 
@@ -196,6 +212,7 @@ export async function POST(request: Request) {
         | 'pay_on_delivery',
       paymentReference: preliminaryRef,
       paymentStatus: 'pending',
+      upfrontAmount: requiresUpfrontDeliveryFee ? quote.shippingCost : 0,
       notes: quote.requiresSupplierConfirmation
         ? 'Includes supplier-sourced item(s): confirm availability before dispatch.'
         : null,
@@ -237,11 +254,60 @@ export async function POST(request: Request) {
     }
 
     if (paymentMethod === 'pay_on_delivery') {
-      const amountLabel = formatCurrency(
-        quote.total,
-        settings.currency_symbol || '₦',
-        settings.currency_code || 'NGN'
-      );
+      const symbol = settings.currency_symbol || '₦';
+      const currencyCode = settings.currency_code || 'NGN';
+
+      if (requiresUpfrontDeliveryFee) {
+        const upfrontLabel = formatCurrency(quote.shippingCost, symbol, currencyCode);
+        const balanceDue = Number((quote.total - quote.shippingCost).toFixed(2));
+        const balanceLabel = formatCurrency(balanceDue, symbol, currencyCode);
+
+        await admin.from('order_timeline').insert({
+          order_id: order.id,
+          status: 'awaiting_upfront_delivery_fee',
+          note: `Pay on Delivery outside Lagos: delivery fee of ${upfrontLabel} is due online by card via Paystack before dispatch. Balance of ${balanceLabel} is due on delivery.`,
+        });
+
+        try {
+          const init = await initializePaystackTransaction({
+            email,
+            amountNaira: quote.shippingCost,
+            reference,
+            callbackUrl: confirmationUrl,
+            metadata: {
+              order_id: order.id,
+              order_number: order.order_number,
+              purpose: 'upfront_delivery_fee',
+              payment_type: 'upfront_delivery_fee',
+              balance_due: balanceDue,
+            },
+          });
+          await sendOrderNotificationEmail(order.id, 'placed');
+          return NextResponse.json({
+            success: true,
+            orderNumber: order.order_number,
+            publicToken: order.public_token,
+            paymentMethod: 'pay_on_delivery',
+            upfrontRequired: true,
+            upfrontAmount: quote.shippingCost,
+            balanceDue,
+            reference: init.reference,
+            redirectUrl: init.authorizationUrl,
+          });
+        } catch (gatewayError) {
+          // Roll back so no unpaid outside-Lagos order is left behind.
+          await admin.from('orders').delete().eq('id', order.id);
+          console.error('Upfront delivery fee initialization failed:', gatewayError);
+          return bad(
+            gatewayError instanceof Error
+              ? gatewayError.message
+              : 'Could not start the delivery fee payment. Please try again or choose another payment method.',
+            502
+          );
+        }
+      }
+
+      const amountLabel = formatCurrency(quote.total, symbol, currencyCode);
       await admin.from('order_timeline').insert({
         order_id: order.id,
         status: 'pay_on_delivery',
@@ -251,7 +317,6 @@ export async function POST(request: Request) {
       // Email the store inbox (and customer receipt) with the full order.
       await sendOrderNotificationEmail(order.id, 'placed');
 
-      const symbol = settings.currency_symbol || '₦';
       const message = buildPayOnDeliveryWhatsAppMessage({
         siteName: settings.site_name || 'Blazing Gadgets Hub',
         orderNumber: order.order_number,

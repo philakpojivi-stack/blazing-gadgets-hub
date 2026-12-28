@@ -50,11 +50,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const policyRoutes: MetadataRoute.Sitemap = [
-    'shipping-delivery',
-    'returns-refunds',
+    'shipping',
+    'returns',
     'warranty',
-    'privacy-policy',
-    'terms-of-service',
+    'privacy',
+    'terms',
   ].map((slug) => ({
     url: `${baseUrl}/policies/${slug}`,
     changeFrequency: 'yearly',

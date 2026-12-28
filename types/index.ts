@@ -409,6 +409,12 @@ export interface Order {
   revenue_status: RevenueStatus;
   payment_provider: PaymentProvider | string | null;
   payment_reference: string | null;
+  /** Delivery fee due online before dispatch (outside-Lagos Pay on Delivery). */
+  upfront_amount?: number | null;
+  /** Total confirmed paid online so far (upfront delivery fee or full total). */
+  amount_paid?: number | null;
+  /** When the upfront delivery fee was confirmed paid. */
+  upfront_paid_at?: string | null;
   tracking_number: string | null;
   tracking_carrier: string | null;
   notes: string | null;

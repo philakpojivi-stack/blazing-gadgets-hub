@@ -36,6 +36,9 @@ import {
 import type { CartItem, ShippingMethod, SiteSettings } from '@/types';
 import type { CheckoutContent } from '@/lib/storefront-content';
 import {
+  HEAVY_ITEM_RATE_PER_KG,
+  calculateDeliveryFee,
+  estimateOrderParcel,
   getDeliveryZoneForState,
   getDoorDeliveryMethod,
   getPickupMethod,
@@ -135,7 +138,7 @@ export function CheckoutClient({
     notes: '',
   });
 
-  const [selectedShippingId, setSelectedShippingId] = useState(shippingMethods[0]?.id || '');
+  const [selectedShippingId, setSelectedShippingId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(
     initialStep === 2 && paymentOptions.bank_transfer ? 'bank_transfer' : null
   );
@@ -166,12 +169,6 @@ export function CheckoutClient({
     return list;
   }, [paymentOptions]);
 
-  useEffect(() => {
-    if (!paymentMethod && availablePayments.length > 0) {
-      setPaymentMethod(availablePayments[0]);
-    }
-  }, [availablePayments, paymentMethod]);
-
   const pickupMethod = useMemo(() => getPickupMethod(shippingMethods), [shippingMethods]);
   const deliveryZone = useMemo(() => getDeliveryZoneForState(form.state), [form.state]);
   const doorMethod = useMemo(
@@ -187,20 +184,33 @@ export function CheckoutClient({
     return options;
   }, [doorMethod, pickupMethod]);
 
+  const parcel = useMemo(
+    () =>
+      estimateOrderParcel(
+        items.map((item) => ({ title: item.title, quantity: item.quantity }))
+      ),
+    [items]
+  );
+  const parcelWeightKg = parcel.billableWeightKg;
+  const heavyWeightKg = parcel.billableHeavyWeightKg;
+  const standardWeightKg = parcel.billableStandardWeightKg;
+
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-  const activeShippingZone = activeShipping
-    ? getZoneByMethodName(activeShipping.name)
-    : null;
-  // Door-delivery fees are always charged for the destination zone, whatever
-  // the cart value.
+  const activeShippingZone =
+    activeShipping && !isPickup
+      ? deliveryZone || getZoneByMethodName(activeShipping.name)
+      : null;
+  // Door delivery is priced per state route: first-kg base fee + extra kg rate.
   const shippingCost = activeShipping
-    ? activeShippingZone
-      ? Number(activeShipping.price)
-      : getShippingCostForMethod(
+    ? isPickup
+      ? getShippingCostForMethod(
           Number(activeShipping.price),
           discountedSubtotal,
           activeShipping.free_shipping_threshold
         )
+      : activeShippingZone
+      ? calculateDeliveryFee(activeShippingZone, parcelWeightKg, heavyWeightKg)
+      : Number(activeShipping.price)
     : 0;
   const taxRate = Number(settings.tax_rate || 0);
   const taxAmount =
@@ -208,6 +218,27 @@ export function CheckoutClient({
       ? 0
       : Number(((discountedSubtotal * taxRate) / 100).toFixed(2));
   const total = Number((discountedSubtotal + shippingCost + taxAmount).toFixed(2));
+
+  // Outside Lagos, Pay on Delivery requires the delivery fee to be paid online
+  // by card (Paystack) before dispatch; the balance is paid on delivery.
+  const podRequiresUpfrontFee =
+    !isPickup &&
+    Boolean(deliveryZone) &&
+    deliveryZone?.state !== 'Lagos' &&
+    shippingCost > 0;
+  const podBlocked = podRequiresUpfrontFee && !paymentOptions.paystack;
+  const upfrontFeeForPod =
+    paymentMethod === 'pay_on_delivery' && podRequiresUpfrontFee ? shippingCost : 0;
+  const podBalanceDue = Math.max(0, Number((total - upfrontFeeForPod).toFixed(2)));
+  const selectablePayments = useMemo(
+    () => availablePayments.filter((method) => !(method === 'pay_on_delivery' && podBlocked)),
+    [availablePayments, podBlocked]
+  );
+
+  useEffect(() => {
+    if (paymentMethod && selectablePayments.includes(paymentMethod)) return;
+    setPaymentMethod(selectablePayments[0] || null);
+  }, [paymentMethod, selectablePayments]);
 
   const updateField = (key: keyof typeof form, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -313,6 +344,12 @@ export function CheckoutClient({
       return;
     }
     if (paymentMethod === 'pay_on_delivery') {
+      if (podBlocked) {
+        setError(
+          'Pay on Delivery outside Lagos requires the delivery fee to be paid online by card, but card payment is not available right now. Please choose another payment method.'
+        );
+        return;
+      }
       openPodForm();
       return;
     }
@@ -711,7 +748,11 @@ export function CheckoutClient({
                           method.free_shipping_threshold !== null &&
                           method.free_shipping_threshold !== undefined &&
                           discountedSubtotal >= Number(method.free_shipping_threshold);
-                        const methodCost = free ? 0 : Number(method.price);
+                        const methodCost = methodZone
+                          ? calculateDeliveryFee(methodZone, parcelWeightKg, heavyWeightKg)
+                          : free
+                          ? 0
+                          : Number(method.price);
                         return (
                           <label
                             key={method.id}
@@ -741,13 +782,28 @@ export function CheckoutClient({
                                 <span className="block text-[12px] text-text-secondary mt-0.5">
                                   {method.estimated_delivery}
                                 </span>
-                                {methodZone && !free && methodZone.freeShippingThreshold != null && (
-                                  <span className="block text-[11.5px] font-medium text-royal_purple mt-1">
-                                    Free door delivery from{' '}
-                                    {formatCurrency(methodZone.freeShippingThreshold, symbol, code)}
+                                {methodZone && (
+                                  <span className="block text-[11.5px] text-text-secondary mt-1">
+                                    {heavyWeightKg > 0
+                                      ? `Heavy/bulky freight ${heavyWeightKg} kg × ${formatCurrency(
+                                          HEAVY_ITEM_RATE_PER_KG,
+                                          symbol,
+                                          code
+                                        )}/kg · standard kg at GIG route rate (~${methodZone.distanceKm.toLocaleString(
+                                          'en-NG'
+                                        )} km).`
+                                      : `Standard GIG Logistics rate from Lagos (~${methodZone.distanceKm.toLocaleString(
+                                          'en-NG'
+                                        )} km).`}
                                   </span>
                                 )}
-                                {methodZone && free && (
+                                {!methodZone && !free && method.free_shipping_threshold != null && (
+                                  <span className="block text-[11.5px] font-medium text-royal_purple mt-1">
+                                    Free delivery from{' '}
+                                    {formatCurrency(Number(method.free_shipping_threshold), symbol, code)}
+                                  </span>
+                                )}
+                                {!methodZone && free && (
                                   <span className="block text-[11.5px] font-medium text-success mt-1">
                                     Free delivery applied on this order
                                   </span>
@@ -764,8 +820,11 @@ export function CheckoutClient({
 
                     {deliveryZone && doorMethod && (
                       <p className="text-[12px] text-text-secondary leading-relaxed">
-                        Door delivery to {deliveryZone.label} is{' '}
-                        {formatCurrency(Number(doorMethod.price), symbol, code)} per order.
+                        Door delivery to {deliveryZone.label}:{' '}
+                        {formatCurrency(shippingCost, symbol, code)} (standard GIG Logistics flat
+                        rate from Lagos; ~{deliveryZone.distanceKm.toLocaleString('en-NG')} km).{' '}
+                        {deliveryZone.state !== 'Lagos' &&
+                          'Pay on Delivery outside Lagos requires this delivery fee online by card before dispatch; the balance is paid on delivery.'}
                       </p>
                     )}
                   </>
@@ -836,6 +895,7 @@ export function CheckoutClient({
                   <div className="space-y-3">
                     {availablePayments.map((method) => {
                       const selected = paymentMethod === method;
+                      const methodBlocked = method === 'pay_on_delivery' && podBlocked;
                       const Icon =
                         method === 'bank_transfer'
                           ? Landmark
@@ -845,17 +905,22 @@ export function CheckoutClient({
                       return (
                         <label
                           key={method}
-                          className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${
-                            selected
-                              ? 'border-royal_purple bg-royal_purple-soft/50'
-                              : 'border-border-subtle hover:border-royal_purple/40'
+                          className={`flex items-start gap-3 p-4 rounded-xl border transition-colors ${
+                            methodBlocked
+                              ? 'opacity-60 cursor-not-allowed border-border-subtle'
+                              : selected
+                              ? 'border-royal_purple bg-royal_purple-soft/50 cursor-pointer'
+                              : 'border-border-subtle hover:border-royal_purple/40 cursor-pointer'
                           }`}
                         >
                           <input
                             type="radio"
                             name="paymentMethod"
                             checked={selected}
-                            onChange={() => setPaymentMethod(method)}
+                            disabled={methodBlocked}
+                            onChange={() => {
+                              if (!methodBlocked) setPaymentMethod(method);
+                            }}
                             className="mt-1 accent-[#5B2E91]"
                           />
                           <Icon className="w-5 h-5 text-royal_purple shrink-0 mt-0.5" />
@@ -865,13 +930,23 @@ export function CheckoutClient({
                             </span>
                             <span className="block text-[12px] text-text-secondary mt-0.5 leading-relaxed">
                               {method === 'paystack' &&
-                                'Pay securely with your debit or credit card via Paystack. You will be redirected to Paystack to complete payment.'}
+                                'Pay securely with your debit or credit card via Paystack (card payments only). You will be redirected to Paystack to complete payment.'}
                               {method === 'flutterwave' &&
                                 'Pay securely with card, bank transfer or USSD on Flutterwave. You will be redirected to complete payment.'}
                               {method === 'bank_transfer' &&
                                 'Transfer the exact total to our bank account using your order number as reference. We confirm orders after verifying the transfer.'}
                               {method === 'pay_on_delivery' &&
-                                'Fill a short delivery form, then continue with us on WhatsApp to confirm. Pay with cash or bank transfer when your order arrives.'}
+                                (podRequiresUpfrontFee
+                                  ? `Outside Lagos, pay the delivery fee of ${formatCurrency(
+                                      shippingCost,
+                                      symbol,
+                                      code
+                                    )} online by card via Paystack now and pay the balance on delivery.${
+                                      podBlocked
+                                        ? ' Card payment is not available right now, so Pay on Delivery is unavailable for this state.'
+                                        : ''
+                                    }`
+                                  : 'Fill a short delivery form, then continue with us on WhatsApp to confirm. Pay with cash or bank transfer when your order arrives.')}
                             </span>
                           </span>
                         </label>
@@ -891,24 +966,62 @@ export function CheckoutClient({
                       <Banknote className="w-4 h-4 text-royal_purple" />
                       How Pay on Delivery works
                     </p>
-                    <ol className="space-y-1.5 pl-1">
-                      <li className="flex gap-2">
-                        <span className="font-bold text-royal_purple">1.</span>
-                        Place your order — no online payment needed now.
-                      </li>
-                      <li className="flex gap-2">
-                        <span className="font-bold text-royal_purple">2.</span>
-                        Fill the delivery details form that opens next.
-                      </li>
-                      <li className="flex gap-2">
-                        <span className="font-bold text-royal_purple">3.</span>
-                        You are redirected to WhatsApp to confirm delivery with our team.
-                      </li>
-                      <li className="flex gap-2">
-                        <span className="font-bold text-royal_purple">4.</span>
-                        Pay the delivery agent when your order arrives.
-                      </li>
-                    </ol>
+                    {podRequiresUpfrontFee ? (
+                      <>
+                        <div className="rounded-lg bg-white border border-royal_purple/15 p-3 space-y-1">
+                          <div className="flex items-center justify-between gap-3">
+                            <span>Delivery fee due online now (card via Paystack)</span>
+                            <span className="font-bold text-text-primary">
+                              {formatCurrency(shippingCost, symbol, code)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>Balance due on delivery</span>
+                            <span className="font-bold text-text-primary">
+                              {formatCurrency(podBalanceDue, symbol, code)}
+                            </span>
+                          </div>
+                        </div>
+                        <ol className="space-y-1.5 pl-1">
+                          <li className="flex gap-2">
+                            <span className="font-bold text-royal_purple">1.</span>
+                            Pay the delivery fee online by card via Paystack — this confirms your order for
+                            dispatch.
+                          </li>
+                          <li className="flex gap-2">
+                            <span className="font-bold text-royal_purple">2.</span>
+                            Fill the delivery details form that opens next.
+                          </li>
+                          <li className="flex gap-2">
+                            <span className="font-bold text-royal_purple">3.</span>
+                            You are redirected to WhatsApp to confirm delivery with our team.
+                          </li>
+                          <li className="flex gap-2">
+                            <span className="font-bold text-royal_purple">4.</span>
+                            Pay the remaining balance to the delivery agent when your order arrives.
+                          </li>
+                        </ol>
+                      </>
+                    ) : (
+                      <ol className="space-y-1.5 pl-1">
+                        <li className="flex gap-2">
+                          <span className="font-bold text-royal_purple">1.</span>
+                          Place your order — no online payment needed now.
+                        </li>
+                        <li className="flex gap-2">
+                          <span className="font-bold text-royal_purple">2.</span>
+                          Fill the delivery details form that opens next.
+                        </li>
+                        <li className="flex gap-2">
+                          <span className="font-bold text-royal_purple">3.</span>
+                          You are redirected to WhatsApp to confirm delivery with our team.
+                        </li>
+                        <li className="flex gap-2">
+                          <span className="font-bold text-royal_purple">4.</span>
+                          Pay the delivery agent when your order arrives.
+                        </li>
+                      </ol>
+                    )}
                     <p data-bg-field="payOnDeliveryNote" className="pt-1">{content.payOnDeliveryNote}</p>
                     {settings.pay_on_delivery_note && (
                       <p className="pt-1 whitespace-pre-line font-medium text-text-primary">
@@ -979,7 +1092,9 @@ export function CheckoutClient({
                     {submitting
                       ? 'Placing Order…'
                       : paymentMethod === 'pay_on_delivery'
-                      ? `Continue to Delivery Form · ${formatCurrency(total, symbol, code)}`
+                      ? podRequiresUpfrontFee
+                        ? `Continue · Pay ${formatCurrency(shippingCost, symbol, code)} delivery fee now`
+                        : `Continue to Delivery Form · ${formatCurrency(total, symbol, code)}`
                       : `Place Order · ${formatCurrency(total, symbol, code)}`}
                   </Button>
                 </div>
@@ -987,7 +1102,17 @@ export function CheckoutClient({
                 <p className="text-[12px] text-text-secondary leading-relaxed flex items-start gap-2">
                   <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-royal_purple" />
                   {paymentMethod === 'pay_on_delivery'
-                    ? content.payOnDeliveryNote
+                    ? podRequiresUpfrontFee
+                      ? `Delivery fee of ${formatCurrency(
+                          shippingCost,
+                          symbol,
+                          code
+                        )} is paid online by card via Paystack before dispatch. Balance of ${formatCurrency(
+                          podBalanceDue,
+                          symbol,
+                          code
+                        )} is due on delivery.`
+                      : content.payOnDeliveryNote
                     : paymentMethod === 'bank_transfer'
                     ? content.bankTransferPendingNote
                     : content.gatewayPendingNote}
@@ -1036,15 +1161,42 @@ export function CheckoutClient({
                   <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 text-royal_purple">
                     <Banknote className="w-4 h-4" />
                   </div>
-                  <div className="min-w-0">
-                    <p data-bg-field="payOnDeliveryAmountLabel" className="text-[12px] text-text-secondary">{content.payOnDeliveryAmountLabel}</p>
-                    <p className="font-display text-[22px] font-bold text-text-primary leading-tight">
-                      {formatCurrency(total, symbol, code)}
-                    </p>
+                  <div className="min-w-0 flex-1">
+                    {podRequiresUpfrontFee ? (
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div>
+                          <p className="text-[12px] text-text-secondary">
+                            Delivery fee due online now (card via Paystack)
+                          </p>
+                          <p className="font-display text-[22px] font-bold text-text-primary leading-tight">
+                            {formatCurrency(shippingCost, symbol, code)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[12px] text-text-secondary">Balance due on delivery</p>
+                          <p className="font-display text-[22px] font-bold text-text-primary leading-tight">
+                            {formatCurrency(podBalanceDue, symbol, code)}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <p
+                          data-bg-field="payOnDeliveryAmountLabel"
+                          className="text-[12px] text-text-secondary"
+                        >
+                          {content.payOnDeliveryAmountLabel}
+                        </p>
+                        <p className="font-display text-[22px] font-bold text-text-primary leading-tight">
+                          {formatCurrency(total, symbol, code)}
+                        </p>
+                      </>
+                    )}
                     <p className="text-[12px] text-text-secondary mt-1">
                       {items.reduce((n, i) => n + i.quantity, 0)} item
                       {items.reduce((n, i) => n + i.quantity, 0) === 1 ? '' : 's'} ·{' '}
                       {activeShipping ? activeShipping.name : 'Delivery'}
+                      {podRequiresUpfrontFee ? ' · Total order ' + formatCurrency(total, symbol, code) : ''}
                     </p>
                   </div>
                 </div>
@@ -1192,7 +1344,16 @@ export function CheckoutClient({
 
                 <div className="rounded-xl bg-background-lavender border border-border-subtle p-4 text-[12.5px] text-text-secondary flex items-start gap-2">
                   <Clock className="w-4 h-4 text-royal_purple shrink-0 mt-0.5" />
-                  <span data-bg-field="payOnDeliveryFormNote">{content.payOnDeliveryFormNote}</span>
+                  <span>
+                    <span data-bg-field="payOnDeliveryFormNote">{content.payOnDeliveryFormNote}</span>
+                    {podRequiresUpfrontFee && (
+                      <span className="block mt-1 font-medium text-text-primary">
+                        Submitting this form takes you to Paystack to pay the{' '}
+                        {formatCurrency(shippingCost, symbol, code)} delivery fee by card. The
+                        balance of {formatCurrency(podBalanceDue, symbol, code)} is due on delivery.
+                      </span>
+                    )}
+                  </span>
                 </div>
 
                 <input
@@ -1227,11 +1388,15 @@ export function CheckoutClient({
                   <Button type="submit" variant="primary" size="lg" disabled={submitting}>
                     {submitting ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : podRequiresUpfrontFee ? (
+                      <CreditCard className="w-4 h-4" />
                     ) : (
                       <MessageCircle className="w-4 h-4" />
                     )}
                     {submitting ? (
-                      'Submitting Order…'
+                      podRequiresUpfrontFee ? 'Redirecting to Paystack…' : 'Submitting Order…'
+                    ) : podRequiresUpfrontFee ? (
+                      `Pay ${formatCurrency(shippingCost, symbol, code)} Delivery Fee`
                     ) : (
                       <span data-bg-field="payOnDeliverySubmitLabel">
                         {content.payOnDeliverySubmitLabel}
@@ -1336,7 +1501,11 @@ export function CheckoutClient({
               <div className="flex justify-between text-text-secondary">
                 <span>
                   Delivery
-                  {activeShipping ? ` (${activeShipping.name})` : ' (select state)'}
+                  {activeShipping
+                    ? ` (${activeShipping.name}${
+                        activeShippingZone && !isPickup ? `, ${parcelWeightKg} kg` : ''
+                      })`
+                    : ' (select state)'}
                 </span>
                 <span className="text-text-primary font-medium">
                   {activeShipping
@@ -1346,6 +1515,34 @@ export function CheckoutClient({
                     : '—'}
                 </span>
               </div>
+              {activeShippingZone && !isPickup && (
+                <div className="text-[11px] text-text-secondary leading-relaxed space-y-0.5">
+                  <p>
+                    Estimated parcel {parcelWeightKg} kg
+                    {heavyWeightKg > 0 ? ` · heavy/bulky ${heavyWeightKg} kg` : ''}
+                  </p>
+                  {heavyWeightKg > 0 && (
+                    <p>
+                      Heavy/bulky freight: {heavyWeightKg} kg ×{' '}
+                      {formatCurrency(HEAVY_ITEM_RATE_PER_KG, symbol, code)}/kg ={' '}
+                      {formatCurrency(heavyWeightKg * HEAVY_ITEM_RATE_PER_KG, symbol, code)}
+                    </p>
+                  )}
+                  {standardWeightKg > 0 && (
+                    <p>
+                      Standard items: first kg{' '}
+                      {formatCurrency(activeShippingZone.baseFee, symbol, code)}
+                      {standardWeightKg > 1
+                        ? ` + ${standardWeightKg - 1} extra kg × ${formatCurrency(
+                            activeShippingZone.extraPerKg,
+                            symbol,
+                            code
+                          )}`
+                        : ''}
+                    </p>
+                  )}
+                </div>
+              )}
               {taxAmount > 0 && (
                 <div className="flex justify-between text-text-secondary">
                   <span>Tax ({taxRate}%)</span>
@@ -1358,6 +1555,22 @@ export function CheckoutClient({
                 <span>Total</span>
                 <span>{formatCurrency(total, symbol, code)}</span>
               </div>
+              {paymentMethod === 'pay_on_delivery' && podRequiresUpfrontFee && (
+                <div className="rounded-xl bg-royal_purple-soft/60 border border-royal_purple/15 p-3 space-y-1 text-[12.5px]">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-text-secondary">Due online now (delivery fee)</span>
+                    <span className="font-bold text-text-primary">
+                      {formatCurrency(shippingCost, symbol, code)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-text-secondary">Balance due on delivery</span>
+                    <span className="font-bold text-text-primary">
+                      {formatCurrency(podBalanceDue, symbol, code)}
+                    </span>
+                  </div>
+                </div>
+              )}
               <p className="text-[11px] text-text-secondary leading-relaxed pt-1">
                 <span data-bg-field="totalNote">{content.totalNote}</span>
               </p>

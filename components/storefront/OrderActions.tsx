@@ -32,8 +32,16 @@ export function VerifyPaymentButton({ orderNumber, token, provider, content }: V
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not verify payment.');
-      } else if (data.status === 'paid' || data.status === 'already_paid') {
-        setMessage(content.verifyConfirmedMessage);
+      } else if (
+        data.status === 'paid' ||
+        data.status === 'already_paid' ||
+        data.status === 'upfront_paid'
+      ) {
+        setMessage(
+          data.status === 'upfront_paid'
+            ? data.message || 'Delivery fee confirmed. The balance is due on delivery.'
+            : content.verifyConfirmedMessage
+        );
         router.refresh();
       } else {
         setMessage(

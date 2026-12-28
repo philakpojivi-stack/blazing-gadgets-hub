@@ -8,6 +8,7 @@ import type {
   SocialPost,
   Testimonial,
 } from '@/types';
+import { DELIVERY_ZONES } from '@/lib/delivery-zones';
 
 /**
  * Fallback values are used ONLY when Supabase environment variables are missing
@@ -473,41 +474,16 @@ export const DEFAULT_TESTIMONIALS: Testimonial[] = [];
 export const DEFAULT_SOCIAL_POSTS: SocialPost[] = [];
 
 /**
- * Regional door delivery rates (see lib/delivery-zones.ts).
- * Keep names aligned with DELIVERY_ZONES and migration 034.
+ * Per-state GIG-style door delivery rates (see lib/delivery-zones.ts).
+ * Keep names aligned with DELIVERY_ZONES and migration 037.
  */
-export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = [
-  {
-    id: 'ship-lagos',
-    name: 'Lagos Delivery',
-    description:
-      'Door delivery within Lagos. Final delivery cost may be confirmed for special locations.',
-    price: 2500,
-    estimated_delivery: '1–2 business days after order confirmation',
-    free_shipping_threshold: null,
-    is_active: true,
-    sort_order: 0,
-  },
-  {
-    id: 'ship-south-middle',
-    name: 'South & Middle Belt Delivery',
-    description:
-      'Door delivery to South East, South West, South South and Middle Belt states. Final delivery cost may be confirmed for special locations.',
-    price: 5000,
-    estimated_delivery: '2–4 business days after order confirmation',
-    free_shipping_threshold: null,
-    is_active: true,
-    sort_order: 1,
-  },
-  {
-    id: 'ship-far-north',
-    name: 'Far North Delivery',
-    description:
-      'Door delivery to Far North states. Final delivery cost may be confirmed for special locations.',
-    price: 7500,
-    estimated_delivery: '3–5 business days after order confirmation',
-    free_shipping_threshold: null,
-    is_active: true,
-    sort_order: 2,
-  },
-];
+export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = DELIVERY_ZONES.map((zone, index) => ({
+  id: `ship-${zone.id}`,
+  name: zone.methodName,
+  description: `Door delivery to ${zone.label} (${zone.hub}, about ${zone.distanceKm} km from Lagos). Base fee covers the first 1 kg; each extra kg is billed per kg.`,
+  price: zone.baseFee,
+  estimated_delivery: `${zone.estimatedDelivery} after order confirmation`,
+  free_shipping_threshold: null,
+  is_active: true,
+  sort_order: index,
+}));

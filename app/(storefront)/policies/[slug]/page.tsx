@@ -31,9 +31,14 @@ export async function generateMetadata({
   const policies = await getPageContent<PoliciesContent>('policies', DEFAULT_POLICIES_CONTENT);
   const policy = policies[params.slug as PolicySlug];
   if (!policy || !policy.title) return { title: 'Policy Not Found' };
+  const firstBody = policy.sections?.[0]?.body?.trim() || '';
+  const description =
+    firstBody.length > 0
+      ? firstBody.replace(/\s+/g, ' ').slice(0, 155)
+      : `${policy.title} for orders, delivery, and support at Blazing Gadgets Hub.`;
   return {
     title: policy.title,
-    description: `${policy.title} at Blazing Gadgets Hub.`,
+    description,
     alternates: { canonical: `/policies/${params.slug}` },
   };
 }
@@ -107,23 +112,25 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                 id="delivery-rates-heading"
                 className="mb-2 font-display font-bold text-[20px] text-text-primary"
               >
-                Door Delivery Rates by Location
+                Door Delivery Rates by State (Standard GIG Logistics Rates from Lagos)
               </h2>
               <p className="mb-4 text-[14px] leading-relaxed text-text-secondary">
-                Door delivery is charged once per order based on your delivery state.
+                Every state and the FCT has its own standard flat route rate based on road distance
+                from our Lagos hub (no weight calculation). Your exact delivery fee is shown at
+                checkout once you select your state.
               </p>
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
-                <table className="w-full min-w-[480px] text-left text-[13.5px]">
+                <table className="w-full min-w-[520px] text-left text-[13.5px]">
                   <thead className="bg-soft_lavender_grey text-text-primary">
                     <tr>
                       <th scope="col" className="px-4 py-3 font-semibold">
-                        Location
+                        State / route
                       </th>
                       <th scope="col" className="px-4 py-3 font-semibold">
-                        Door delivery fee
+                        Standard delivery fee
                       </th>
                       <th scope="col" className="px-4 py-3 font-semibold">
-                        Estimated delivery
+                        Est. delivery
                       </th>
                     </tr>
                   </thead>
@@ -135,6 +142,10 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                           className="px-4 py-3 font-semibold text-text-primary"
                         >
                           {zone.label}
+                          <span className="block text-[11.5px] font-normal text-text-secondary">
+                            {zone.hub} · about{' '}
+                            {zone.distanceKm.toLocaleString('en-NG')} km from Lagos
+                          </span>
                         </th>
                         <td className="whitespace-nowrap px-4 py-3 font-semibold text-royal_purple">
                           {formatCurrency(zone.price, '₦', 'NGN')}
@@ -148,9 +159,11 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                 </table>
               </div>
               <p className="mt-3 text-[12.5px] leading-relaxed text-text-secondary">
-                Fees are shown in Naira and added once per order. Delivery timelines start after
-                order confirmation. Cash on Delivery over ₦50,000, and every delivery outside
-                Lagos, require confirmation before dispatch.
+                Fees are shown in Naira and added once per order. Borno (Maiduguri) is a dedicated
+                route billed separately from every other state. Delivery timelines start after
+                order confirmation and payment. For Pay on Delivery outside Lagos, the delivery
+                fee is paid online by card before dispatch and the remaining balance is paid on
+                delivery; Lagos Pay on Delivery orders are paid in full on delivery.
               </p>
             </section>
           )}

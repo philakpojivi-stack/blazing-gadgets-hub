@@ -153,10 +153,21 @@ export async function POST(
         status: string;
         metadata?: Record<string, unknown> | null;
       }>;
+      // Outside-Lagos Pay on Delivery: the delivery fee was already paid online
+      // through Paystack. Only the remaining balance is collected on delivery.
+      const upfrontPaidAmount = Number(order.amount_paid || 0);
+      const upfrontSettled =
+        Number(order.upfront_amount || 0) > 0 &&
+        Boolean(order.upfront_paid_at) &&
+        upfrontPaidAmount > 0;
+      const balanceDue = Math.max(0, Number(order.total) - upfrontPaidAmount);
+      const settlementAmount = upfrontSettled ? balanceDue : Number(order.total);
+
       const pendingPayment =
         payments.find((p) => p.status === 'pending') || payments[0] || null;
-      const reference =
-        pendingPayment?.reference || order.payment_reference || `MANUAL-${order.order_number}`;
+      const reference = upfrontSettled
+        ? `BALANCE-${order.order_number}`
+        : pendingPayment?.reference || order.payment_reference || `MANUAL-${order.order_number}`;
       const metadata = pendingPayment?.metadata || {};
       const transfer = getBankTransferDetails(metadata);
       const payerName =
@@ -170,24 +181,33 @@ export async function POST(
         provider: provider === 'bank_transfer' ? 'bank_transfer' : 'manual',
         reference,
         gatewayReference: transfer.transferReference || null,
-        amount: Number(order.total),
+        amount: settlementAmount,
         currency: 'NGN',
         payerName,
         metadata: {
           confirmed_manually_by: auth.admin.userId,
           confirmed_manually_at: new Date().toISOString(),
           transfer_metadata: metadata,
+          ...(upfrontSettled
+            ? {
+                purpose: 'pay_on_delivery_balance',
+                upfront_paid: upfrontPaidAmount,
+                balance_settled: settlementAmount,
+              }
+            : {}),
         },
         note:
           clean(body.note) ||
-          `Payment confirmed manually by admin after verifying the ${provider === 'bank_transfer' ? 'bank transfer' : 'payment'}.`,
+          (upfrontSettled
+            ? `Delivery balance of ${settlementAmount} confirmed collected manually by admin. Delivery fee was already paid online.`
+            : `Payment confirmed manually by admin after verifying the ${provider === 'bank_transfer' ? 'bank transfer' : 'payment'}.`),
       });
 
       await logAdminActivity(auth.admin.userId, 'order.payment_confirmed', 'order', orderId, {
         order_number: order.order_number,
         reference,
         provider,
-        amount: Number(order.total),
+        amount: settlementAmount,
       });
 
       return NextResponse.json({ success: true, status: 'paid' });
@@ -195,7 +215,9 @@ export async function POST(
 
     if (action === 'verify_gateway') {
       const provider = String(order.payment_provider || '');
-      if (provider !== 'paystack' && provider !== 'flutterwave') {
+      const upfrontFlow =
+        provider === 'pay_on_delivery' && Number(order.upfront_amount || 0) > 0;
+      if (provider !== 'paystack' && provider !== 'flutterwave' && !upfrontFlow) {
         return NextResponse.json(
           { error: 'This order does not use an online payment gateway.' },
           { status: 400 }
@@ -204,13 +226,17 @@ export async function POST(
       if (order.payment_status === 'paid') {
         return NextResponse.json({ success: true, status: 'already_paid' });
       }
+      if (upfrontFlow && order.upfront_paid_at) {
+        return NextResponse.json({ success: true, status: 'already_paid' });
+      }
+      const gatewayProvider = upfrontFlow ? 'paystack' : provider;
       const payments = (order.payments ?? []) as Array<{
         provider: string;
         reference: string;
         created_at: string;
       }>;
       const gatewayPayment = payments
-        .filter((p) => p.provider === provider)
+        .filter((p) => p.provider === gatewayProvider)
         .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
       const reference = order.payment_reference || gatewayPayment?.reference || '';
       if (!reference) {

@@ -122,17 +122,21 @@ export default async function OrderConfirmationPage({
   );
 
   const provider = order.payment_provider || '';
+  const callbackUpfrontFlow =
+    provider === 'pay_on_delivery' && Number(order.upfront_amount || 0) > 0;
   if (
     order.payment_status === 'pending' &&
-    (provider === 'paystack' || provider === 'flutterwave') &&
+    !order.upfront_paid_at &&
+    (provider === 'paystack' || provider === 'flutterwave' || callbackUpfrontFlow) &&
     hasGatewayCallback &&
     callbackStatus !== 'cancelled'
   ) {
     try {
       let reference = order.payment_reference || '';
       if (!reference) {
+        const gatewayProvider = callbackUpfrontFlow ? 'paystack' : provider;
         const payment = (order.payments || [])
-          .filter((p) => p.provider === provider)
+          .filter((p) => p.provider === gatewayProvider)
           .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
         reference = payment?.reference || '';
       }
@@ -158,12 +162,54 @@ export default async function OrderConfirmationPage({
   const isPayOnDelivery = provider === 'pay_on_delivery';
   const isGateway = provider === 'paystack' || provider === 'flutterwave';
   const latestFailed = latestPayment?.status === 'failed';
-  const badge =
-    !paid && latestFailed
-      ? PAYMENT_BADGE.failed
-      : !paid && isPayOnDelivery
-      ? { label: 'Pay on Delivery', className: 'bg-royal_purple-soft text-royal_purple border-royal_purple/20' }
-      : PAYMENT_BADGE[order.payment_status] || PAYMENT_BADGE.pending;
+  const upfrontRequired = Number(order.upfront_amount || 0) > 0;
+  const upfrontPaid = upfrontRequired && Boolean(order.upfront_paid_at);
+  const amountPaid = Number(order.amount_paid || 0);
+  const balanceDue = Math.max(0, Number(order.total) - amountPaid);
+  const awaitingUpfront = !paid && upfrontRequired && !upfrontPaid;
+  const upfrontSettled = !paid && upfrontRequired && upfrontPaid;
+  const badge = paid
+    ? PAYMENT_BADGE.paid
+    : upfrontSettled
+    ? { label: 'Delivery Fee Paid', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+    : latestFailed && !upfrontPaid
+    ? PAYMENT_BADGE.failed
+    : awaitingUpfront
+    ? { label: 'Delivery Fee Due', className: 'bg-amber-50 text-amber-800 border-amber-200' }
+    : isPayOnDelivery
+    ? { label: 'Pay on Delivery', className: 'bg-royal_purple-soft text-royal_purple border-royal_purple/20' }
+    : PAYMENT_BADGE[order.payment_status] || PAYMENT_BADGE.pending;
+  const hasFailureBanner = !paid && latestFailed && !upfrontPaid && !upfrontSettled;
+  const statusTitle = paid
+    ? content.paidTitle
+    : upfrontSettled
+    ? 'Delivery fee confirmed — balance due on delivery'
+    : hasFailureBanner
+    ? content.failedTitle
+    : awaitingUpfront && !latestFailed
+    ? 'Pay the delivery fee to confirm dispatch'
+    : isBankTransfer
+    ? content.bankTransferReceivedTitle
+    : isPayOnDelivery
+    ? content.payOnDeliveryTitle
+    : content.gatewayPendingTitle;
+  const statusBody = paid
+    ? content.paidBody
+    : upfrontSettled
+    ? 'We have received your delivery fee. Your order is confirmed for processing and the remaining balance is payable to the delivery agent when your order arrives.'
+    : hasFailureBanner
+    ? content.failedBody
+    : awaitingUpfront && !latestFailed
+    ? `Your order is reserved. Pay the delivery fee of ${formatCurrency(
+        Number(order.upfront_amount || 0),
+        settings.currency_symbol || '₦',
+        settings.currency_code || 'NGN'
+      )} online by card via Paystack before dispatch; the remaining balance is payable on delivery.`
+    : isBankTransfer
+    ? content.bankTransferReceivedBody
+    : isPayOnDelivery
+    ? content.payOnDeliveryBody
+    : content.gatewayPendingBody;
 
   const symbol = settings.currency_symbol || '₦';
   const code = settings.currency_code || 'NGN';
@@ -220,9 +266,9 @@ export default async function OrderConfirmationPage({
       {/* Status header */}
       <div
         className={`rounded-2xl border p-6 sm:p-8 mb-8 ${
-          paid
+          paid || upfrontSettled
             ? 'bg-emerald-50/70 border-emerald-200'
-            : latestFailed
+            : hasFailureBanner
             ? 'bg-red-50/70 border-red-200'
             : 'bg-background-lavender border-border-subtle'
         }`}
@@ -230,16 +276,16 @@ export default async function OrderConfirmationPage({
         <div className="flex flex-col sm:flex-row sm:items-start gap-4">
           <span
             className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
-              paid
+              paid || upfrontSettled
                 ? 'bg-emerald-100 text-emerald-700'
-                : latestFailed
+                : hasFailureBanner
                 ? 'bg-red-100 text-red-700'
                 : 'bg-white text-royal_purple border border-border-subtle'
             }`}
           >
-            {paid ? (
+            {paid || upfrontSettled ? (
               <CheckCircle2 className="w-6 h-6" />
-            ) : latestFailed ? (
+            ) : hasFailureBanner ? (
               <XCircle className="w-6 h-6" />
             ) : (
               <Clock className="w-6 h-6" />
@@ -250,26 +296,10 @@ export default async function OrderConfirmationPage({
               Order {order.order_number}
             </p>
             <h1 className="font-display font-extrabold text-[26px] sm:text-[34px] leading-tight tracking-tight text-text-primary">
-              {paid
-                ? content.paidTitle
-                : latestFailed
-                ? content.failedTitle
-                : isBankTransfer
-                ? content.bankTransferReceivedTitle
-                : isPayOnDelivery
-                ? content.payOnDeliveryTitle
-                : content.gatewayPendingTitle}
+              {statusTitle}
             </h1>
             <p className="text-[14px] text-text-secondary leading-relaxed mt-2 max-w-2xl">
-              {paid
-                ? content.paidBody
-                : latestFailed
-                ? content.failedBody
-                : isBankTransfer
-                ? content.bankTransferReceivedBody
-                : isPayOnDelivery
-                ? content.payOnDeliveryBody
-                : content.gatewayPendingBody}
+              {statusBody}
             </p>
             <div className="flex flex-wrap items-center gap-2 mt-4">
               <span className={`inline-flex items-center px-3 py-1 rounded-full border text-[12px] font-semibold ${badge.className}`}>
@@ -287,7 +317,7 @@ export default async function OrderConfirmationPage({
         {/* Left column */}
         <div className="lg:col-span-8 space-y-6">
           {/* Payment actions */}
-          {!paid && isGateway && (
+          {!paid && (isGateway || awaitingUpfront) && (
             <section className="rounded-2xl border border-border-subtle bg-white p-5 sm:p-6">
               <h2 className="font-display font-bold text-[18px] text-text-primary mb-2 flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-royal_purple" /> {content.paymentVerificationTitle}
@@ -295,13 +325,13 @@ export default async function OrderConfirmationPage({
               <p className="text-[13px] text-text-secondary leading-relaxed mb-4">
                 {content.paymentVerificationBody.replace(
                   /the provider below/g,
-                  PROVIDER_LABEL[provider] || 'the provider'
+                  PROVIDER_LABEL[awaitingUpfront ? 'paystack' : provider] || 'the provider'
                 )}
               </p>
               <VerifyPaymentButton
                 orderNumber={order.order_number}
                 token={token}
-                provider={provider}
+                provider={awaitingUpfront ? 'paystack' : provider}
                 content={content}
               />
             </section>
@@ -312,20 +342,76 @@ export default async function OrderConfirmationPage({
               <h2 className="font-display font-bold text-[18px] text-text-primary flex items-center gap-2">
                 <Banknote className="w-5 h-5 text-royal_purple" /> Pay on Delivery
               </h2>
-              <div className="rounded-xl bg-royal_purple-soft/60 p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-[12px] text-text-secondary">{content.payOnDeliveryAmountLabel}</p>
-                  <p className="font-display text-[24px] font-bold text-text-primary leading-tight">
-                    {formatCurrency(Number(order.total), symbol, code)}
+              {upfrontRequired ? (
+                <>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div
+                      className={`rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 ${
+                        upfrontPaid
+                          ? 'bg-emerald-50 border border-emerald-200'
+                          : 'bg-amber-50 border border-amber-200'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-[12px] text-text-secondary">
+                          {upfrontPaid ? 'Delivery fee paid online' : 'Delivery fee due online (card via Paystack)'}
+                        </p>
+                        <p className="font-display text-[24px] font-bold text-text-primary leading-tight">
+                          {formatCurrency(Number(order.upfront_amount), symbol, code)}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[12px] font-semibold ${
+                          upfrontPaid ? 'text-emerald-700' : 'text-amber-800'
+                        }`}
+                      >
+                        {upfrontPaid ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Confirmed
+                          </>
+                        ) : (
+                          <>
+                            <Clock className="w-3.5 h-3.5" /> Due before dispatch
+                          </>
+                        )}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-royal_purple-soft/60 p-4 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[12px] text-text-secondary">Balance due on delivery</p>
+                        <p className="font-display text-[24px] font-bold text-text-primary leading-tight">
+                          {formatCurrency(balanceDue, symbol, code)}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-royal_purple">
+                        <Clock className="w-3.5 h-3.5" /> Due when your order arrives
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[13px] text-text-secondary leading-relaxed">
+                    {upfrontPaid
+                      ? 'Your delivery fee has been received. Pay the remaining balance to the delivery agent when your order arrives.'
+                      : 'Orders outside Lagos paid on delivery require the delivery fee to be paid online by card before dispatch. If you have already completed the card payment, tap “Verify Payment” above to refresh your order status. The remaining balance is paid when your order arrives.'}
                   </p>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-royal_purple">
-                  <Clock className="w-3.5 h-3.5" /> Due when your order arrives
-                </span>
-              </div>
-              <p className="text-[13px] text-text-secondary leading-relaxed">
-                {content.payOnDeliveryBody}
-              </p>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-xl bg-royal_purple-soft/60 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[12px] text-text-secondary">{content.payOnDeliveryAmountLabel}</p>
+                      <p className="font-display text-[24px] font-bold text-text-primary leading-tight">
+                        {formatCurrency(Number(order.total), symbol, code)}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-royal_purple">
+                      <Clock className="w-3.5 h-3.5" /> Due when your order arrives
+                    </span>
+                  </div>
+                  <p className="text-[13px] text-text-secondary leading-relaxed">
+                    {content.payOnDeliveryBody}
+                  </p>
+                </>
+              )}
               {settings.pay_on_delivery_note && (
                 <p className="text-[13px] text-text-secondary leading-relaxed whitespace-pre-line">
                   {settings.pay_on_delivery_note}
@@ -550,9 +636,27 @@ export default async function OrderConfirmationPage({
                 <span>Total</span>
                 <span>{formatCurrency(Number(order.total), symbol, code)}</span>
               </div>
+              {!paid && (upfrontRequired || amountPaid > 0) && (
+                <div className="space-y-1.5 pt-2 border-t border-border-subtle text-[12.5px]">
+                  <div className="flex justify-between text-text-secondary">
+                    <span>Paid online</span>
+                    <span className="text-text-primary font-semibold">
+                      {formatCurrency(amountPaid, symbol, code)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-text-secondary">
+                    <span>Balance due on delivery</span>
+                    <span className="text-text-primary font-semibold">
+                      {formatCurrency(balanceDue, symbol, code)}
+                    </span>
+                  </div>
+                </div>
+              )}
               <p className="text-[12px] text-text-secondary pt-1">
                 Payment method: {PROVIDER_LABEL[provider] || provider || '—'}
-                {paid && paymentRefForSupport ? ` · Ref: ${paymentRefForSupport}` : ''}
+                {(paid || upfrontPaid) && paymentRefForSupport
+                  ? ` · Ref: ${paymentRefForSupport}`
+                  : ''}
               </p>
             </div>
           </section>

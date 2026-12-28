@@ -2,7 +2,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getSiteSettings } from '@/lib/data';
 import { sendOrderNotificationEmail } from '@/lib/order-notifications';
 import {
-  DELIVERY_ZONES,
+  calculateDeliveryFee,
+  estimateOrderParcel,
   getDeliveryZoneForState,
   getZoneByMethodName,
   isPickupMethod,
@@ -66,6 +67,13 @@ export interface OrderQuote {
   taxAmount: number;
   total: number;
   requiresSupplierConfirmation: boolean;
+  /** Billable parcel weight in whole kg used to price door delivery. */
+  parcelWeightKg: number;
+  /** Billable heavy/bulky weight in whole kg (billed at ₦2,500/kg). */
+  parcelHeavyWeightKg: number;
+  /** State route used for door delivery pricing (null for state-less coupon quotes). */
+  deliveryZoneId: string | null;
+  deliveryState: string | null;
 }
 
 export class CommerceError extends Error {
@@ -232,7 +240,7 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     couponCode = couponResult.code;
   }
 
-  // Shipping method
+  // Shipping method + GIG-style route/weight door delivery pricing
   const { data: methodRows, error: methodError } = await admin
     .from('shipping_methods')
     .select('*')
@@ -242,38 +250,63 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     throw new CommerceError('Delivery options are not configured right now.', 500);
   }
   const methods = methodRows as ShippingMethod[];
+  const parcel = estimateOrderParcel(
+    resolvedItems.map((item) => ({ title: item.title, quantity: item.quantity }))
+  );
+  const parcelWeightKg = parcel.billableWeightKg;
   const zone = getDeliveryZoneForState(input.state);
+  // Coupon-only quote requests may omit state; use Lagos as the reference route.
+  const effectiveZone = zone || (input.shippingMethodId ? null : getDeliveryZoneForState('Lagos'));
   let method: ShippingMethod | undefined;
   if (input.shippingMethodId) {
     method = methods.find((m) => m.id === input.shippingMethodId);
     if (!method) throw new CommerceError('Selected delivery option is not available.', 400);
 
-    // Never let a door-delivery option for one location be used for another.
-    const methodZone = getZoneByMethodName(method.name);
-    if (methodZone && zone && methodZone.id !== zone.id) {
+    if (!isPickupMethod(method)) {
+      if (!zone) {
+        throw new CommerceError('Please select your delivery state.', 400);
+      }
+      // Never let a door-delivery option for one state be used for another.
+      const methodZone = getZoneByMethodName(method.name);
+      if (!methodZone || methodZone.state !== zone.state) {
+        throw new CommerceError(
+          'Selected delivery option does not match your delivery state. Please reselect delivery.',
+          400
+        );
+      }
+    }
+  } else {
+    if (!effectiveZone) {
+      throw new CommerceError('Please select your delivery state.', 400);
+    }
+    method = methods.find((m) => m.name === effectiveZone.methodName);
+    if (!method) {
       throw new CommerceError(
-        'Selected delivery option does not match your delivery state. Please reselect delivery.',
+        `Door delivery to ${effectiveZone.label} is not available right now. Please choose another state or contact support.`,
         400
       );
     }
-  } else {
-    const defaultZone = zone || DELIVERY_ZONES[0];
-    method =
-      methods.find((m) => m.name === defaultZone.methodName) ||
-      methods.find((m) => isPickupMethod(m)) ||
-      methods[0];
   }
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-  // Door-delivery fees are always charged for the selected location, whatever
-  // the cart value. Only non-zone methods (e.g. pickup) may use a threshold.
-  const shippingCost = isPickupMethod(method)
-    ? getShippingCostForMethod(
-        Number(method.price),
-        discountedSubtotal,
-        method.free_shipping_threshold
-      )
-    : Number(method.price);
+  // Door delivery is always charged: route base fee (first kg) plus each extra kg.
+  // Only non-route methods (legacy pickup) may use a free threshold.
+  let shippingCost: number;
+  if (isPickupMethod(method)) {
+    shippingCost = getShippingCostForMethod(
+      Number(method.price),
+      discountedSubtotal,
+      method.free_shipping_threshold
+    );
+  } else {
+    const pricingZone = zone || effectiveZone;
+    if (!pricingZone) throw new CommerceError('Please select your delivery state.', 400);
+    shippingCost = calculateDeliveryFee(
+      pricingZone,
+      parcelWeightKg,
+      parcel.billableHeavyWeightKg
+    );
+  }
 
   const settings = await getSiteSettings();
   const taxRate = Number(settings.tax_rate || 0);
@@ -294,6 +327,10 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     taxAmount,
     total,
     requiresSupplierConfirmation: resolvedItems.some((i) => i.availability_status === 'supplier_available'),
+    parcelWeightKg,
+    parcelHeavyWeightKg: parcel.billableHeavyWeightKg,
+    deliveryZoneId: zone?.id ?? effectiveZone?.id ?? null,
+    deliveryState: zone?.state ?? effectiveZone?.state ?? null,
   };
 }
 
@@ -373,6 +410,8 @@ export interface CreateOrderInput {
   paymentProvider: PaymentProvider;
   paymentReference: string;
   paymentStatus: 'pending' | 'paid';
+  /** Delivery fee to be paid online upfront (outside-Lagos Pay on Delivery). */
+  upfrontAmount?: number | null;
   notes?: string | null;
 }
 
@@ -404,6 +443,9 @@ export async function createOrderRecord(input: CreateOrderInput): Promise<{
 }> {
   const admin = createAdminClient();
   const { quote, customer } = input;
+  const upfrontAmount = Math.max(0, Number(input.upfrontAmount || 0));
+  const isUpfrontDeliveryFee =
+    input.paymentProvider === 'pay_on_delivery' && upfrontAmount > 0;
 
   const shippingAddress = buildShippingAddress(customer);
 
@@ -424,6 +466,9 @@ export async function createOrderRecord(input: CreateOrderInput): Promise<{
       fulfillment_status: 'pending',
       payment_provider: input.paymentProvider,
       payment_reference: input.paymentReference,
+      upfront_amount: upfrontAmount,
+      amount_paid: 0,
+      upfront_paid_at: null,
       notes: input.notes || null,
     })
     .select('id, order_number, public_token')
@@ -487,26 +532,39 @@ export async function createOrderRecord(input: CreateOrderInput): Promise<{
     note:
       input.paymentStatus === 'paid'
         ? 'Order placed and payment confirmed.'
+        : isUpfrontDeliveryFee
+        ? 'Order placed. Delivery fee payment is pending before dispatch; balance is due on delivery.'
         : 'Order placed. Awaiting payment confirmation.',
   });
 
-  // Pending payment record (updated to paid by finalizePaidOrder).
+  // Pending payment record (updated to paid by finalizePaidOrder or finalizeUpfrontDeliveryFee).
   // Keep the payments.provider value compatible with the DB CHECK constraint:
-  // Pay on Delivery is tracked on orders.payment_provider and stored as 'manual' here.
-  const paymentRecordProvider =
-    input.paymentProvider === 'pay_on_delivery' ? 'manual' : input.paymentProvider;
+  // Pay on Delivery is tracked on orders.payment_provider and stored as 'manual' here,
+  // except an outside-Lagos upfront delivery fee which is collected through Paystack.
+  const paymentRecordProvider = isUpfrontDeliveryFee
+    ? 'paystack'
+    : input.paymentProvider === 'pay_on_delivery'
+    ? 'manual'
+    : input.paymentProvider;
   const { error: paymentError } = await admin.from('payments').upsert(
     {
       order_id: order.id,
       provider: paymentRecordProvider,
       reference: input.paymentReference,
-      amount: quote.total,
+      amount: isUpfrontDeliveryFee ? upfrontAmount : quote.total,
       currency: 'NGN',
       status: input.paymentStatus === 'paid' ? 'paid' : 'pending',
       payer_name: customer.fullName,
       metadata: {
         order_number: order.order_number,
         requires_supplier_confirmation: quote.requiresSupplierConfirmation,
+        ...(isUpfrontDeliveryFee
+          ? {
+              purpose: 'upfront_delivery_fee',
+              payment_type: 'upfront_delivery_fee',
+              balance_due: Number((quote.total - upfrontAmount).toFixed(2)),
+            }
+          : {}),
       },
       verified_at: input.paymentStatus === 'paid' ? new Date().toISOString() : null,
     },
@@ -576,6 +634,55 @@ export async function finalizePaidOrder(params: {
   }
 
   return result;
+}
+
+/**
+ * Records the online upfront delivery-fee payment for an outside-Lagos
+ * Pay on Delivery order. Keeps payment_status 'pending' until the balance is
+ * collected on delivery; stock is only reduced when the order is fully paid.
+ */
+export async function finalizeUpfrontDeliveryFee(params: {
+  orderId: string;
+  provider: PaymentProvider | string;
+  reference: string;
+  gatewayReference?: string | null;
+  amount: number;
+  currency?: string;
+  payerName?: string | null;
+  metadata?: Record<string, unknown>;
+  note?: string | null;
+}): Promise<{
+  status: string;
+  order_number?: string;
+  order_id?: string;
+  amount_paid?: number;
+  balance_due?: number;
+}> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc('mark_order_upfront_paid', {
+    p_order_id: params.orderId,
+    p_provider: params.provider,
+    p_reference: params.reference,
+    p_gateway_reference: params.gatewayReference ?? null,
+    p_amount: params.amount,
+    p_currency: params.currency || 'NGN',
+    p_payer_name: params.payerName ?? null,
+    p_metadata: params.metadata ?? {},
+    p_note: params.note ?? null,
+  });
+
+  if (error) {
+    console.error('mark_order_upfront_paid failed:', error);
+    throw new CommerceError(error.message || 'Could not confirm delivery fee payment.', 500);
+  }
+
+  return (data || { status: 'upfront_paid' }) as {
+    status: string;
+    order_number?: string;
+    order_id?: string;
+    amount_paid?: number;
+    balance_due?: number;
+  };
 }
 
 async function createProcurementRecordsForOrder(admin: AdminClient, orderId: string) {

@@ -68,6 +68,33 @@ function orderFulfillmentBaseline(order: Order): OrderFulfillmentDraft {
   };
 }
 
+function hasUpfrontDeliveryFee(order: Order): boolean {
+  return Number(order.upfront_amount || 0) > 0;
+}
+
+function upfrontDeliveryFeePaid(order: Order): boolean {
+  return (
+    hasUpfrontDeliveryFee(order) &&
+    Boolean(order.upfront_paid_at) &&
+    Number(order.amount_paid || 0) > 0
+  );
+}
+
+function orderPaymentBadge(order: Order): { label: string; className: string } {
+  if (order.payment_status === 'pending' && hasUpfrontDeliveryFee(order)) {
+    return upfrontDeliveryFeePaid(order)
+      ? {
+          label: 'Delivery Fee Paid',
+          className: 'bg-sky-50 text-sky-700 border-sky-200',
+        }
+      : {
+          label: 'Delivery Fee Due',
+          className: 'bg-amber-50 text-amber-800 border-amber-200',
+        };
+  }
+  return PAYMENT_BADGE[order.payment_status] || PAYMENT_BADGE.pending;
+}
+
 function csvCell(value: unknown): string {
   const s = String(value ?? '');
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -452,7 +479,7 @@ export default function AdminOrdersPage() {
       </style></head><body>
       <div style="display:flex;justify-content:space-between;align-items:flex-start;">
         <div><h1>Blazing Gadgets Hub</h1><div class="muted">Smart Tech. Better Life.</div><div class="muted">blazinggadgetshub.com.ng</div></div>
-        <div style="text-align:right"><strong>INVOICE</strong><div class="muted">${escapeHtml(order.order_number)}</div><div class="muted">${escapeHtml(formatDate(order.created_at))}</div><span class="badge">${escapeHtml(PAYMENT_BADGE[order.payment_status]?.label || order.payment_status)}</span></div>
+        <div style="text-align:right"><strong>INVOICE</strong><div class="muted">${escapeHtml(order.order_number)}</div><div class="muted">${escapeHtml(formatDate(order.created_at))}</div><span class="badge">${escapeHtml(orderPaymentBadge(order).label || order.payment_status)}</span></div>
       </div>
       <div class="row">
         <div><div class="muted" style="text-transform:uppercase;font-size:10px;letter-spacing:.08em;margin-bottom:4px;">Bill To</div>
@@ -668,7 +695,7 @@ export default function AdminOrdersPage() {
                 </tr>
               ) : (
                 filtered.map((order) => {
-                  const payBadge = PAYMENT_BADGE[order.payment_status] || PAYMENT_BADGE.pending;
+                  const payBadge = orderPaymentBadge(order);
                   const revenueMeta =
                     REVENUE_STATUS_META[normalizeRevenueStatus(order.revenue_status)];
                   const addr = order.shipping_address || ({} as Order['shipping_address']);
@@ -991,10 +1018,10 @@ export default function AdminOrdersPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`inline-flex px-3 py-1 rounded-full border text-[12px] font-semibold ${
-                  (PAYMENT_BADGE[activeOrder.payment_status] || PAYMENT_BADGE.pending).className
+                  orderPaymentBadge(activeOrder).className
                 }`}
               >
-                {(PAYMENT_BADGE[activeOrder.payment_status] || PAYMENT_BADGE.pending).label}
+                {orderPaymentBadge(activeOrder).label}
               </span>
               <span
                 className={`inline-flex px-3 py-1 rounded-full border text-[12px] font-semibold ${
@@ -1075,6 +1102,34 @@ export default function AdminOrdersPage() {
                   <span className="text-text-secondary">Delivery: </span>
                   {activeOrder.shipping_method}
                 </p>
+                {hasUpfrontDeliveryFee(activeOrder) && (
+                  <>
+                    <p>
+                      <span className="text-text-secondary">Delivery fee (online): </span>
+                      {formatCurrency(Number(activeOrder.upfront_amount))}{' '}
+                      {upfrontDeliveryFeePaid(activeOrder)
+                        ? '· Paid'
+                        : '· Due before dispatch'}
+                    </p>
+                    <p>
+                      <span className="text-text-secondary">Confirmed paid so far: </span>
+                      {formatCurrency(Number(activeOrder.amount_paid || 0))}
+                    </p>
+                    {activeOrder.payment_status !== 'paid' && (
+                      <p>
+                        <span className="text-text-secondary">Balance due on delivery: </span>
+                        <strong>
+                          {formatCurrency(
+                            Math.max(
+                              0,
+                              Number(activeOrder.total) - Number(activeOrder.amount_paid || 0)
+                            )
+                          )}
+                        </strong>
+                      </p>
+                    )}
+                  </>
+                )}
                 {activeOrder.tracking_carrier && (
                   <p>
                     <span className="text-text-secondary">Carrier: </span>
@@ -1241,7 +1296,9 @@ export default function AdminOrdersPage() {
               <div className="flex flex-wrap gap-2">
                 {activeOrder.payment_status !== 'paid' &&
                   (activeOrder.payment_provider === 'paystack' ||
-                    activeOrder.payment_provider === 'flutterwave') && (
+                    activeOrder.payment_provider === 'flutterwave' ||
+                    (hasUpfrontDeliveryFee(activeOrder) &&
+                      !upfrontDeliveryFeePaid(activeOrder))) && (
                     <Button
                       variant="primary"
                       size="sm"
@@ -1250,12 +1307,17 @@ export default function AdminOrdersPage() {
                         runAction(
                           activeOrder,
                           { action: 'verify_gateway' },
-                          'Payment verified with gateway.',
+                          hasUpfrontDeliveryFee(activeOrder)
+                            ? 'Delivery fee verified with gateway.'
+                            : 'Payment verified with gateway.',
                           'Gateway verification did not confirm payment.'
                         )
                       }
                     >
-                      <RefreshCcw className="w-4 h-4" /> Verify with Gateway
+                      <RefreshCcw className="w-4 h-4" />{' '}
+                      {hasUpfrontDeliveryFee(activeOrder)
+                        ? 'Verify Delivery Fee'
+                        : 'Verify with Gateway'}
                     </Button>
                   )}
                 {activeOrder.payment_status !== 'paid' &&
@@ -1266,11 +1328,22 @@ export default function AdminOrdersPage() {
                       size="sm"
                       disabled={actionLoading !== null}
                       onClick={() => {
+                        const upfrontPaid = upfrontDeliveryFeePaid(activeOrder);
+                        const settlement = upfrontPaid
+                          ? Math.max(
+                              0,
+                              Number(activeOrder.total) - Number(activeOrder.amount_paid || 0)
+                            )
+                          : Number(activeOrder.total);
                         if (
                           !window.confirm(
-                            `Confirm that payment of ${formatCurrency(
-                              Number(activeOrder.total)
-                            )} has been received for ${activeOrder.order_number}?`
+                            upfrontPaid
+                              ? `Confirm that the delivery balance of ${formatCurrency(
+                                  settlement
+                                )} has been collected for ${activeOrder.order_number}?`
+                              : `Confirm that payment of ${formatCurrency(
+                                  settlement
+                                )} has been received for ${activeOrder.order_number}?`
                           )
                         ) {
                           return;
@@ -1283,7 +1356,10 @@ export default function AdminOrdersPage() {
                         );
                       }}
                     >
-                      <BadgeCheck className="w-4 h-4" /> Confirm Payment Received
+                      <BadgeCheck className="w-4 h-4" />{' '}
+                      {upfrontDeliveryFeePaid(activeOrder)
+                        ? 'Confirm Delivery Balance Received'
+                        : 'Confirm Payment Received'}
                     </Button>
                   )}
                 {activeOrder.payment_status === 'pending' &&

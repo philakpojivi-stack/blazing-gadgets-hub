@@ -194,33 +194,85 @@ export async function getProducts(
       query = query.in('category_id', ids);
     }
 
-    if (options?.search?.trim()) {
-      const term = options.search.trim().replace(/[%,()]/g, ' ').trim();
-      if (term) {
-        query = query.or(
-          `title.ilike.%${term}%,short_description.ilike.%${term}%,description.ilike.%${term}%,brand.ilike.%${term}%`
-        );
-      }
-    }
-
+    // Fetch active catalog and apply tokenised relevance search below so
+    // multi-word queries ("hp laptop", "32 inch tv") match across fields.
     const { data, error } = await query.limit(500);
     if (error || !data) return { products: [], total: 0 };
 
     let products = (data as ProductRow[]).map(normalizeProduct);
+    const searchScores = new Map<string, number>();
 
     if (options?.search?.trim()) {
-      const q = options.search.trim().toLowerCase();
-      products = products.filter((p) => {
-        if (
-          p.title.toLowerCase().includes(q) ||
-          (p.short_description || '').toLowerCase().includes(q) ||
-          (p.description || '').toLowerCase().includes(q) ||
-          (p.brand || '').toLowerCase().includes(q)
-        ) {
-          return true;
+      const rawQuery = options.search.trim().toLowerCase();
+      const stopWords = new Set(['the', 'and', 'for', 'with', 'in', 'of', 'to', 'a', 'an']);
+      const tokens = rawQuery
+        .split(/[\s,./_-]+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0 && !stopWords.has(t));
+
+      const SYNONYMS: Record<string, string[]> = {
+        phone: ['smartphone', 'mobile', 'iphone', 'android', 'galaxy', 'redmi', 'tecno', 'infinix'],
+        iphone: ['apple', 'ios', 'phone'],
+        laptop: ['notebook', 'macbook', 'computer', 'pc'],
+        notebook: ['laptop', 'macbook'],
+        tv: ['television', 'smart tv', 'led', 'oled', 'qled'],
+        television: ['tv', 'smart tv'],
+        earbuds: ['earphone', 'earphones', 'airpods', 'headset', 'headphone', 'headphones'],
+        earphone: ['earbuds', 'headset', 'headphone'],
+        charger: ['adapter', 'power bank', 'fast charge', 'usb-c'],
+        solar: ['inverter', 'pv', 'mppt', 'battery', 'hybrid'],
+        inverter: ['solar', 'hybrid', 'backup', 'kva', 'ups'],
+      };
+
+      const scoreProduct = (p: Product): { score: number; matchedTokens: number } => {
+        const title = (p.title || '').toLowerCase();
+        const brand = (p.brand || '').toLowerCase();
+        const catName = (p.category?.name || '').toLowerCase();
+        const catSlug = (p.category?.slug || '').toLowerCase();
+        const tagsText = (p.tags || []).join(' ').toLowerCase();
+        const shortDesc = (p.short_description || '').toLowerCase();
+        const desc = (p.description || '').toLowerCase();
+
+        let score = 0;
+        let matchedTokens = 0;
+
+        if (title.includes(rawQuery)) score += 50;
+        else if (shortDesc.includes(rawQuery)) score += 20;
+
+        for (const token of tokens) {
+          const candidates = [token, ...(SYNONYMS[token] || [])];
+          let tokenScore = 0;
+          for (const c of candidates) {
+            const weight = c === token ? 1 : 0.65;
+            if (title.includes(c)) tokenScore = Math.max(tokenScore, 14 * weight);
+            else if (brand.includes(c)) tokenScore = Math.max(tokenScore, 12 * weight);
+            else if (catName.includes(c) || catSlug.includes(c)) {
+              tokenScore = Math.max(tokenScore, 9 * weight);
+            } else if (tagsText.includes(c)) tokenScore = Math.max(tokenScore, 7 * weight);
+            else if (shortDesc.includes(c)) tokenScore = Math.max(tokenScore, 4 * weight);
+            else if (desc.includes(c)) tokenScore = Math.max(tokenScore, 2 * weight);
+          }
+          if (tokenScore > 0) {
+            matchedTokens += 1;
+            score += tokenScore;
+          }
         }
-        return (p.tags || []).some((tag) => tag.toLowerCase().includes(q));
-      });
+
+        return { score, matchedTokens };
+      };
+
+      const scored = products
+        .map((p) => ({ p, ...scoreProduct(p) }))
+        .filter((entry) => entry.score > 0);
+
+      const fullMatches =
+        tokens.length > 1 ? scored.filter((entry) => entry.matchedTokens === tokens.length) : scored;
+      const chosen = fullMatches.length > 0 ? fullMatches : scored;
+
+      for (const entry of chosen) {
+        searchScores.set(entry.p.id, entry.score);
+      }
+      products = chosen.map((entry) => entry.p);
     }
 
     if (options?.dealsOnly) {
@@ -257,8 +309,12 @@ export async function getProducts(
       products = products.filter((p) => getAvailabilityInfo(p).status === options.availability);
     }
 
-    const sort = options?.sort || 'newest';
+    const sort = options?.sort || (options?.search?.trim() ? 'relevance' : 'newest');
     products.sort((a, b) => {
+      if (sort === 'relevance' && searchScores.size > 0) {
+        const diff = (searchScores.get(b.id) || 0) - (searchScores.get(a.id) || 0);
+        if (diff !== 0) return diff;
+      }
       switch (sort) {
         case 'price-asc':
           return getEffectivePrice(a) - getEffectivePrice(b);
