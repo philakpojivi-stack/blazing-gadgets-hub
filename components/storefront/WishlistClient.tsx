@@ -43,7 +43,7 @@ export function WishlistClient({
         const normalized = ((data ?? []) as (Product & { reviews?: { rating: number }[] })[]).map(
           (row) => {
             const ratings = Array.isArray(row.reviews) ? row.reviews : [];
-            const { reviews: _reviews, ...rest } = row;
+            const { reviews: _reviews, source_url: _sourceUrl, ...rest } = row;
             return {
               ...(rest as Product),
               images: [...(row.images ?? [])].sort((a, b) => a.sort_order - b.sort_order),

@@ -45,9 +45,7 @@ export function sourceStoreLabel(raw: string | null | undefined): string {
   } catch {
     return 'Source link';
   }
-  if (host === 'jumia.com.ng' || host.endsWith('.jumia.com.ng')) return 'Jumia';
-  if (host === 'jumia.com' || host.endsWith('.jumia.com')) return 'Jumia';
   if (host === 'airtel.com.ng' || host.endsWith('.airtel.com.ng')) return 'Airtel eShop';
   if (host === 'mtn.ng' || host.endsWith('.mtn.ng')) return 'MTN eShop';
-  return host;
+  return 'Source listing';
 }

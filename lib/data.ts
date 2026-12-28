@@ -39,7 +39,9 @@ function normalizeProduct(row: ProductRow): Product {
       ? Number((ratings.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviewCount).toFixed(2))
       : 0;
 
-  const { reviews: _reviews, ...rest } = row;
+  // Source/listing links are admin-only reference data and must never be
+  // serialized into public pages or storefront client payloads.
+  const { reviews: _reviews, source_url: _sourceUrl, ...rest } = row;
   return {
     ...(rest as Product),
     images: [...(row.images ?? [])].sort((a, b) => a.sort_order - b.sort_order),

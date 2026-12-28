@@ -137,7 +137,7 @@ function validateProductValues(v: ProductFormValues, targetStatus: 'draft' | 'ac
     return 'Enter a valid video link (http/https), such as YouTube, Vimeo or a direct MP4 URL.';
   }
   if (v.sourceUrl.trim() && !isValidSourceUrl(v.sourceUrl)) {
-    return 'Enter a valid source link (http/https), such as the original Jumia or store product page.';
+    return 'Enter a valid source link (http/https), such as the original supplier or partner store product page.';
   }
   return null;
 }
@@ -1325,12 +1325,12 @@ export function ProductForm({ productId }: ProductFormProps) {
             type="url"
             value={sourceUrl}
             onChange={(e) => setSourceUrl(e.target.value)}
-            placeholder="https://www.jumia.com.ng/product-page.html"
+            placeholder="https://example.com/product-page.html"
             className="w-full p-3 rounded-xl border border-border-subtle text-[13.5px] focus:outline-none focus:border-royal_purple"
           />
           <p className={`${helperClass} mt-1.5`}>
-            Original product page from Jumia, Airtel, MTN or another store. Shown under
-            Inventory for reference and included in CSV/Excel exports.
+            Reference link to the original supplier or partner product page. Shown under
+            Inventory for internal reference and included in CSV/Excel exports only.
           </p>
         </div>
       </div>

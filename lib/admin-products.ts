@@ -120,7 +120,7 @@ export function validateProductInput(input: ProductInput): string | null {
     try {
       normalizeSourceUrl(rawSourceUrl);
     } catch {
-      return 'Enter a valid source link (http/https), such as the original Jumia or store product page.';
+      return 'Enter a valid source link (http/https), such as the original supplier or partner store product page.';
     }
   }
 
