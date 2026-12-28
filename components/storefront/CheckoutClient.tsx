@@ -36,7 +36,6 @@ import {
 import type { CartItem, ShippingMethod, SiteSettings } from '@/types';
 import type { CheckoutContent } from '@/lib/storefront-content';
 import {
-  HEAVY_ITEM_RATE_PER_KG,
   calculateDeliveryFee,
   estimateOrderParcel,
   getDeliveryZoneForState,
@@ -193,7 +192,6 @@ export function CheckoutClient({
   );
   const parcelWeightKg = parcel.billableWeightKg;
   const heavyWeightKg = parcel.billableHeavyWeightKg;
-  const standardWeightKg = parcel.billableStandardWeightKg;
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const activeShippingZone =
@@ -784,17 +782,8 @@ export function CheckoutClient({
                                 </span>
                                 {methodZone && (
                                   <span className="block text-[11.5px] text-text-secondary mt-1">
-                                    {heavyWeightKg > 0
-                                      ? `Heavy/bulky freight ${heavyWeightKg} kg × ${formatCurrency(
-                                          HEAVY_ITEM_RATE_PER_KG,
-                                          symbol,
-                                          code
-                                        )}/kg · standard kg at GIG route rate (~${methodZone.distanceKm.toLocaleString(
-                                          'en-NG'
-                                        )} km).`
-                                      : `Standard GIG Logistics rate from Lagos (~${methodZone.distanceKm.toLocaleString(
-                                          'en-NG'
-                                        )} km).`}
+                                    Door delivery from our Lagos hub (~
+                                    {methodZone.distanceKm.toLocaleString('en-NG')} km).
                                   </span>
                                 )}
                                 {!methodZone && !free && method.free_shipping_threshold != null && (
@@ -1501,11 +1490,7 @@ export function CheckoutClient({
               <div className="flex justify-between text-text-secondary">
                 <span>
                   Delivery
-                  {activeShipping
-                    ? ` (${activeShipping.name}${
-                        activeShippingZone && !isPickup ? `, ${parcelWeightKg} kg` : ''
-                      })`
-                    : ' (select state)'}
+                  {activeShipping ? ` (${activeShipping.name})` : ' (select state)'}
                 </span>
                 <span className="text-text-primary font-medium">
                   {activeShipping
@@ -1515,34 +1500,7 @@ export function CheckoutClient({
                     : '—'}
                 </span>
               </div>
-              {activeShippingZone && !isPickup && (
-                <div className="text-[11px] text-text-secondary leading-relaxed space-y-0.5">
-                  <p>
-                    Estimated parcel {parcelWeightKg} kg
-                    {heavyWeightKg > 0 ? ` · heavy/bulky ${heavyWeightKg} kg` : ''}
-                  </p>
-                  {heavyWeightKg > 0 && (
-                    <p>
-                      Heavy/bulky freight: {heavyWeightKg} kg ×{' '}
-                      {formatCurrency(HEAVY_ITEM_RATE_PER_KG, symbol, code)}/kg ={' '}
-                      {formatCurrency(heavyWeightKg * HEAVY_ITEM_RATE_PER_KG, symbol, code)}
-                    </p>
-                  )}
-                  {standardWeightKg > 0 && (
-                    <p>
-                      Standard items: first kg{' '}
-                      {formatCurrency(activeShippingZone.baseFee, symbol, code)}
-                      {standardWeightKg > 1
-                        ? ` + ${standardWeightKg - 1} extra kg × ${formatCurrency(
-                            activeShippingZone.extraPerKg,
-                            symbol,
-                            code
-                          )}`
-                        : ''}
-                    </p>
-                  )}
-                </div>
-              )}
+
               {taxAmount > 0 && (
                 <div className="flex justify-between text-text-secondary">
                   <span>Tax ({taxRate}%)</span>

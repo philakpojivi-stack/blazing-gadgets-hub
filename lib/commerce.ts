@@ -69,7 +69,7 @@ export interface OrderQuote {
   requiresSupplierConfirmation: boolean;
   /** Billable parcel weight in whole kg used to price door delivery. */
   parcelWeightKg: number;
-  /** Billable heavy/bulky weight in whole kg (billed at ₦2,500/kg). */
+  /** Billable heavy/bulky weight in whole kg (internal pricing input only). */
   parcelHeavyWeightKg: number;
   /** State route used for door delivery pricing (null for state-less coupon quotes). */
   deliveryZoneId: string | null;

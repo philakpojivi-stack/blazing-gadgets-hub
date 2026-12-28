@@ -38,7 +38,6 @@ import {
 import { WhatsAppButton } from '@/components/storefront/WhatsAppButton';
 import { useProductVariant } from '@/hooks/useProductVariant';
 import {
-  HEAVY_ITEM_RATE_PER_KG,
   calculateDeliveryFee,
   estimateOrderParcel,
   getDeliveryZoneForState,
@@ -912,25 +911,13 @@ export function PdpClient({
                     <div className="text-left text-[11.5px] leading-snug text-text-secondary sm:text-right">
                       <p>{deliveryZone.estimatedDelivery}</p>
                       <p>
-                        {heavyWeightKg > 0
-                          ? `Heavy/bulky ${heavyWeightKg} kg × ${formatCurrency(
-                              HEAVY_ITEM_RATE_PER_KG,
-                              currencySymbol,
-                              currencyCode
-                            )}/kg`
-                          : 'Standard GIG Logistics rate'}{' '}
-                        · ~{deliveryZone.distanceKm.toLocaleString('en-NG')} km from Lagos
+                        Door delivery · ~{deliveryZone.distanceKm.toLocaleString('en-NG')} km from
+                        Lagos
                       </p>
                     </div>
                   </div>
                   <p className="mt-2 text-[11.5px] leading-relaxed text-text-secondary">
-                    {heavyWeightKg > 0
-                      ? `Estimated parcel ${parcelWeightKg} kg — heavy/bulky items are billed at ${formatCurrency(
-                          HEAVY_ITEM_RATE_PER_KG,
-                          currencySymbol,
-                          currencyCode
-                        )}/kg nationwide.`
-                      : 'Weight-based door delivery rate from our Lagos hub.'}
+                    Door delivery rate from our Lagos hub.
                     {deliveryZone.state !== 'Lagos' &&
                       ' Pay on Delivery outside Lagos requires the delivery fee online by card before dispatch; the balance is paid on delivery.'}
                   </p>

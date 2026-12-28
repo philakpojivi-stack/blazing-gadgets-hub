@@ -9,9 +9,9 @@ import type { ShippingMethod } from '@/types';
  *
  * Heavy/bulky items (deep freezers, refrigerators, washing machines, generators,
  * air conditioners — items our title-based estimator weighs at 15 kg or more)
- * are billed at a flat ₦2,500 per kg nationwide instead of the route's standard
- * first-kg + extra-kg rate. When a cart mixes heavy and standard items, each
- * group is billed separately.
+ * are billed at the Jumia Delivery base rate for the destination state plus a
+ * flat ₦1,500 additional difference, instead of the per-kg route rate. The
+ * weight/heavy calculation is internal only and never shown to the customer.
  *
  * Billable weight is estimated from the parcel contents (see
  * `estimateOrderParcel`) so the storefront, checkout and server all agree.
@@ -150,7 +150,7 @@ const STATE_ALIASES: Record<string, string> = {
 function normalizeStateName(state?: string | null): string {
   const normalized = (state || '').trim().toLowerCase();
   if (!normalized) return '';
-  return STATE_ALIASES[normalized] || normalized;
+  return (STATE_ALIASES[normalized] || normalized).toLowerCase();
 }
 
 /**
@@ -205,8 +205,25 @@ export interface ParcelLine {
   quantity: number;
 }
 
-/** Flat nationwide delivery rate for heavy/bulky items, per kilogram. */
-export const HEAVY_ITEM_RATE_PER_KG = 2500;
+/** Published Jumia Delivery small-package base rate by destination state. */
+const JUMIA_BASE_RATES: Record<string, number> = {
+  Lagos: 1400,
+  'FCT - Abuja': 1700,
+  Rivers: 1700,
+  Abia: 1600,
+  Kano: 1600,
+};
+
+/** Base rate used for every other state on the Jumia Delivery table. */
+export const JUMIA_DEFAULT_BASE_RATE = 1600;
+
+/** Flat markup added on top of the Jumia rate for heavy/bulky items. */
+export const HEAVY_ITEM_ADDITIONAL_FEE = 1500;
+
+/** Jumia Delivery base rate for a route's destination state. */
+export function getJumiaBaseRate(zone: DeliveryZone): number {
+  return JUMIA_BASE_RATES[zone.state] ?? JUMIA_DEFAULT_BASE_RATE;
+}
 
 /** Items estimated at or above this weight are billed as heavy/bulky freight. */
 export const HEAVY_ITEM_MIN_WEIGHT_KG = 15;
@@ -308,8 +325,8 @@ export interface ParcelWeightBreakdown {
 
 /**
  * Estimate parcel weight split into heavy/bulky and standard portions. Each
- * portion is rounded up to whole kilograms; the heavy portion is billed at
- * `HEAVY_ITEM_RATE_PER_KG` per kg and the standard portion uses the route's
+ * portion is rounded up to whole kilograms; the heavy portion triggers the
+ * flat Jumia rate + ₦1,500 heavy fee and the standard portion uses the route's
  * first-kg base fee + extra-per-kg tier.
  */
 export function estimateOrderParcel(lines: ParcelLine[]): ParcelWeightBreakdown {
@@ -345,25 +362,20 @@ export function estimateOrderWeightKg(lines: ParcelLine[]): number {
  *
  * - Standard weight: base fee for the first kg + extra-per-kg rate for each
  *   additional kg.
- * - Heavy/bulky portion (`billableHeavyWeightKg`): ₦2,500 per kg nationwide.
- *   When a cart mixes heavy and standard items, the heavy kg are billed at
- *   ₦2,500/kg and the remaining standard kg use the route formula.
+ * - Heavy/bulky items (`billableHeavyWeightKg` > 0): Jumia Delivery base rate
+ *   for the destination state + a flat ₦1,500 additional difference.
  */
 export function calculateDeliveryFee(
   zone: DeliveryZone,
   billableWeightKg: number,
   billableHeavyWeightKg = 0
 ): number {
+  const heavyKg = Math.max(0, Math.floor(Number(billableHeavyWeightKg) || 0));
+  if (heavyKg > 0) {
+    return Number((getJumiaBaseRate(zone) + HEAVY_ITEM_ADDITIONAL_FEE).toFixed(2));
+  }
   const totalKg = Math.max(1, Math.ceil(Number(billableWeightKg) || 1));
-  const heavyKg = Math.min(
-    totalKg,
-    Math.max(0, Math.floor(Number(billableHeavyWeightKg) || 0))
-  );
-  const standardKg = totalKg - heavyKg;
-  const heavyFee = heavyKg * HEAVY_ITEM_RATE_PER_KG;
-  const standardFee =
-    standardKg > 0 ? zone.baseFee + (standardKg - 1) * zone.extraPerKg : 0;
-  return Number((heavyFee + standardFee).toFixed(2));
+  return Number((zone.baseFee + (totalKg - 1) * zone.extraPerKg).toFixed(2));
 }
 
 export interface EstimatedDeliveryQuote {
