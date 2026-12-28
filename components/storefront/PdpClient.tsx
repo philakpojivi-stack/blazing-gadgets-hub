@@ -161,7 +161,13 @@ export function PdpClient({
   const parcelWeightKg = parcel.billableWeightKg;
   const heavyWeightKg = parcel.billableHeavyWeightKg;
   const doorDeliveryFee = deliveryZone
-    ? calculateDeliveryFee(deliveryZone, parcelWeightKg, heavyWeightKg)
+    ? calculateDeliveryFee(
+        deliveryZone,
+        parcelWeightKg,
+        heavyWeightKg,
+        parcel.itemCount,
+        parcel.veryLargeItemCount
+      )
     : 0;
 
   const buildCartItem = () => ({

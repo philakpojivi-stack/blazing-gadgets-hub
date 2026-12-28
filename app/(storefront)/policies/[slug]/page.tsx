@@ -115,9 +115,9 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                 Door Delivery Rates by State
               </h2>
               <p className="mb-4 text-[14px] leading-relaxed text-text-secondary">
-                Every state and the FCT has its own route rate from our Lagos hub. The fee below
-                covers the first kilogram, and each additional kilogram is billed per kg. Your exact
-                delivery fee is shown at checkout once you select your state.
+                Every state and the FCT has its own route rate based on distance from our Lagos hub.
+                Your final delivery fee also depends on shipment size and is shown at checkout once
+                you select your state.
               </p>
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
                 <table className="w-full min-w-[520px] text-left text-[13.5px]">

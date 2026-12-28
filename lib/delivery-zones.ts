@@ -4,13 +4,11 @@ import type { ShippingMethod } from '@/types';
  * Structured door delivery pricing for Blazing Gadgets Hub.
  *
  * Every one of the 36 states and the FCT has its own route rate based on its
- * road distance from our Lagos hub:
- *   base fee for the first 1 kg + (billable kg - 1) × extra-per-kg rate
+ * road distance from our Lagos hub (Lagos ₦2,000 rising to ₦6,000 at the
+ * longest route). On top of the distance rate, a size/multiplicity charge
+ * applies: 2 items +₦2,500, 3+ items +₦3,000, a single heavy item (15 kg+) +
+ * ₦2,000 and a single very large item (30 kg+) +₦4,000.
  *
- * The first-kg base fee includes the door-delivery add-on for that route.
- * Heavy/bulky items (deep freezers, refrigerators, washing machines, generators,
- * air conditioners — items our title-based estimator weighs at 15 kg or more)
- * are billed on the same per-kg route formula using their estimated weight.
  * The weight calculation is internal only and never shown to the customer.
  *
  * Billable weight is estimated from the parcel contents (see
@@ -65,58 +63,58 @@ function slugifyState(state: string): string {
 
 const STATE_RATES: readonly StateRateRow[] = [
   // South West
-  { state: 'Lagos', hub: 'Lagos', distanceKm: 0, baseFee: 2000, extraPerKg: 500, estimatedDelivery: '1–2 business days' },
-  { state: 'Ogun', hub: 'Abeokuta', distanceKm: 80, baseFee: 5000, extraPerKg: 600, estimatedDelivery: '1–2 business days' },
-  { state: 'Oyo', hub: 'Ibadan', distanceKm: 130, baseFee: 6000, extraPerKg: 700, estimatedDelivery: '2 business days' },
-  { state: 'Osun', hub: 'Osogbo', distanceKm: 230, baseFee: 6200, extraPerKg: 750, estimatedDelivery: '2–3 business days' },
-  { state: 'Ekiti', hub: 'Ado-Ekiti', distanceKm: 360, baseFee: 6600, extraPerKg: 800, estimatedDelivery: '2–3 business days' },
-  { state: 'Ondo', hub: 'Akure', distanceKm: 300, baseFee: 6500, extraPerKg: 800, estimatedDelivery: '2–3 business days' },
+  { state: 'Lagos', hub: 'Lagos', distanceKm: 0, baseFee: 2000, extraPerKg: 0, estimatedDelivery: '1–2 business days' },
+  { state: 'Ogun', hub: 'Abeokuta', distanceKm: 80, baseFee: 2200, extraPerKg: 0, estimatedDelivery: '1–2 business days' },
+  { state: 'Oyo', hub: 'Ibadan', distanceKm: 130, baseFee: 2300, extraPerKg: 0, estimatedDelivery: '2 business days' },
+  { state: 'Osun', hub: 'Osogbo', distanceKm: 230, baseFee: 2600, extraPerKg: 0, estimatedDelivery: '2–3 business days' },
+  { state: 'Ekiti', hub: 'Ado-Ekiti', distanceKm: 360, baseFee: 2900, extraPerKg: 0, estimatedDelivery: '2–3 business days' },
+  { state: 'Ondo', hub: 'Akure', distanceKm: 300, baseFee: 2750, extraPerKg: 0, estimatedDelivery: '2–3 business days' },
 
   // South South
-  { state: 'Edo', hub: 'Benin City', distanceKm: 320, baseFee: 7000, extraPerKg: 850, estimatedDelivery: '2–3 business days' },
-  { state: 'Delta', hub: 'Asaba', distanceKm: 460, baseFee: 7000, extraPerKg: 850, estimatedDelivery: '2–3 business days' },
-  { state: 'Anambra', hub: 'Awka', distanceKm: 430, baseFee: 7000, extraPerKg: 850, estimatedDelivery: '2–3 business days' },
-  { state: 'Imo', hub: 'Owerri', distanceKm: 530, baseFee: 7000, extraPerKg: 900, estimatedDelivery: '3 business days' },
-  { state: 'Abia', hub: 'Umuahia', distanceKm: 560, baseFee: 7000, extraPerKg: 950, estimatedDelivery: '3 business days' },
-  { state: 'Rivers', hub: 'Port Harcourt', distanceKm: 620, baseFee: 7000, extraPerKg: 1000, estimatedDelivery: '3–4 business days' },
-  { state: 'Bayelsa', hub: 'Yenagoa', distanceKm: 700, baseFee: 7000, extraPerKg: 1050, estimatedDelivery: '3–4 business days' },
-  { state: 'Akwa Ibom', hub: 'Uyo', distanceKm: 660, baseFee: 7000, extraPerKg: 1000, estimatedDelivery: '3–4 business days' },
-  { state: 'Cross River', hub: 'Calabar', distanceKm: 750, baseFee: 7000, extraPerKg: 1100, estimatedDelivery: '3–4 business days' },
+  { state: 'Edo', hub: 'Benin City', distanceKm: 320, baseFee: 2800, extraPerKg: 0, estimatedDelivery: '2–3 business days' },
+  { state: 'Delta', hub: 'Asaba', distanceKm: 460, baseFee: 3150, extraPerKg: 0, estimatedDelivery: '2–3 business days' },
+  { state: 'Anambra', hub: 'Awka', distanceKm: 430, baseFee: 3100, extraPerKg: 0, estimatedDelivery: '2–3 business days' },
+  { state: 'Imo', hub: 'Owerri', distanceKm: 530, baseFee: 3300, extraPerKg: 0, estimatedDelivery: '3 business days' },
+  { state: 'Abia', hub: 'Umuahia', distanceKm: 560, baseFee: 3400, extraPerKg: 0, estimatedDelivery: '3 business days' },
+  { state: 'Rivers', hub: 'Port Harcourt', distanceKm: 620, baseFee: 3550, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
+  { state: 'Bayelsa', hub: 'Yenagoa', distanceKm: 700, baseFee: 3750, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
+  { state: 'Akwa Ibom', hub: 'Uyo', distanceKm: 660, baseFee: 3650, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
+  { state: 'Cross River', hub: 'Calabar', distanceKm: 750, baseFee: 3900, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
 
   // South East
-  { state: 'Enugu', hub: 'Enugu', distanceKm: 500, baseFee: 7000, extraPerKg: 850, estimatedDelivery: '3 business days' },
-  { state: 'Ebonyi', hub: 'Abakaliki', distanceKm: 540, baseFee: 7000, extraPerKg: 950, estimatedDelivery: '3 business days' },
+  { state: 'Enugu', hub: 'Enugu', distanceKm: 500, baseFee: 3250, extraPerKg: 0, estimatedDelivery: '3 business days' },
+  { state: 'Ebonyi', hub: 'Abakaliki', distanceKm: 540, baseFee: 3350, extraPerKg: 0, estimatedDelivery: '3 business days' },
 
   // North Central / Middle Belt
-  { state: 'Kwara', hub: 'Ilorin', distanceKm: 310, baseFee: 6300, extraPerKg: 750, estimatedDelivery: '2–3 business days' },
-  { state: 'Kogi', hub: 'Lokoja', distanceKm: 500, baseFee: 7000, extraPerKg: 800, estimatedDelivery: '3 business days' },
-  { state: 'Benue', hub: 'Makurdi', distanceKm: 680, baseFee: 7000, extraPerKg: 1050, estimatedDelivery: '3–4 business days' },
-  { state: 'Nasarawa', hub: 'Lafia', distanceKm: 700, baseFee: 7000, extraPerKg: 1050, estimatedDelivery: '3–4 business days' },
-  { state: 'FCT - Abuja', hub: 'Abuja', distanceKm: 750, baseFee: 7000, extraPerKg: 800, estimatedDelivery: '3–4 business days' },
-  { state: 'Niger', hub: 'Minna', distanceKm: 760, baseFee: 7000, extraPerKg: 1050, estimatedDelivery: '3–4 business days' },
-  { state: 'Plateau', hub: 'Jos', distanceKm: 950, baseFee: 7000, extraPerKg: 1150, estimatedDelivery: '4 business days' },
+  { state: 'Kwara', hub: 'Ilorin', distanceKm: 310, baseFee: 2800, extraPerKg: 0, estimatedDelivery: '2–3 business days' },
+  { state: 'Kogi', hub: 'Lokoja', distanceKm: 500, baseFee: 3250, extraPerKg: 0, estimatedDelivery: '3 business days' },
+  { state: 'Benue', hub: 'Makurdi', distanceKm: 680, baseFee: 3700, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
+  { state: 'Nasarawa', hub: 'Lafia', distanceKm: 700, baseFee: 3750, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
+  { state: 'FCT - Abuja', hub: 'Abuja', distanceKm: 750, baseFee: 3900, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
+  { state: 'Niger', hub: 'Minna', distanceKm: 760, baseFee: 3900, extraPerKg: 0, estimatedDelivery: '3–4 business days' },
+  { state: 'Plateau', hub: 'Jos', distanceKm: 950, baseFee: 4400, extraPerKg: 0, estimatedDelivery: '4 business days' },
 
   // North West
-  { state: 'Kaduna', hub: 'Kaduna', distanceKm: 950, baseFee: 7000, extraPerKg: 1150, estimatedDelivery: '4 business days' },
-  { state: 'Kano', hub: 'Kano', distanceKm: 1150, baseFee: 7000, extraPerKg: 1200, estimatedDelivery: '4–5 business days' },
-  { state: 'Kebbi', hub: 'Birnin Kebbi', distanceKm: 1050, baseFee: 7000, extraPerKg: 1200, estimatedDelivery: '4–5 business days' },
-  { state: 'Zamfara', hub: 'Gusau', distanceKm: 1100, baseFee: 7000, extraPerKg: 1250, estimatedDelivery: '4–5 business days' },
-  { state: 'Sokoto', hub: 'Sokoto', distanceKm: 1200, baseFee: 7000, extraPerKg: 1300, estimatedDelivery: '4–5 business days' },
-  { state: 'Katsina', hub: 'Katsina', distanceKm: 1250, baseFee: 7000, extraPerKg: 1300, estimatedDelivery: '4–5 business days' },
-  { state: 'Jigawa', hub: 'Dutse', distanceKm: 1300, baseFee: 7000, extraPerKg: 1300, estimatedDelivery: '4–5 business days' },
+  { state: 'Kaduna', hub: 'Kaduna', distanceKm: 950, baseFee: 4400, extraPerKg: 0, estimatedDelivery: '4 business days' },
+  { state: 'Kano', hub: 'Kano', distanceKm: 1150, baseFee: 4900, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
+  { state: 'Kebbi', hub: 'Birnin Kebbi', distanceKm: 1050, baseFee: 4600, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
+  { state: 'Zamfara', hub: 'Gusau', distanceKm: 1100, baseFee: 4750, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
+  { state: 'Sokoto', hub: 'Sokoto', distanceKm: 1200, baseFee: 5000, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
+  { state: 'Katsina', hub: 'Katsina', distanceKm: 1250, baseFee: 5100, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
+  { state: 'Jigawa', hub: 'Dutse', distanceKm: 1300, baseFee: 5250, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
 
   // North East
-  { state: 'Bauchi', hub: 'Bauchi', distanceKm: 1180, baseFee: 7000, extraPerKg: 1250, estimatedDelivery: '4–5 business days' },
-  { state: 'Gombe', hub: 'Gombe', distanceKm: 1300, baseFee: 7000, extraPerKg: 1300, estimatedDelivery: '5 business days' },
-  { state: 'Taraba', hub: 'Jalingo', distanceKm: 1200, baseFee: 7000, extraPerKg: 1300, estimatedDelivery: '4–5 business days' },
-  { state: 'Adamawa', hub: 'Yola', distanceKm: 1400, baseFee: 7000, extraPerKg: 1400, estimatedDelivery: '5 business days' },
-  { state: 'Yobe', hub: 'Damaturu', distanceKm: 1500, baseFee: 7000, extraPerKg: 1400, estimatedDelivery: '5 business days' },
+  { state: 'Bauchi', hub: 'Bauchi', distanceKm: 1180, baseFee: 4950, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
+  { state: 'Gombe', hub: 'Gombe', distanceKm: 1300, baseFee: 5250, extraPerKg: 0, estimatedDelivery: '5 business days' },
+  { state: 'Taraba', hub: 'Jalingo', distanceKm: 1200, baseFee: 5000, extraPerKg: 0, estimatedDelivery: '4–5 business days' },
+  { state: 'Adamawa', hub: 'Yola', distanceKm: 1400, baseFee: 5500, extraPerKg: 0, estimatedDelivery: '5 business days' },
+  { state: 'Yobe', hub: 'Damaturu', distanceKm: 1500, baseFee: 5750, extraPerKg: 0, estimatedDelivery: '5 business days' },
   {
     state: 'Borno',
     hub: 'Maiduguri',
     distanceKm: 1600,
-    baseFee: 7000,
-    extraPerKg: 1500,
+    baseFee: 6000,
+    extraPerKg: 0,
     estimatedDelivery: '5–6 business days',
     methodName: 'Borno (Maiduguri) Delivery',
     label: 'Borno (Maiduguri)',
@@ -207,6 +205,15 @@ export interface ParcelLine {
 
 /** Items estimated at or above this weight are flagged as heavy/bulky freight. */
 export const HEAVY_ITEM_MIN_WEIGHT_KG = 15;
+
+/** Single items at or above this weight are flagged as very large freight. */
+export const VERY_LARGE_ITEM_MIN_WEIGHT_KG = 30;
+
+/** Size/multiplicity charges added to the route distance rate. */
+export const TWO_ITEM_SURCHARGE = 2500;
+export const THREE_PLUS_ITEM_SURCHARGE = 3000;
+export const HEAVY_ITEM_SURCHARGE = 2000;
+export const VERY_LARGE_ITEM_SURCHARGE = 4000;
 
 /**
  * Estimate the shipping weight of one item in kilograms from its product
@@ -301,19 +308,26 @@ export interface ParcelWeightBreakdown {
   billableStandardWeightKg: number;
   /** True when the parcel contains at least one heavy/bulky item. */
   hasHeavyItems: boolean;
+  /** Total number of units in the parcel (sum of quantities). */
+  itemCount: number;
+  /** Number of units estimated as very large freight (30 kg+). */
+  veryLargeItemCount: number;
 }
 
 /**
- * Estimate parcel weight split into heavy/bulky and standard portions. Each
- * portion is rounded up to whole kilograms, then both use the route's
- * first-kg base fee + extra-per-kg tier on the combined weight.
+ * Estimate parcel weight split into heavy/bulky and standard portions, and
+ * count units and very large items for size-based delivery charges.
  */
 export function estimateOrderParcel(lines: ParcelLine[]): ParcelWeightBreakdown {
   let heavyRaw = 0;
   let standardRaw = 0;
+  let itemCount = 0;
+  let veryLargeItemCount = 0;
   for (const line of lines || []) {
     const qty = Math.max(1, Math.floor(Number(line.quantity) || 1));
     const itemWeight = estimateItemWeightKg(line.title);
+    itemCount += qty;
+    if (itemWeight >= VERY_LARGE_ITEM_MIN_WEIGHT_KG) veryLargeItemCount += qty;
     if (itemWeight >= HEAVY_ITEM_MIN_WEIGHT_KG) heavyRaw += itemWeight * qty;
     else standardRaw += itemWeight * qty;
   }
@@ -325,6 +339,8 @@ export function estimateOrderParcel(lines: ParcelLine[]): ParcelWeightBreakdown 
     billableHeavyWeightKg,
     billableStandardWeightKg,
     hasHeavyItems: heavyRaw > 0,
+    itemCount: Math.max(1, itemCount),
+    veryLargeItemCount,
   };
 }
 
@@ -337,16 +353,29 @@ export function estimateOrderWeightKg(lines: ParcelLine[]): number {
 }
 
 /**
- * Door-delivery fee for a route: base fee for the first kg + extra-per-kg rate
- * for each additional kg. Applies to both standard and heavy/bulky parcels.
+ * Door-delivery fee for a route: distance base fee plus a size/multiplicity
+ * charge. Multi-item parcels use the 2-item / 3+ item surcharge; a single
+ * heavy or very large item uses the size surcharge.
  */
 export function calculateDeliveryFee(
   zone: DeliveryZone,
-  billableWeightKg: number,
-  _billableHeavyWeightKg = 0
+  _billableWeightKg = 1,
+  billableHeavyWeightKg = 0,
+  itemCount = 1,
+  veryLargeItemCount = 0
 ): number {
-  const totalKg = Math.max(1, Math.ceil(Number(billableWeightKg) || 1));
-  return Number((zone.baseFee + (totalKg - 1) * zone.extraPerKg).toFixed(2));
+  const units = Math.max(1, Math.floor(Number(itemCount) || 1));
+  let fee = zone.baseFee;
+  if (units >= 3) {
+    fee += THREE_PLUS_ITEM_SURCHARGE;
+  } else if (units === 2) {
+    fee += TWO_ITEM_SURCHARGE;
+  } else if (veryLargeItemCount > 0) {
+    fee += VERY_LARGE_ITEM_SURCHARGE;
+  } else if (billableHeavyWeightKg > 0) {
+    fee += HEAVY_ITEM_SURCHARGE;
+  }
+  return Number(fee.toFixed(2));
 }
 
 export interface EstimatedDeliveryQuote {
@@ -373,7 +402,9 @@ export function estimateDeliveryForState(
     fee: calculateDeliveryFee(
       zone,
       parcel.billableWeightKg,
-      parcel.billableHeavyWeightKg
+      parcel.billableHeavyWeightKg,
+      parcel.itemCount,
+      parcel.veryLargeItemCount
     ),
   };
 }

@@ -192,6 +192,8 @@ export function CheckoutClient({
   );
   const parcelWeightKg = parcel.billableWeightKg;
   const heavyWeightKg = parcel.billableHeavyWeightKg;
+  const parcelItemCount = parcel.itemCount;
+  const veryLargeItemCount = parcel.veryLargeItemCount;
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const activeShippingZone =
@@ -207,7 +209,13 @@ export function CheckoutClient({
           activeShipping.free_shipping_threshold
         )
       : activeShippingZone
-      ? calculateDeliveryFee(activeShippingZone, parcelWeightKg, heavyWeightKg)
+      ? calculateDeliveryFee(
+          activeShippingZone,
+          parcelWeightKg,
+          heavyWeightKg,
+          parcelItemCount,
+          veryLargeItemCount
+        )
       : Number(activeShipping.price)
     : 0;
   const taxRate = Number(settings.tax_rate || 0);
@@ -747,7 +755,13 @@ export function CheckoutClient({
                           method.free_shipping_threshold !== undefined &&
                           discountedSubtotal >= Number(method.free_shipping_threshold);
                         const methodCost = methodZone
-                          ? calculateDeliveryFee(methodZone, parcelWeightKg, heavyWeightKg)
+                          ? calculateDeliveryFee(
+                              methodZone,
+                              parcelWeightKg,
+                              heavyWeightKg,
+                              parcelItemCount,
+                              veryLargeItemCount
+                            )
                           : free
                           ? 0
                           : Number(method.price);

@@ -304,7 +304,9 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     shippingCost = calculateDeliveryFee(
       pricingZone,
       parcelWeightKg,
-      parcel.billableHeavyWeightKg
+      parcel.billableHeavyWeightKg,
+      parcel.itemCount,
+      parcel.veryLargeItemCount
     );
   }
 
