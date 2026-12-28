@@ -65,7 +65,7 @@ function slugifyState(state: string): string {
 
 const STATE_RATES: readonly StateRateRow[] = [
   // South West
-  { state: 'Lagos', hub: 'Lagos', distanceKm: 0, baseFee: 3500, extraPerKg: 500, estimatedDelivery: '1–2 business days' },
+  { state: 'Lagos', hub: 'Lagos', distanceKm: 0, baseFee: 2000, extraPerKg: 500, estimatedDelivery: '1–2 business days' },
   { state: 'Ogun', hub: 'Abeokuta', distanceKm: 80, baseFee: 5000, extraPerKg: 600, estimatedDelivery: '1–2 business days' },
   { state: 'Oyo', hub: 'Ibadan', distanceKm: 130, baseFee: 6000, extraPerKg: 700, estimatedDelivery: '2 business days' },
   { state: 'Osun', hub: 'Osogbo', distanceKm: 230, baseFee: 6200, extraPerKg: 750, estimatedDelivery: '2–3 business days' },

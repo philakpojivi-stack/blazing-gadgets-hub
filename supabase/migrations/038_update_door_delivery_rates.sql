@@ -4,7 +4,7 @@
 -- Syncs shipping_methods base price (first kg, including door-delivery add-on)
 -- with the route table in lib/delivery-zones.ts. Safe to run more than once.
 
-UPDATE public.shipping_methods SET price = 3500 WHERE name = 'Lagos Delivery';
+UPDATE public.shipping_methods SET price = 2000 WHERE name = 'Lagos Delivery';
 UPDATE public.shipping_methods SET price = 5000 WHERE name = 'Ogun Delivery';
 UPDATE public.shipping_methods SET price = 6000 WHERE name = 'Oyo Delivery';
 UPDATE public.shipping_methods SET price = 6200 WHERE name = 'Osun Delivery';
