@@ -810,8 +810,8 @@ export function CheckoutClient({
                     {deliveryZone && doorMethod && (
                       <p className="text-[12px] text-text-secondary leading-relaxed">
                         Door delivery to {deliveryZone.label}:{' '}
-                        {formatCurrency(shippingCost, symbol, code)} (standard GIG Logistics flat
-                        rate from Lagos; ~{deliveryZone.distanceKm.toLocaleString('en-NG')} km).{' '}
+                        {formatCurrency(shippingCost, symbol, code)} (~
+                        {deliveryZone.distanceKm.toLocaleString('en-NG')} km from Lagos).{' '}
                         {deliveryZone.state !== 'Lagos' &&
                           'Pay on Delivery outside Lagos requires this delivery fee online by card before dispatch; the balance is paid on delivery.'}
                       </p>

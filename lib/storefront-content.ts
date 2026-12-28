@@ -766,7 +766,7 @@ export const DEFAULT_FOOTER_CONTENT: FooterContent = {
 
 /** Scrolling payment + delivery policy notices for the top strip (CG checkout-marquee style). */
 export const DEFAULT_DELIVERY_NOTICES: string[] = [
-  'Standard GIG Logistics door delivery rates per state from Lagos across all 36 states and the FCT. See our Shipping & Delivery policy.',
+  'Door delivery rates per state from Lagos across all 36 states and the FCT. See our Shipping & Delivery policy.',
   'Pay on Delivery outside Lagos: pay the delivery fee online by card before dispatch; the balance is paid on delivery.',
   'Keep your phone available, our team will call to confirm your order before dispatch.',
 ];

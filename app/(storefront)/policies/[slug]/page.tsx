@@ -112,12 +112,12 @@ export default async function PolicyPage({ params }: { params: { slug: string } 
                 id="delivery-rates-heading"
                 className="mb-2 font-display font-bold text-[20px] text-text-primary"
               >
-                Door Delivery Rates by State (Standard GIG Logistics Rates from Lagos)
+                Door Delivery Rates by State
               </h2>
               <p className="mb-4 text-[14px] leading-relaxed text-text-secondary">
-                Every state and the FCT has its own standard flat route rate based on road distance
-                from our Lagos hub (no weight calculation). Your exact delivery fee is shown at
-                checkout once you select your state.
+                Every state and the FCT has its own route rate from our Lagos hub. The fee below
+                covers the first kilogram, and each additional kilogram is billed per kg. Your exact
+                delivery fee is shown at checkout once you select your state.
               </p>
               <div className="overflow-x-auto rounded-2xl border border-border-subtle">
                 <table className="w-full min-w-[520px] text-left text-[13.5px]">
