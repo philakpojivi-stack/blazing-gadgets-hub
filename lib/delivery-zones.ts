@@ -5,11 +5,18 @@ import type { ShippingMethod } from '@/types';
  *
  * Every one of the 36 states and the FCT has its own route rate based on its
  * road distance from our Lagos hub (Lagos ₦2,000 rising to ₦6,000 at the
- * longest route). On top of the distance rate, a size/multiplicity charge
- * applies: 2 items +₦2,500, 3+ items +₦3,000, a single heavy item (15 kg+) +
- * ₦2,000 and a single very large item (30 kg+) +₦4,000.
+ * longest route).
  *
- * The weight calculation is internal only and never shown to the customer.
+ * Small and medium items are charged the standard route rate for one item;
+ * when two or more small/medium items are ordered, that route rate is doubled.
+ * Heavy items (Appliances, Electronics and Solar & Power items estimated at
+ * 15 kg+, such as fridges, washing machines, air conditioners and generators)
+ * are charged a flat ₦7,150 per item to Middle Belt / North Central states and
+ * ₦8,650 per item to Far North states. Heavy items sent to Lagos, South West,
+ * South East or South South are charged the normal state route rate per item.
+ *
+ * Weight estimation is internal only; the customer sees the final delivery
+ * fee, not the estimated parcel weight.
  *
  * Billable weight is estimated from the parcel contents (see
  * `estimateOrderParcel`) so the storefront, checkout and server all agree.
@@ -30,9 +37,9 @@ export interface DeliveryZone {
   distanceKm: number;
   /** Name of the door-delivery row in `shipping_methods`. */
   methodName: string;
-  /** Delivery fee for the first 1 kg. */
+  /** Standard route rate for the state (small/medium base fee). */
   baseFee: number;
-  /** Fee added for each additional kg after the first. */
+  /** Legacy per-kg field; delivery pricing no longer bills per kg. */
   extraPerKg: number;
   /** Alias kept for existing UI: same as `baseFee`. */
   price: number;
@@ -201,19 +208,168 @@ export function isOutsideLagosState(state?: string | null): boolean {
 export interface ParcelLine {
   title: string;
   quantity: number;
+  /** Immediate/top-level category slug, used to confirm heavy-item eligibility. */
+  categorySlug?: string | null;
+  /** Immediate/top-level category name, used as a fallback to the slug. */
+  categoryName?: string | null;
 }
 
-/** Items estimated at or above this weight are flagged as heavy/bulky freight. */
+/** Appliances, electronics and solar/power items at or above this weight are heavy. */
 export const HEAVY_ITEM_MIN_WEIGHT_KG = 15;
 
-/** Single items at or above this weight are flagged as very large freight. */
+/** Retained for display/back-compat; pricing is driven by heavy item counts. */
 export const VERY_LARGE_ITEM_MIN_WEIGHT_KG = 30;
 
-/** Size/multiplicity charges added to the route distance rate. */
-export const TWO_ITEM_SURCHARGE = 2500;
-export const THREE_PLUS_ITEM_SURCHARGE = 3000;
-export const HEAVY_ITEM_SURCHARGE = 2000;
-export const VERY_LARGE_ITEM_SURCHARGE = 4000;
+/** Heavy-item delivery pricing (appliances, electronics, solar & power). */
+export const HEAVY_ITEM_DELIVERY_RATE = 7150;
+export const FAR_NORTH_HEAVY_EXTRA = 1500;
+export const MULTI_ITEM_DELIVERY_MULTIPLIER = 2;
+
+/** North Central / Middle Belt states: heavy items are ₦7,150 each. */
+export const MIDDLE_BELT_STATES: readonly string[] = [
+  'Kwara',
+  'Kogi',
+  'Benue',
+  'Nasarawa',
+  'FCT - Abuja',
+  'Niger',
+  'Plateau',
+];
+
+/** North West + North East states: heavy items are ₦8,650 each. */
+export const FAR_NORTH_STATES: readonly string[] = [
+  'Kaduna',
+  'Kano',
+  'Kebbi',
+  'Zamfara',
+  'Sokoto',
+  'Katsina',
+  'Jigawa',
+  'Bauchi',
+  'Gombe',
+  'Taraba',
+  'Adamawa',
+  'Yobe',
+  'Borno',
+];
+
+export type DeliveryRegion = 'middle-belt' | 'far-north' | 'other';
+
+/** Classify a route into the heavy-item pricing region. */
+export function getDeliveryRegion(zone: DeliveryZone): DeliveryRegion {
+  if (MIDDLE_BELT_STATES.includes(zone.state)) return 'middle-belt';
+  if (FAR_NORTH_STATES.includes(zone.state)) return 'far-north';
+  return 'other';
+}
+
+export function isMiddleBeltZone(zone: DeliveryZone): boolean {
+  return getDeliveryRegion(zone) === 'middle-belt';
+}
+
+export function isFarNorthZone(zone: DeliveryZone): boolean {
+  return getDeliveryRegion(zone) === 'far-north';
+}
+
+/**
+ * Single heavy-item delivery fee for a route:
+ * - Middle Belt / North Central: ₦7,150
+ * - Far North: ₦8,650 (₦7,150 + ₦1,500)
+ * - Lagos, South West, South East and South South: the normal route rate
+ */
+export function getHeavyItemUnitFee(zone: DeliveryZone): number {
+  const region = getDeliveryRegion(zone);
+  if (region === 'middle-belt') return HEAVY_ITEM_DELIVERY_RATE;
+  if (region === 'far-north') return HEAVY_ITEM_DELIVERY_RATE + FAR_NORTH_HEAVY_EXTRA;
+  return zone.baseFee;
+}
+
+/**
+ * Categories covered by heavy-item pricing. The storefront passes a product's
+ * immediate category slug (subcategory or top level), while the server passes
+ * the resolved top-level category; both match this set.
+ */
+const HEAVY_ITEM_CATEGORY_SLUGS: ReadonlySet<string> = new Set([
+  // Appliances
+  'appliances',
+  'air-conditioners',
+  'fans-and-cooling',
+  'fridges-and-freezers',
+  'home-appliances',
+  'kitchen-appliances',
+  'washing-machines-and-dryers',
+  // Electronics
+  'electronics',
+  'accessories-and-connectivity',
+  'audio-and-wearables',
+  'cables-and-adapters',
+  'cameras-and-photography',
+  'everyday-gadgets',
+  'headphones-and-earbuds',
+  'projectors',
+  'security-and-surveillance',
+  'smart-home-and-entertainment',
+  'gaming-and-streaming',
+  'smart-home',
+  'speakers',
+  'smartwatches-and-wearables',
+  'tvs-and-home-theatre',
+  // Solar and Power
+  'power-and-solar-solutions',
+  'generators-and-backup-power',
+  'power-banks-and-chargers',
+  'solar-and-inverters',
+  'stabilizers-and-ups',
+]);
+
+const HEAVY_ITEM_CATEGORY_NAMES: ReadonlySet<string> = new Set([
+  // Appliances
+  'appliances',
+  'air conditioners',
+  'fans and cooling',
+  'fridges and freezers',
+  'home appliances',
+  'kitchen appliances',
+  'washing machines and dryers',
+  // Electronics
+  'electronics',
+  'accessories and connectivity',
+  'audio and wearables',
+  'cables and adapters',
+  'cameras and photography',
+  'everyday gadgets',
+  'headphones and earbuds',
+  'projectors',
+  'security and surveillance',
+  'smart home and entertainment',
+  'gaming and streaming',
+  'smart home',
+  'speakers',
+  'smartwatches and wearables',
+  'tvs and home theatre',
+  // Solar and Power
+  'solar and power',
+  'solar & power',
+  'generators and backup power',
+  'generator and backup power',
+  'power banks and chargers',
+  'solar and inverters',
+  'stabilizers and ups',
+]);
+
+export function isHeavyItemCategorySlug(slug?: string | null): boolean {
+  const normalized = (slug || '').trim().toLowerCase();
+  return normalized.length > 0 && HEAVY_ITEM_CATEGORY_SLUGS.has(normalized);
+}
+
+export function isHeavyItemCategoryName(name?: string | null): boolean {
+  const normalized = (name || '').trim().toLowerCase();
+  return normalized.length > 0 && HEAVY_ITEM_CATEGORY_NAMES.has(normalized);
+}
+
+/** True when a title is estimated at or above the heavy freight threshold. */
+export function isHeavyParcelItemTitle(title: string): boolean {
+  return estimateItemWeightKg(title) >= HEAVY_ITEM_MIN_WEIGHT_KG;
+}
 
 /**
  * Estimate the shipping weight of one item in kilograms from its product
@@ -292,45 +448,68 @@ export function estimateItemWeightKg(title: string): number {
   return 0.6;
 }
 
-/** True when a title is estimated as heavy/bulky freight (≥ 15 kg). */
-export function isHeavyItemTitle(title: string): boolean {
-  return estimateItemWeightKg(title) >= HEAVY_ITEM_MIN_WEIGHT_KG;
+/**
+ * True when an item qualifies as heavy freight: it must be in an eligible
+ * category (Appliances, Electronics or Solar & Power) and have an estimated
+ * weight of at least 15 kg. Lines without category metadata (older saved
+ * carts) fall back to the weight threshold alone.
+ */
+export function isHeavyItemTitle(
+  title: string,
+  categorySlug?: string | null,
+  categoryName?: string | null
+): boolean {
+  if (!isHeavyParcelItemTitle(title)) return false;
+  const hasCategory = Boolean((categorySlug || '').trim() || (categoryName || '').trim());
+  if (!hasCategory) return true;
+  return isHeavyItemCategorySlug(categorySlug) || isHeavyItemCategoryName(categoryName);
 }
 
 export interface ParcelWeightBreakdown {
   /** Raw estimated weight of all items in kg (unrounded). */
   rawWeightKg: number;
-  /** Billable total weight in whole kg (minimum 1). */
+  /** Estimated total weight in whole kg (minimum 1). */
   billableWeightKg: number;
-  /** Billable weight of heavy/bulky items, in whole kg (0 when none). */
+  /** Estimated weight of heavy items, in whole kg (0 when none). */
   billableHeavyWeightKg: number;
-  /** Billable weight of standard items, in whole kg. */
+  /** Estimated weight of small/medium items, in whole kg. */
   billableStandardWeightKg: number;
-  /** True when the parcel contains at least one heavy/bulky item. */
+  /** True when the parcel contains at least one heavy item. */
   hasHeavyItems: boolean;
   /** Total number of units in the parcel (sum of quantities). */
   itemCount: number;
   /** Number of units estimated as very large freight (30 kg+). */
   veryLargeItemCount: number;
+  /** Number of units charged at the heavy-item delivery rate. */
+  heavyItemCount: number;
+  /** Number of small/medium units charged at the standard route rate. */
+  standardItemCount: number;
 }
 
 /**
- * Estimate parcel weight split into heavy/bulky and standard portions, and
- * count units and very large items for size-based delivery charges.
+ * Estimate parcel weight split into heavy and small/medium portions, and count
+ * units for heavy-item and multi-item delivery pricing.
  */
 export function estimateOrderParcel(lines: ParcelLine[]): ParcelWeightBreakdown {
   let heavyRaw = 0;
   let standardRaw = 0;
   let itemCount = 0;
   let veryLargeItemCount = 0;
+  let heavyItemCount = 0;
   for (const line of lines || []) {
     const qty = Math.max(1, Math.floor(Number(line.quantity) || 1));
     const itemWeight = estimateItemWeightKg(line.title);
+    const heavy = isHeavyItemTitle(line.title, line.categorySlug, line.categoryName);
     itemCount += qty;
     if (itemWeight >= VERY_LARGE_ITEM_MIN_WEIGHT_KG) veryLargeItemCount += qty;
-    if (itemWeight >= HEAVY_ITEM_MIN_WEIGHT_KG) heavyRaw += itemWeight * qty;
-    else standardRaw += itemWeight * qty;
+    if (heavy) {
+      heavyItemCount += qty;
+      heavyRaw += itemWeight * qty;
+    } else {
+      standardRaw += itemWeight * qty;
+    }
   }
+  const standardItemCount = Math.max(0, itemCount - heavyItemCount);
   const billableHeavyWeightKg = heavyRaw > 0 ? Math.ceil(heavyRaw - 1e-9) : 0;
   const billableStandardWeightKg = standardRaw > 0 ? Math.ceil(standardRaw - 1e-9) : 0;
   return {
@@ -338,14 +517,16 @@ export function estimateOrderParcel(lines: ParcelLine[]): ParcelWeightBreakdown 
     billableWeightKg: Math.max(1, billableHeavyWeightKg + billableStandardWeightKg),
     billableHeavyWeightKg,
     billableStandardWeightKg,
-    hasHeavyItems: heavyRaw > 0,
+    hasHeavyItems: heavyItemCount > 0,
     itemCount: Math.max(1, itemCount),
     veryLargeItemCount,
+    heavyItemCount,
+    standardItemCount,
   };
 }
 
 /**
- * Total billable parcel weight in whole kilograms (minimum 1 kg). Kept for
+ * Total estimated parcel weight in whole kilograms (minimum 1 kg). Kept for
  * display and for callers that only need the combined weight.
  */
 export function estimateOrderWeightKg(lines: ParcelLine[]): number {
@@ -353,27 +534,34 @@ export function estimateOrderWeightKg(lines: ParcelLine[]): number {
 }
 
 /**
- * Door-delivery fee for a route: distance base fee plus a size/multiplicity
- * charge. Multi-item parcels use the 2-item / 3+ item surcharge; a single
- * heavy or very large item uses the size surcharge.
+ * Door-delivery fee for a route and parcel.
+ *
+ * - Each heavy item (Appliances, Electronics, Solar & Power at 15 kg+) is
+ *   charged its single-item heavy fee: ₦7,150 in Middle Belt / North Central,
+ *   ₦8,650 in Far North, and the normal state route rate elsewhere.
+ * - One small/medium item is charged the normal state route rate; two or more
+ *   small/medium items are charged double that route rate.
+ * - Heavy and small/medium portions of a mixed cart are added together.
  */
 export function calculateDeliveryFee(
   zone: DeliveryZone,
-  _billableWeightKg = 1,
-  billableHeavyWeightKg = 0,
-  itemCount = 1,
-  veryLargeItemCount = 0
+  parcel: ParcelWeightBreakdown
 ): number {
-  const units = Math.max(1, Math.floor(Number(itemCount) || 1));
-  let fee = zone.baseFee;
-  if (units >= 3) {
-    fee += THREE_PLUS_ITEM_SURCHARGE;
-  } else if (units === 2) {
-    fee += TWO_ITEM_SURCHARGE;
-  } else if (veryLargeItemCount > 0) {
-    fee += VERY_LARGE_ITEM_SURCHARGE;
-  } else if (billableHeavyWeightKg > 0) {
-    fee += HEAVY_ITEM_SURCHARGE;
+  const heavyCount = Math.max(0, Math.floor(Number(parcel.heavyItemCount) || 0));
+  const standardCount = Math.max(
+    0,
+    Math.floor(
+      Number(
+        parcel.standardItemCount ??
+          Math.max(0, Math.floor(Number(parcel.itemCount) || 0) - heavyCount)
+      ) || 0
+    )
+  );
+  let fee = 0;
+  if (heavyCount > 0) fee += heavyCount * getHeavyItemUnitFee(zone);
+  if (standardCount > 0) {
+    fee +=
+      zone.baseFee * (standardCount >= 2 ? MULTI_ITEM_DELIVERY_MULTIPLIER : 1);
   }
   return Number(fee.toFixed(2));
 }
@@ -399,12 +587,6 @@ export function estimateDeliveryForState(
     billableWeightKg: parcel.billableWeightKg,
     billableHeavyWeightKg: parcel.billableHeavyWeightKg,
     parcel,
-    fee: calculateDeliveryFee(
-      zone,
-      parcel.billableWeightKg,
-      parcel.billableHeavyWeightKg,
-      parcel.itemCount,
-      parcel.veryLargeItemCount
-    ),
+    fee: calculateDeliveryFee(zone, parcel),
   };
 }

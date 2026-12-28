@@ -67,9 +67,9 @@ export interface OrderQuote {
   taxAmount: number;
   total: number;
   requiresSupplierConfirmation: boolean;
-  /** Billable parcel weight in whole kg used to price door delivery. */
+  /** Estimated parcel weight in whole kg (internal pricing input only). */
   parcelWeightKg: number;
-  /** Billable heavy/bulky weight in whole kg (internal pricing input only). */
+  /** Estimated heavy-item weight in whole kg (internal pricing input only). */
   parcelHeavyWeightKg: number;
   /** State route used for door delivery pricing (null for state-less coupon quotes). */
   deliveryZoneId: string | null;
@@ -127,6 +127,38 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
   for (const row of (productRows ?? []) as Product[]) {
     products.set(row.id, row);
   }
+
+  // Category ancestry is needed to confirm whether a heavy item belongs to
+  // Appliances, Electronics or Solar & Power for delivery pricing.
+  interface CategoryRow {
+    id: string;
+    name: string;
+    slug: string;
+    parent_id: string | null;
+  }
+  const { data: categoryRows, error: categoryError } = await admin
+    .from('categories')
+    .select('id, name, slug, parent_id');
+  if (categoryError) console.error('Category lookup failed for delivery pricing:', categoryError);
+  const categoryById = new Map<string, CategoryRow>();
+  for (const row of (categoryRows ?? []) as CategoryRow[]) {
+    categoryById.set(row.id, row);
+  }
+  const resolveTopCategory = (categoryId: string | null): CategoryRow | null => {
+    if (!categoryId) return null;
+    let current = categoryById.get(categoryId) || null;
+    if (!current) return null;
+    let top = current;
+    const seen = new Set<string>();
+    while (current.parent_id && !seen.has(current.id)) {
+      seen.add(current.id);
+      const parent = categoryById.get(current.parent_id);
+      if (!parent) break;
+      current = parent;
+      top = current;
+    }
+    return top;
+  };
 
   // Admin-only cost prices for profit reporting. Checkout never returns cost prices to customers.
   const { data: costRows, error: costError } = await admin
@@ -240,7 +272,7 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
     couponCode = couponResult.code;
   }
 
-  // Shipping method + route/weight door delivery pricing
+  // Shipping method + route/size door delivery pricing
   const { data: methodRows, error: methodError } = await admin
     .from('shipping_methods')
     .select('*')
@@ -251,7 +283,15 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
   }
   const methods = methodRows as ShippingMethod[];
   const parcel = estimateOrderParcel(
-    resolvedItems.map((item) => ({ title: item.title, quantity: item.quantity }))
+    resolvedItems.map((item) => {
+      const topCategory = resolveTopCategory(item.category_id);
+      return {
+        title: item.title,
+        quantity: item.quantity,
+        categorySlug: topCategory?.slug ?? null,
+        categoryName: topCategory?.name ?? null,
+      };
+    })
   );
   const parcelWeightKg = parcel.billableWeightKg;
   const zone = getDeliveryZoneForState(input.state);
@@ -289,8 +329,8 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
   }
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
-  // Door delivery is always charged: route base fee (first kg) plus each extra kg.
-  // Only non-route methods (legacy pickup) may use a free threshold.
+  // Door delivery is always charged using the state route rate, with heavy-item
+  // and multi-item rules. Only non-route methods (legacy pickup) may be free.
   let shippingCost: number;
   if (isPickupMethod(method)) {
     shippingCost = getShippingCostForMethod(
@@ -301,13 +341,7 @@ export async function resolveOrderQuote(input: OrderTotalsInput): Promise<OrderQ
   } else {
     const pricingZone = zone || effectiveZone;
     if (!pricingZone) throw new CommerceError('Please select your delivery state.', 400);
-    shippingCost = calculateDeliveryFee(
-      pricingZone,
-      parcelWeightKg,
-      parcel.billableHeavyWeightKg,
-      parcel.itemCount,
-      parcel.veryLargeItemCount
-    );
+    shippingCost = calculateDeliveryFee(pricingZone, parcel);
   }
 
   const settings = await getSiteSettings();

@@ -510,4 +510,7 @@ export interface CartItem {
   maxStock: number;
   variantLabel?: string;
   variantInfo?: Record<string, string>;
+  /** Product category metadata used for delivery pricing. */
+  categorySlug?: string | null;
+  categoryName?: string | null;
 }

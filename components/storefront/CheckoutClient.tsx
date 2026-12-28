@@ -186,21 +186,22 @@ export function CheckoutClient({
   const parcel = useMemo(
     () =>
       estimateOrderParcel(
-        items.map((item) => ({ title: item.title, quantity: item.quantity }))
+        items.map((item) => ({
+          title: item.title,
+          quantity: item.quantity,
+          categorySlug: item.categorySlug ?? null,
+          categoryName: item.categoryName ?? null,
+        }))
       ),
     [items]
   );
-  const parcelWeightKg = parcel.billableWeightKg;
-  const heavyWeightKg = parcel.billableHeavyWeightKg;
-  const parcelItemCount = parcel.itemCount;
-  const veryLargeItemCount = parcel.veryLargeItemCount;
 
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const activeShippingZone =
     activeShipping && !isPickup
       ? deliveryZone || getZoneByMethodName(activeShipping.name)
       : null;
-  // Door delivery is priced per state route: first-kg base fee + extra kg rate.
+  // Door delivery is priced per state route, with heavy-item and multi-item rules.
   const shippingCost = activeShipping
     ? isPickup
       ? getShippingCostForMethod(
@@ -209,13 +210,7 @@ export function CheckoutClient({
           activeShipping.free_shipping_threshold
         )
       : activeShippingZone
-      ? calculateDeliveryFee(
-          activeShippingZone,
-          parcelWeightKg,
-          heavyWeightKg,
-          parcelItemCount,
-          veryLargeItemCount
-        )
+      ? calculateDeliveryFee(activeShippingZone, parcel)
       : Number(activeShipping.price)
     : 0;
   const taxRate = Number(settings.tax_rate || 0);
@@ -755,13 +750,7 @@ export function CheckoutClient({
                           method.free_shipping_threshold !== undefined &&
                           discountedSubtotal >= Number(method.free_shipping_threshold);
                         const methodCost = methodZone
-                          ? calculateDeliveryFee(
-                              methodZone,
-                              parcelWeightKg,
-                              heavyWeightKg,
-                              parcelItemCount,
-                              veryLargeItemCount
-                            )
+                          ? calculateDeliveryFee(methodZone, parcel)
                           : free
                           ? 0
                           : Number(method.price);

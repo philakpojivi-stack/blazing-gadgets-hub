@@ -475,7 +475,7 @@ export const DEFAULT_SOCIAL_POSTS: SocialPost[] = [];
 
 /**
  * Per-state door delivery rates (see lib/delivery-zones.ts).
- * Keep names aligned with DELIVERY_ZONES and migration 037.
+ * Keep names aligned with DELIVERY_ZONES and migration 038.
  */
 export const DEFAULT_SHIPPING_METHODS: ShippingMethod[] = DELIVERY_ZONES.map((zone, index) => ({
   id: `ship-${zone.id}`,

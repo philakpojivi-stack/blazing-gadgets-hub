@@ -100,6 +100,8 @@ function QuickViewContent({
       maxStock,
       variantLabel,
       variantInfo,
+      categorySlug: product.category?.slug ?? null,
+      categoryName: product.category?.name ?? null,
     });
     showToast(
       variantLabel

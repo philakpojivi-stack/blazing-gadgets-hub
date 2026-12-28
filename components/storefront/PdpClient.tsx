@@ -155,20 +155,18 @@ export function PdpClient({
   const deliveryZone =
     getDeliveryZoneForState(deliveryState) || getDeliveryZoneForState('Lagos');
   const parcel = useMemo(
-    () => estimateOrderParcel([{ title: product.title, quantity }]),
-    [product.title, quantity]
+    () =>
+      estimateOrderParcel([
+        {
+          title: product.title,
+          quantity,
+          categorySlug: product.category?.slug ?? null,
+          categoryName: product.category?.name ?? null,
+        },
+      ]),
+    [product.title, product.category?.slug, product.category?.name, quantity]
   );
-  const parcelWeightKg = parcel.billableWeightKg;
-  const heavyWeightKg = parcel.billableHeavyWeightKg;
-  const doorDeliveryFee = deliveryZone
-    ? calculateDeliveryFee(
-        deliveryZone,
-        parcelWeightKg,
-        heavyWeightKg,
-        parcel.itemCount,
-        parcel.veryLargeItemCount
-      )
-    : 0;
+  const doorDeliveryFee = deliveryZone ? calculateDeliveryFee(deliveryZone, parcel) : 0;
 
   const buildCartItem = () => ({
     productId: product.id,
@@ -183,6 +181,8 @@ export function PdpClient({
     maxStock: maxQty,
     variantLabel,
     variantInfo,
+    categorySlug: product.category?.slug ?? null,
+    categoryName: product.category?.name ?? null,
   });
 
   const ensureSelectionsReady = () => {

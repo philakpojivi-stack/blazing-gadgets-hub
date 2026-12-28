@@ -96,6 +96,8 @@ export function ProductCard({
         product.availability_status === 'supplier_available'
           ? 50
           : Math.max(1, product.stock_quantity || 1),
+      categorySlug: product.category?.slug ?? null,
+      categoryName: product.category?.name ?? null,
     });
     setJustAdded(true);
   };
